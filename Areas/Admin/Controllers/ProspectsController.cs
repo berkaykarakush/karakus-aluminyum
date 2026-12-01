@@ -233,10 +233,8 @@ public sealed class ProspectsController : Controller
     {
         var row = await _db.Prospects.FindAsync(id);
         if (row is null) return NotFound();
-        _db.Prospects.Remove(row);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "Prospect", id.ToString(), row.Name);
-        TempData["Notice"] = "Firma havuzdan silindi. Google taramasında yeniden bulunursa tekrar eklenir; bunun yerine \"İletişim kurulmasın\" işaretlenebilir.";
+        await this.TrashAsync(row, "Firma", row.Name, "/yonetim/crm/firmalar/{id}");
+        TempData["Notice"] = "Firma çöp kutusuna taşındı (30 gün içinde geri yüklenebilir). Google taramasında yeniden bulunursa tekrar eklenir; bunun yerine \"İletişim kurulmasın\" işaretlenebilir.";
         return RedirectToAction(nameof(Index));
     }
 

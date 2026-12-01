@@ -211,7 +211,7 @@ public sealed class QuoteDocumentTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Edit_ReplacesItems_OnlyWhileDraft()
+    public async Task Edit_ReplacesItems_InAnyStatus()
     {
         var app = postgres.Shared;
         var (client, token) = await AdminAsync(app);
@@ -227,9 +227,11 @@ public sealed class QuoteDocumentTests(PostgresFixture postgres)
         Assert.Equal(250m, quote.GrandTotal);
 
         await client.PostFormAsync($"/yonetim/crm/teklifler/durum/{id}", token, ("status", ((int)QuoteStatus.Sent).ToString()));
-        var blocked = await SaveQuoteAsync(client, token, $"/yonetim/crm/teklifler/duzenle/{id}", customer, title, BlocksJson(("", new[] { ("Değişmemeli", 999m) })));
-        Assert.Equal(HttpStatusCode.Redirect, blocked.StatusCode);
-        Assert.Equal(250m, await app.WithDbAsync(db => db.Quotes.Where(q => q.Id == id).Select(q => q.GrandTotal).SingleAsync()));
+        // Gönderilmiş teklif de düzenlenir; durumu korunur.
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/yonetim/crm/teklifler/duzenle/{id}")).StatusCode);
+        await SaveQuoteAsync(client, token, $"/yonetim/crm/teklifler/duzenle/{id}", customer, title, BlocksJson(("", new[] { ("Sonradan", 300m) })));
+        var sent = await app.WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == id));
+        Assert.Equal((QuoteStatus.Sent, 300m), (sent.Status, sent.GrandTotal));
     }
 
     [Fact]
@@ -331,7 +333,7 @@ public sealed class ContractTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Sign_RequiresMatchingPaymentPlanAndSignatory_ThenFreezesContract()
+    public async Task Sign_RequiresMatchingPaymentPlanAndSignatory_SignedContractStaysEditable()
     {
         var (app, client, token, customer) = await SetupAsync();
         var title = Unique("İmza");
@@ -346,13 +348,20 @@ public sealed class ContractTests(PostgresFixture postgres)
         await client.PostFormAsync($"/yonetim/sozlesmeler/imzala/{id}", token);
         Assert.Equal(ContractStatus.Signed, await app.WithDbAsync(db => db.Contracts.Where(c => c.Id == id).Select(c => c.Status).SingleAsync()));
 
-        await SaveAsync(client, token, $"/yonetim/sozlesmeler/duzenle/{id}", customer, title, ContentJson(1), total: "1");
-        Assert.Equal(500000m, await app.WithDbAsync(db => db.Contracts.Where(c => c.Id == id).Select(c => c.TotalAmount).SingleAsync()));
-        await client.PostFormAsync($"/yonetim/sozlesmeler/sil/{id}", token);
-        Assert.True(await app.WithDbAsync(db => db.Contracts.AnyAsync(c => c.Id == id)));
+        // İmzalı sözleşme düzenlenir, imzalı kalır; silinince çöp kutusuna gider ve geri yüklenir.
+        await SaveAsync(client, token, $"/yonetim/sozlesmeler/duzenle/{id}", customer, title, ContentJson(400000), total: "400000");
+        var signed = await app.WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == id));
+        Assert.Equal((ContractStatus.Signed, 400000m), (signed.Status, signed.TotalAmount));
 
         await client.PostFormAsync($"/yonetim/sozlesmeler/iptal/{id}", token);
         Assert.Equal(ContractStatus.Cancelled, await app.WithDbAsync(db => db.Contracts.Where(c => c.Id == id).Select(c => c.Status).SingleAsync()));
+
+        await client.PostFormAsync($"/yonetim/sozlesmeler/sil/{id}", token);
+        Assert.False(await app.WithDbAsync(db => db.Contracts.AnyAsync(c => c.Id == id)));
+        var trash = await app.WithDbAsync(db => db.TrashItems.SingleAsync(x => x.EntityId == id && x.Kind == "Sözleşme"));
+        await client.PostFormAsync($"/yonetim/cop-kutusu/geri-yukle/{trash.Id}", token);
+        var restored = await app.WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == id));
+        Assert.Equal((ContractStatus.Cancelled, 400000m), (restored.Status, restored.TotalAmount));
     }
 
     private static Task SetSignatoryInSnapshot(AppFactory app, int id) => app.WithDbAsync(async db =>

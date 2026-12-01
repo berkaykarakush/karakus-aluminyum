@@ -13,7 +13,7 @@
   else if (Model.Status != ContractStatus.Cancelled && (User.IsInRole("Admin") || User.IsInRole("Editor"))) { <form method="post" action="/yonetim/siparisler/sozlesmeden/@Model.Id">@Html.AntiForgeryToken()<button class="admin-btn">Sipariş oluştur</button></form> }
   @if ((User.IsInRole("Admin") || User.IsInRole("Accountant")) && !isDraft && Model.Status != ContractStatus.Cancelled) { <a class="admin-btn" href="/yonetim/muhasebe/faturalar/ekle?sozlesme=@Model.Id">Faturaya dönüştür</a> }
   <a class="admin-btn" href="/yonetim/sozlesmeler/yazdir/@Model.Id" target="_blank" rel="noopener">Görüntüle / PDF</a>
-  @if (isDraft) { <a class="admin-btn" href="/yonetim/sozlesmeler/duzenle/@Model.Id">Düzenle</a> }
+  <a class="admin-btn" href="/yonetim/sozlesmeler/duzenle/@Model.Id">Düzenle</a>
 </div>
 <div class="admin-panel">
   <div class="admin-grid">
@@ -28,14 +28,14 @@
   <div class="admin-actions">
     @if (isDraft)
     {
-      <form method="post" action="/yonetim/sozlesmeler/imzala/@Model.Id" onsubmit="return confirm('İmzalandı olarak işaretlenen sözleşme artık değiştirilemez. Devam edilsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn">İmzalandı olarak işaretle</button></form>
+      <form method="post" action="/yonetim/sozlesmeler/imzala/@Model.Id" onsubmit="return confirm('Sözleşme imzalandı olarak işaretlensin mi?')">@Html.AntiForgeryToken()<button class="admin-btn">İmzalandı olarak işaretle</button></form>
       <form method="post" action="/yonetim/sozlesmeler/sablonu-yenile/@Model.Id">@Html.AntiForgeryToken()<button class="admin-btn">Şablonu yenile</button></form>
-      <form method="post" action="/yonetim/sozlesmeler/sil/@Model.Id" onsubmit="return confirm('Taslak silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
     }
     @if (Model.Status != ContractStatus.Cancelled)
     {
       <form method="post" action="/yonetim/sozlesmeler/iptal/@Model.Id" onsubmit="return confirm('Sözleşme iptal edilsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">İptal et</button></form>
     }
+    <form method="post" action="/yonetim/sozlesmeler/sil/@Model.Id" onsubmit="return confirm('Sözleşme çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
   </div>
 </div>
 @{ var link = ((string)ViewBag.PublicUrl, "/yonetim/sozlesmeler/baglantiyi-yenile/" + Model.Id); }

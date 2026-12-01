@@ -269,11 +269,8 @@ public sealed class SurveyController : Controller
     {
         var survey = await _db.SiteSurveys.FirstOrDefaultAsync(x => x.Id == id);
         if (survey is null) return NotFound();
-        if (survey.DrawingListId is not null) { TempData["Notice"] = "Çizim listesine aktarılan keşif silinemez; iptal edin."; return RedirectToAction(nameof(Details), new { id }); }
-        _db.SiteSurveys.Remove(survey);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "SiteSurvey", id.ToString(), survey.Number);
-        TempData["Notice"] = "Keşif silindi.";
+        await this.TrashAsync(survey, "Keşif", $"{survey.Number} · {survey.Address}", "/yonetim/kesif/detay/{id}");
+        TempData["Notice"] = "Keşif çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 

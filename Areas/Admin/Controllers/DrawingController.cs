@@ -219,9 +219,8 @@ public sealed class DrawingController : Controller
     {
         var list = await _db.DrawingLists.FindAsync(id);
         if (list is null) return NotFound();
-        _db.DrawingLists.Remove(list);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "DrawingList", id.ToString(), list.Name);
+        await this.TrashAsync(list, "Çizim listesi", list.Name, "/yonetim/cizim/detay/{id}");
+        TempData["Notice"] = "Çizim listesi çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 

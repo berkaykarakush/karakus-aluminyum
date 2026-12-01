@@ -105,7 +105,6 @@ public sealed class ContractsController : Controller
     {
         var contract = await _db.Contracts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (contract is null) return NotFound();
-        if (contract.Status != ContractStatus.Draft) return NotDraft(id);
         await LoadOptions();
         ViewBag.ContractId = id;
         return View("Editor", new ContractInputVm
@@ -121,7 +120,6 @@ public sealed class ContractsController : Controller
     {
         var contract = await _db.Contracts.FirstOrDefaultAsync(x => x.Id == id);
         if (contract is null) return NotFound();
-        if (contract.Status != ContractStatus.Draft) return NotDraft(id);
 
         var content = await Validate(input);
         if (content is null || !ModelState.IsValid) { await LoadOptions(); ViewBag.ContractId = id; return View("Editor", input); }
@@ -168,7 +166,7 @@ public sealed class ContractsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    // İmzalanan sözleşme değişmez; imzadan önce ödeme planı ve zorunlu alanlar denetlenir.
+    // İmzadan önce ödeme planı ve zorunlu alanlar denetlenir.
     [HttpPost("imzala/{id:int}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Sign(int id)
     {
@@ -192,7 +190,7 @@ public sealed class ContractsController : Controller
         contract.UpdatedUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         await _audit.RecordAsync("sign", "Contract", id.ToString(), contract.ContractNumber);
-        TempData["Notice"] = "Sözleşme imzalandı olarak işaretlendi. Artık değiştirilemez.";
+        TempData["Notice"] = "Sözleşme imzalandı olarak işaretlendi.";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -215,10 +213,8 @@ public sealed class ContractsController : Controller
     {
         var contract = await _db.Contracts.FirstOrDefaultAsync(x => x.Id == id);
         if (contract is null) return NotFound();
-        if (contract.Status != ContractStatus.Draft) return NotDraft(id);
-        _db.Contracts.Remove(contract);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "Contract", id.ToString(), contract.ContractNumber);
+        await this.TrashAsync(contract, "Sözleşme", $"{contract.ContractNumber} · {contract.Title}", "/yonetim/sozlesmeler/detay/{id}");
+        TempData["Notice"] = "Sözleşme çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -250,7 +246,7 @@ public sealed class ContractsController : Controller
 
     private RedirectToActionResult NotDraft(int id)
     {
-        TempData["Notice"] = "Yalnızca taslak durumundaki sözleşme değiştirilebilir.";
+        TempData["Notice"] = "Bu işlem yalnızca taslak sözleşmede yapılabilir.";
         return RedirectToAction(nameof(Details), new { id });
     }
 

@@ -29,7 +29,7 @@
             <a class="admin-btn" href="/yonetim/cizim/detay/@x.Id">Görüntüle</a>
             <a class="admin-btn" href="/yonetim/cizim/duzenle/@x.Id">Düzenle</a>
             <form method="post" action="/yonetim/cizim/kopyala/@x.Id">@Html.AntiForgeryToken()<button class="admin-btn">Kopyala</button></form>
-            <form method="post" action="/yonetim/cizim/sil/@x.Id" onsubmit="return confirm('Bu liste ve içindeki tüm çizimler silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
+            <form method="post" action="/yonetim/cizim/sil/@x.Id" onsubmit="return confirm('Bu liste ve içindeki tüm çizimler çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
           </div>
         </td>
       </tr>

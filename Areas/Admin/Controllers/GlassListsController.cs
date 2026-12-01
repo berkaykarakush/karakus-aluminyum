@@ -195,9 +195,8 @@ public sealed class GlassListsController : Controller
     {
         var row = await _db.GlassLists.FindAsync(id);
         if (row is null) return NotFound();
-        _db.GlassLists.Remove(row);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "GlassList", id.ToString(), row.Name);
+        await this.TrashAsync(row, "Cam listesi", row.Name, "/yonetim/camlar/detay/{id}");
+        TempData["Notice"] = "Cam listesi çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 

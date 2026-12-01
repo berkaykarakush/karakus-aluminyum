@@ -118,8 +118,10 @@ public sealed class SurveyTests(PostgresFixture postgres)
         Assert.Contains($"/yonetim/crm/teklifler/ekle?liste={done.DrawingListId}", details);
         await client.PostFormAsync($"/yonetim/kesif/olculer/{survey.Id}", token, ("lines[0].Location", "Yeni"), ("lines[0].WidthMm", "1000"), ("lines[0].HeightMm", "1000"));
         Assert.Equal(2, await app.WithDbAsync(db => db.SurveyLines.CountAsync(x => x.SiteSurveyId == survey.Id)));
-        await client.PostFormAsync($"/yonetim/kesif/sil/{survey.Id}", token); // aktarılan keşif silinmez
-        Assert.True(await app.WithDbAsync(db => db.SiteSurveys.AnyAsync(x => x.Id == survey.Id)));
+        // Aktarılan keşif de silinir (çöp kutusuna); çizim listesi yerinde kalır.
+        await client.PostFormAsync($"/yonetim/kesif/sil/{survey.Id}", token);
+        Assert.False(await app.WithDbAsync(db => db.SiteSurveys.AnyAsync(x => x.Id == survey.Id)));
+        Assert.True(await app.WithDbAsync(db => db.DrawingLists.AnyAsync(x => x.Id == done.DrawingListId)));
     }
 
     [Fact]

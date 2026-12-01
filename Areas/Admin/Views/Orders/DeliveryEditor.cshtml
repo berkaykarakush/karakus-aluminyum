@@ -3,14 +3,15 @@
 @{
     var order = (KarakusAluminyum.Web.Models.Production.ProductionOrder)ViewBag.Order;
     var progress = ((List<DeliveryProgress>)ViewBag.Progress).ToDictionary(p => p.Design.Id);
-    ViewData["Title"] = "İrsaliye kes";
+    var note = ViewBag.Note as KarakusAluminyum.Web.Models.Production.DeliveryNote;
+    ViewData["Title"] = note is null ? "İrsaliye kes" : "İrsaliye düzenle";
     var culture = KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture;
 }
-<div class="admin-actions"><h1>İrsaliye kes · @order.OrderNumber</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/detay/@order.Id">Vazgeç</a></div>
-<form class="admin-form admin-panel" method="post" action="/yonetim/siparisler/irsaliye/ekle/@order.Id">
+<div class="admin-actions"><h1>@(note is null ? "İrsaliye kes" : $"İrsaliye {note.Number}") · @order.OrderNumber</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/detay/@order.Id">Vazgeç</a></div>
+<form class="admin-form admin-panel" method="post" action="@(note is null ? $"/yonetim/siparisler/irsaliye/ekle/{order.Id}" : $"/yonetim/siparisler/irsaliye/duzenle/{note.Id}")">
   @Html.AntiForgeryToken()
   <div asp-validation-summary="All"></div>
-  <p class="admin-muted">Kalan adetlerin tamamı gelir; kısmi sevkte adedi azaltın, sevk edilmeyecek satırı 0 yapın. Tüm pozlar sevk edilince sipariş "Sevk edildi" olur.</p>
+  <p class="admin-muted">@if (note is not null) { <text>Bu irsaliyedeki adetler "Kalan"a dahildir. </text> }Kalan adetlerin tamamı gelir; kısmi sevkte adedi azaltın, sevk edilmeyecek satırı 0 yapın. Tüm pozlar sevk edilince sipariş "Sevk edildi" olur.</p>
   <div class="admin-grid">
     <div><label asp-for="Date">İrsaliye tarihi</label><input asp-for="Date" type="date" /></div>
     <div><label asp-for="Vehicle">Araç plakası</label><input asp-for="Vehicle" /></div>
@@ -27,7 +28,7 @@
       <tr>
         <td><input type="hidden" name="Lines[@i].WindowDesignId" value="@line.WindowDesignId" /><input type="hidden" name="Lines[@i].Description" value="@line.Description" />@line.Description</td>
         <td>@remaining</td>
-        <td><input type="number" name="Lines[@i].Quantity" value="@line.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" step="1" aria-label="@line.Description sevk adedi" style="max-width:120px" /></td>
+        <td><input type="number" name="Lines[@i].Quantity" value="@line.Quantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" min="0" step="1" aria-label="@line.Description sevk adedi" style="max-width:120px" /></td>
         <td><input type="hidden" name="Lines[@i].Unit" value="@(line.Unit ?? "Adet")" />@(line.Unit ?? "Adet")</td>
       </tr>
     }
@@ -41,5 +42,5 @@
     </tbody>
   </table>
   <label asp-for="Notes">Not</label><input asp-for="Notes" />
-  <div class="admin-actions"><button class="admin-btn" type="submit">İrsaliyeyi kes</button></div>
+  <div class="admin-actions"><button class="admin-btn" type="submit">@(note is null ? "İrsaliyeyi kes" : "Kaydet")</button></div>
 </form>

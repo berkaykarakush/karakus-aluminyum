@@ -16,7 +16,7 @@ public sealed class OrderTests(PostgresFixture postgres)
     private static string Tag(string prefix = "Sipariş") => prefix + " " + Guid.NewGuid().ToString("N")[..8];
 
     // Kabul edilmiş, iki pozlu (3 + 2 adet) çizim listesine bağlı teklif.
-    private static async Task<(int QuoteId, int ListId, int[] Designs)> AcceptedQuoteAsync(AppFactory app, HttpClient client, string token, QuoteStatus status = QuoteStatus.Accepted)
+    internal static async Task<(int QuoteId, int ListId, int[] Designs)> AcceptedQuoteAsync(AppFactory app, HttpClient client, string token, QuoteStatus status = QuoteStatus.Accepted)
     {
         var list = Tag("Liste");
         await DrawingLists.PostAsync(client, token, list, DrawingLists.Rows(DrawingLists.Row("Salon", 1500, 1400, quantity: 3), DrawingLists.Row("Mutfak", 1000, 1200, quantity: 2)));
@@ -33,7 +33,7 @@ public sealed class OrderTests(PostgresFixture postgres)
         return (quoteId, listId, designs);
     }
 
-    private static Task<ProductionOrder> OrderAsync(AppFactory app, int quoteId) => app.WithDbAsync(db => db.ProductionOrders.AsNoTracking().Include(o => o.Events).Include(o => o.DeliveryNotes).ThenInclude(n => n.Lines).SingleAsync(o => o.QuoteId == quoteId));
+    internal static Task<ProductionOrder> OrderAsync(AppFactory app, int quoteId) => app.WithDbAsync(db => db.ProductionOrders.AsNoTracking().Include(o => o.Events).Include(o => o.DeliveryNotes).ThenInclude(n => n.Lines).SingleAsync(o => o.QuoteId == quoteId));
 
     [Fact]
     public async Task AcceptedQuote_BecomesOneApprovedOrder_LinkedToItsDrawings()
