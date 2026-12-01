@@ -1,0 +1,41 @@
+@model KarakusAluminyum.Web.Areas.Admin.Controllers.TaskBoardVm
+@using KarakusAluminyum.Web.Models.Production
+@{
+    // Genel panoda ve sipariş sayfasında aynı pano. Kart sürüklenir; ◀ ▶ düğmeleri sürüklemeden taşır.
+    var back = ViewData["Back"] as string ?? "/yonetim/isler";
+    var showOrder = Model.Filter.Order is null;
+}
+<div class="tb-board" data-task-board>
+  @Html.AntiForgeryToken()
+  @foreach (var column in ProjectTaskLabels.Columns)
+  {
+    var cards = Model.Columns[column];
+    <section class="tb-col" data-column="@((int)column)" data-label="@ProjectTaskLabels.Label(column)" aria-label="@ProjectTaskLabels.Label(column)">
+      <h3>@ProjectTaskLabels.Label(column) <small data-count>@cards.Count</small></h3>
+      <div class="tb-list">
+        @foreach (var card in cards)
+        {
+          var t = card.Task;
+          var late = t.IsLate(Model.Today);
+          <article class="tb-card@(late ? " is-late" : "")" draggable="true" data-id="@t.Id" data-status="@((int)t.Status)">
+            @if (showOrder && t.ProductionOrder is { } o) { <a class="tb-card__order" href="/yonetim/siparisler/detay/@o.Id#isler">@o.OrderNumber · @o.Customer?.Name</a> }
+            <a class="tb-card__title" href="/yonetim/isler/@t.Id?geri=@Uri.EscapeDataString(back)">@t.Title</a>
+            <div class="tb-card__meta">
+              @if (t.PlannedStart is DateOnly ps) { <div>Plan: @ps.ToString("dd.MM")@(t.PlannedEnd is DateOnly pe && pe != ps ? " – " + pe.ToString("dd.MM") : "")@if (late) { <span class="tb-card__late"> · gecikti</span> }</div> }
+              else if (t.Status == ProjectTaskStatus.Todo) { <div>Plan yok</div> }
+              @if (card.Crew.Count > 0) { <div>@string.Join(", ", card.Crew)</div> }
+              @if (card.ManDays > 0 || card.PlannedManDays > 0) { <div>@card.ManDays.ToString("0.##") adam-gün@(card.PlannedManDays > 0 ? $" + {card.PlannedManDays:0.##} plan" : "")</div> }
+              <div data-dates>@(t.DoneOn is DateOnly d ? "Bitti " + d.ToString("dd.MM.yyyy") : t.StartedOn is DateOnly s ? "Başladı " + s.ToString("dd.MM.yyyy") : "")</div>
+            </div>
+            <form class="tb-card__steps" method="post" action="/yonetim/isler/adim/@t.Id">
+              @Html.AntiForgeryToken()<input type="hidden" name="geri" value="@back" />
+              @* İlk sütunda ◀, son sütunda ▶ CSS ile gizlenir; kart sürüklenince data-status güncellenir. *@
+              <button name="yon" value="-1" class="tb-prev" title="Önceki sütuna al" aria-label="Önceki sütuna al">◀</button>
+              <button name="yon" value="1" class="tb-next" title="Sonraki sütuna al" aria-label="Sonraki sütuna al">▶</button>
+            </form>
+          </article>
+        }
+      </div>
+    </section>
+  }
+</div>

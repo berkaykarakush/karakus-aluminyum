@@ -19,6 +19,8 @@ public sealed class WorkLog
     public ProductionOrder? ProductionOrder { get; set; }
     public int? ServiceRequestId { get; set; }
     public ServiceRequest? ServiceRequest { get; set; }
+    public int? ProjectTaskId { get; set; } // iş panosundaki iş (ör. cam montajı); iş silinirse geçmiş kayıt kalır
+    public ProjectTask? ProjectTask { get; set; }
     [StringLength(20)] public string Activity { get; set; } = WorkActivities.Installation;
     [Column(TypeName = "numeric(4,2)")] public decimal Days { get; set; } = 1; // 1 tam gün, 0,5 yarım gün
     [StringLength(300)] public string? Note { get; set; }
@@ -56,6 +58,7 @@ public sealed class WorkLogInputVm
     public bool SkipSundays { get; set; } = true;
     public int? ProductionOrderId { get; set; }
     public int? ServiceRequestId { get; set; }
+    public int? ProjectTaskId { get; set; }
     public string Activity { get; set; } = WorkActivities.Installation;
     public decimal Days { get; set; } = 1;
     [StringLength(300)] public string? Note { get; set; }

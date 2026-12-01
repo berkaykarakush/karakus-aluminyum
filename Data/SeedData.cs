@@ -104,9 +104,10 @@ public static class SeedData
 
     public const string WhatsAppOffKey = "WhatsAppAutoOff";
     public const string WinBackSeededKey = "QuoteWinBackSeeded";
+    public const string TaskTypesSeededKey = "TaskTypesSeeded";
 
     // Tek seferlik seed'lerin işaretçileri; site ayarları ekranında gösterilmez.
-    public static readonly string[] InternalSettingKeys = { GallerySeededKey, PresentationSeededKey, ProspectingSeededKey, HomeFaqsSeededKey, DrawingSeededKey, ClausesSeededKey, ContentSeed.VersionKey, ProductSystemsSeededKey, BrandsSeededKey, AccountingSeededKey, RetiredServicesKey, KarakusAluminyum.Web.Services.Seo.IndexNowPublisher.KeySetting, KarakusAluminyum.Web.Services.Seo.IndexNowPublisher.MarkerSetting, KarakusAluminyum.Web.Services.Drawing.LegacyDrawingSystems.MarkerKey, SampleSystemValues.MarkerKey, DocumentTemplateUpgrade.MarkerKey, WhatsAppOffKey, WinBackSeededKey, KarakusAluminyum.Web.Areas.Admin.Controllers.OrdersController.CapacityKey, KarakusAluminyum.Web.Services.Documents.DocumentBrandingProvider.Key };
+    public static readonly string[] InternalSettingKeys = { GallerySeededKey, PresentationSeededKey, ProspectingSeededKey, HomeFaqsSeededKey, DrawingSeededKey, ClausesSeededKey, ContentSeed.VersionKey, ProductSystemsSeededKey, BrandsSeededKey, AccountingSeededKey, RetiredServicesKey, KarakusAluminyum.Web.Services.Seo.IndexNowPublisher.KeySetting, KarakusAluminyum.Web.Services.Seo.IndexNowPublisher.MarkerSetting, KarakusAluminyum.Web.Services.Drawing.LegacyDrawingSystems.MarkerKey, SampleSystemValues.MarkerKey, DocumentTemplateUpgrade.MarkerKey, WhatsAppOffKey, WinBackSeededKey, TaskTypesSeededKey, KarakusAluminyum.Web.Areas.Admin.Controllers.OrdersController.CapacityKey, KarakusAluminyum.Web.Services.Documents.DocumentBrandingProvider.Key };
 
     public static async Task InitializeAsync(IServiceProvider services, IConfiguration config)
     {
@@ -242,6 +243,18 @@ public static class SeedData
             foreach (var key in new[] { "NotifyWhatsAppEnabled", "CustomerNotifyWhatsAppEnabled" })
                 if (existingSettings.FirstOrDefault(s => s.Key == key) is { } toggle) toggle.Value = "false";
             db.SiteSettingRecords.Add(new SiteSettingRecord { Key = WhatsAppOffKey, Value = "2026-11-28", Description = "Otomatik WhatsApp bildirimleri kapatıldı" });
+        }
+
+        // İş panosunun başlangıç iş türleri bir kez eklenir; yönetici sildiğini geri getirmez.
+        if (!existingSettings.Any(s => s.Key == TaskTypesSeededKey))
+        {
+            if (!await db.TaskTypes.AnyAsync())
+                for (var i = 0; i < KarakusAluminyum.Web.Models.Production.TaskTypeSeed.Defaults.Length; i++)
+                {
+                    var (name, activity, categories, days) = KarakusAluminyum.Web.Models.Production.TaskTypeSeed.Defaults[i];
+                    db.TaskTypes.Add(new KarakusAluminyum.Web.Models.Production.TaskType { Name = name, Activity = activity, Categories = categories, DefaultDays = days, SortOrder = i });
+                }
+            db.SiteSettingRecords.Add(new SiteSettingRecord { Key = TaskTypesSeededKey, Value = "2026-11-28", Description = "İş panosu iş türleri eklendi" });
         }
 
         // Geri arama listesi açılmadan önce reddedilen teklifler bir kez listeye alınır: teklif tarihinden kayıp nedenine göre gün sonra.

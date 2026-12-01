@@ -1,0 +1,29 @@
+@model List<KarakusAluminyum.Web.Models.Production.TaskType>
+@using KarakusAluminyum.Web.Models.Production
+@using KarakusAluminyum.Web.Models.Drawing
+@{
+    ViewData["Title"] = "İş türleri";
+    var counts = (Dictionary<int, int>)ViewBag.Counts;
+    string Day(decimal d) => d.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="admin-actions"><h1>İş türleri</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/isler">İş panosu</a></div>
+<p class="admin-muted">Siparişe eklenen hazır işler. <strong>Ürünler</strong> seçilirse iş yalnızca çizim listesinde o ürün olan siparişlere önerilir (ör. korkuluk işleri korkuluklu siparişe); boşsa her siparişe önerilir. <strong>Takvimde</strong> plan kayıtlarının faaliyetidir. Listede olmayan iş, siparişte elle de yazılabilir.</p>
+@foreach (var t in Model.Append(new TaskType { Id = 0, Name = "" }))
+{
+  var isNew = t.Id == 0;
+  <form class="admin-panel admin-form" method="post" action="/yonetim/isler/turler">
+    @Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="sortOrder" value="@t.SortOrder" />
+    @if (isNew) { <h2 style="margin-top:0">Yeni iş türü</h2> }
+    <div class="admin-grid">
+      <div><label>Ad</label><input name="name" value="@t.Name" maxlength="120" required placeholder="Örn. Sineklik montajı" /></div>
+      <div><label>Takvimde</label><select name="activity">@foreach (var a in WorkActivities.All) { <option value="@a" selected="@(t.Activity == a)">@WorkActivities.Label(a)</option> }</select></div>
+      <div><label>Tahmini süre (gün)</label><input name="defaultDays" type="number" step="0.25" min="0.25" max="60" value="@Day(t.DefaultDays)" /></div>
+      @if (!isNew) { <div style="align-self:end"><label style="font-weight:400"><input type="checkbox" name="isActive" value="true" checked="@t.IsActive" style="width:auto" /> Kullanımda</label>@if (counts.TryGetValue(t.Id, out var c)) { <small class="admin-muted"> · @c iş</small> }</div> }
+    </div>
+    <div class="admin-actions" style="flex-wrap:wrap;gap:12px">
+      <span class="admin-muted">Ürünler:</span>
+      @foreach (var cat in ProductCategories.All) { <label style="font-weight:400"><input type="checkbox" name="categories" value="@cat" checked="@t.CategoryList.Contains(cat)" style="width:auto" /> @ProductCategories.Label(cat)</label> }
+      <button class="admin-btn">@(isNew ? "Ekle" : "Kaydet")</button>
+    </div>
+  </form>
+}

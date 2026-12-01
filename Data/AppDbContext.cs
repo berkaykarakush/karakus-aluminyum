@@ -58,6 +58,8 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<LabelPrinter> LabelPrinters => Set<LabelPrinter>();
     public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
     public DbSet<WorkLog> WorkLogs => Set<WorkLog>();
+    public DbSet<TaskType> TaskTypes => Set<TaskType>();
+    public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
     public DbSet<ServiceVisit> ServiceVisits => Set<ServiceVisit>();
     public DbSet<ServicePart> ServiceParts => Set<ServicePart>();
     public DbSet<PunchItem> PunchItems => Set<PunchItem>();
@@ -168,6 +170,13 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<InvoiceLine>().HasOne(x => x.Invoice).WithMany(x => x.Lines).HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<InvoiceLine>().HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<WorkLog>().HasIndex(x => x.Date);
+        builder.Entity<WorkLog>().HasIndex(x => x.ProjectTaskId);
+        builder.Entity<WorkLog>().HasOne(x => x.ProjectTask).WithMany(x => x.WorkLogs).HasForeignKey(x => x.ProjectTaskId).OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<TaskType>().Property(x => x.DefaultDays).HasColumnType("numeric(5,2)");
+        builder.Entity<ProjectTask>().HasOne(x => x.ProductionOrder).WithMany().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ProjectTask>().HasOne(x => x.TaskType).WithMany().HasForeignKey(x => x.TaskTypeId).OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<ProjectTask>().HasIndex(x => new { x.Status, x.SortOrder });
+        builder.Entity<ProjectTask>().HasIndex(x => x.ProductionOrderId);
         builder.Entity<WorkLog>().HasIndex(x => new { x.EmployeeId, x.Date });
         builder.Entity<WorkLog>().HasIndex(x => new { x.InstallerId, x.Date });
         builder.Entity<WorkLog>().HasOne(x => x.Installer).WithMany().HasForeignKey(x => x.InstallerId).OnDelete(DeleteBehavior.Cascade);

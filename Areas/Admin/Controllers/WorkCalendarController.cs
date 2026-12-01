@@ -11,6 +11,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KarakusAluminyum.Web.Areas.Admin.Controllers;
 
+public sealed record TaskOption(int Id, int OrderId, string Title, string Activity);
+
 // Personel takvimi: kim hangi gün hangi işte; iş başına adam-gün metrikleri.
 [Area("Admin"), Authorize(Roles = "Admin,Editor"), Route("yonetim/takvim")]
 public sealed class WorkCalendarController : Controller
@@ -39,9 +41,9 @@ public sealed class WorkCalendarController : Controller
     }
 
     [HttpGet("ekle")]
-    public async Task<IActionResult> Create(int? personel, int? ekip, DateOnly? tarih, int? siparis, int? servis, DateOnly? hafta)
+    public async Task<IActionResult> Create(int? personel, int? ekip, DateOnly? tarih, int? siparis, int? servis, DateOnly? hafta, [FromQuery(Name = "is")] int? taskId)
     {
-        var input = new WorkLogInputVm { From = tarih ?? Today, ProductionOrderId = siparis, ServiceRequestId = servis, ReturnWeek = hafta?.ToString("yyyy-MM-dd") };
+        var input = new WorkLogInputVm { From = tarih ?? Today, ProductionOrderId = siparis, ServiceRequestId = servis, ProjectTaskId = taskId, ReturnWeek = hafta?.ToString("yyyy-MM-dd") };
         if (personel is int id) input.EmployeeIds.Add(id);
         if (ekip is int team) input.InstallerIds.Add(team);
         if (servis is not null) input.Activity = WorkActivities.Service;
@@ -61,6 +63,14 @@ public sealed class WorkCalendarController : Controller
         if (to < input.From) ModelState.AddModelError(nameof(input.To), "Bitiş tarihi başlangıçtan önce olamaz.");
         else if (to.DayNumber - input.From.DayNumber >= MaxRangeDays) ModelState.AddModelError(nameof(input.To), $"Tek seferde en fazla {MaxRangeDays} gün girilebilir.");
         if (input.ProductionOrderId is not null && input.ServiceRequestId is not null) ModelState.AddModelError(string.Empty, "Kayıt ya siparişe ya servis talebine bağlanır.");
+        // İş panosundaki işe bağlanan kayıt o işin siparişine yazılır.
+        if (input.ProjectTaskId is int taskId)
+        {
+            var taskOrder = await _db.ProjectTasks.Where(x => x.Id == taskId).Select(x => (int?)x.ProductionOrderId).FirstOrDefaultAsync();
+            if (taskOrder is null) ModelState.AddModelError(nameof(input.ProjectTaskId), "İş bulunamadı.");
+            else if (input.ProductionOrderId is not null && input.ProductionOrderId != taskOrder) ModelState.AddModelError(nameof(input.ProjectTaskId), "Seçilen iş bu siparişe ait değil.");
+            else input.ProductionOrderId = taskOrder;
+        }
         if (input.ProductionOrderId is int orderId && !await _db.ProductionOrders.AnyAsync(x => x.Id == orderId)) ModelState.AddModelError(nameof(input.ProductionOrderId), "Sipariş bulunamadı.");
         if (input.ServiceRequestId is int serviceId && !await _db.ServiceRequests.AnyAsync(x => x.Id == serviceId)) ModelState.AddModelError(nameof(input.ServiceRequestId), "Servis talebi bulunamadı.");
         if (!WorkActivities.All.Contains(input.Activity)) ModelState.AddModelError(nameof(input.Activity), "Geçersiz faaliyet.");
@@ -73,7 +83,7 @@ public sealed class WorkCalendarController : Controller
         var ids = input.EmployeeIds.Distinct().ToList();
         var teamIds = teams.Keys.ToList();
         var existing = (await _db.WorkLogs.AsNoTracking().Where(x => ((x.EmployeeId != null && ids.Contains(x.EmployeeId.Value)) || (x.InstallerId != null && teamIds.Contains(x.InstallerId.Value)))
-                && x.Date >= input.From && x.Date <= to && x.ProductionOrderId == input.ProductionOrderId && x.ServiceRequestId == input.ServiceRequestId && x.Activity == input.Activity)
+                && x.Date >= input.From && x.Date <= to && x.ProductionOrderId == input.ProductionOrderId && x.ServiceRequestId == input.ServiceRequestId && x.ProjectTaskId == input.ProjectTaskId && x.Activity == input.Activity)
             .Select(x => new { x.EmployeeId, x.InstallerId, x.Date }).ToListAsync()).Select(x => (Worker: x.InstallerId is int t ? $"t{t}" : $"e{x.EmployeeId}", x.Date)).ToHashSet();
         var workers = ids.Select(id => (Key: $"e{id}", Employee: (int?)id, Team: (int?)null, People: 1))
             .Concat(teams.Values.Select(t => (Key: $"t{t.Id}", Employee: (int?)null, Team: (int?)t.Id, People: Math.Max(1, t.TeamSize)))).ToList();
@@ -81,7 +91,7 @@ public sealed class WorkCalendarController : Controller
         foreach (var worker in workers)
             foreach (var date in dates.Where(d => !existing.Contains((worker.Key, d))))
             {
-                _db.WorkLogs.Add(new WorkLog { EmployeeId = worker.Employee, InstallerId = worker.Team, People = worker.People, Date = date, ProductionOrderId = input.ProductionOrderId, ServiceRequestId = input.ServiceRequestId, Activity = input.Activity, Days = input.Days, Note = input.Note?.Trim(), CreatedBy = User.Identity?.Name });
+                _db.WorkLogs.Add(new WorkLog { EmployeeId = worker.Employee, InstallerId = worker.Team, People = worker.People, Date = date, ProductionOrderId = input.ProductionOrderId, ServiceRequestId = input.ServiceRequestId, ProjectTaskId = input.ProjectTaskId, Activity = input.Activity, Days = input.Days, Note = input.Note?.Trim(), CreatedBy = User.Identity?.Name });
                 added++;
             }
         await _db.SaveChangesAsync();
@@ -142,7 +152,7 @@ public sealed class WorkCalendarController : Controller
         return File(bytes, "text/csv", $"adam-gun-{from:yyyy-MM-dd}-{to:yyyy-MM-dd}.csv");
     }
 
-    private IQueryable<WorkLog> Logs() => _db.WorkLogs.AsNoTracking().Include(x => x.Employee).Include(x => x.Installer).Include(x => x.ProductionOrder).Include(x => x.ServiceRequest);
+    private IQueryable<WorkLog> Logs() => _db.WorkLogs.AsNoTracking().Include(x => x.Employee).Include(x => x.Installer).Include(x => x.ProductionOrder).Include(x => x.ServiceRequest).Include(x => x.ProjectTask);
 
     private async Task LoadOptions()
     {
@@ -155,5 +165,8 @@ public sealed class WorkCalendarController : Controller
         var services = await _db.ServiceRequests.AsNoTracking().Where(x => x.Status == ServiceStatus.Open || x.Status == ServiceStatus.Scheduled).OrderByDescending(x => x.Id).Take(200)
             .Select(x => new { x.Id, x.CustomerId, x.Number, Customer = x.Customer!.Name, x.Category }).ToListAsync();
         ViewBag.Services = services.Select(x => new OrderOption(x.Id, x.CustomerId, $"{x.Number} · {x.Customer} · {x.Category}")).ToList();
+        // Bitmemiş işler; editörde seçilen siparişe göre süzülür.
+        ViewBag.Tasks = await _db.ProjectTasks.AsNoTracking().Where(x => x.Status != ProjectTaskStatus.Done).OrderBy(x => x.ProductionOrderId).ThenBy(x => x.Title)
+            .Select(x => new TaskOption(x.Id, x.ProductionOrderId, x.Title, x.Activity)).ToListAsync();
     }
 }

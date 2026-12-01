@@ -1,0 +1,92 @@
+@model KarakusAluminyum.Web.Models.Production.ProjectTaskInputVm
+@using KarakusAluminyum.Web.Models.Production
+@{
+    var editing = Model.Id != 0;
+    ViewData["Title"] = editing ? "İşi düzenle" : "İş ekle";
+    var task = ViewBag.Task as ProjectTask;
+    var employees = (List<KarakusAluminyum.Web.Models.Accounting.Employee>)ViewBag.Employees;
+    var teams = (List<Installer>)ViewBag.Teams;
+    var orders = (List<KarakusAluminyum.Web.Services.Production.OrderOption>)ViewBag.Orders;
+    var types = (List<TaskType>)ViewBag.Types;
+    var today = KarakusAluminyum.Web.Services.Documents.PrintDates.Today;
+    var cancel = Model.Back ?? "/yonetim/isler";
+    string Day(decimal d) => d.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="admin-actions"><h1>@ViewData["Title"]</h1>@if (task?.ProductionOrder is { } order) { <a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/detay/@order.Id#isler">@order.OrderNumber</a> }<a class="admin-btn admin-btn--secondary" href="/yonetim/isler">İş panosu</a></div>
+<div class="admin-panel">
+  <form class="admin-form" method="post" action="@(editing ? $"/yonetim/isler/{Model.Id}" : "/yonetim/isler/ekle")" id="task-form">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Back" />
+    <div asp-validation-summary="All"></div>
+    <div class="admin-grid">
+      <div><label asp-for="ProductionOrderId">Sipariş (proje) *</label><select asp-for="ProductionOrderId" required><option value="">Seçin</option>@foreach (var o in orders) { <option value="@o.Id" selected="@(Model.ProductionOrderId == o.Id)">@o.Text</option> }</select></div>
+      <div><label asp-for="TaskTypeId">İş türü</label><select asp-for="TaskTypeId" id="task-type"><option value="">Elle yazacağım</option>@foreach (var t in types) { <option value="@t.Id" data-days="@Day(t.DefaultDays)" selected="@(Model.TaskTypeId == t.Id)">@t.Name</option> }</select></div>
+      <div><label asp-for="Title">İş adı</label><input asp-for="Title" maxlength="160" placeholder="Boşsa iş türünün adı; ör. Salon camının değişmesi" /></div>
+      @if (editing) { <div><label asp-for="Status">Durum</label><select asp-for="Status">@foreach (var c in ProjectTaskLabels.Columns) { <option value="@c">@ProjectTaskLabels.Label(c)</option> }</select></div> }
+    </div>
+    <label asp-for="Note">Not</label><textarea asp-for="Note" rows="2" maxlength="1000" placeholder="Malzeme, kat, iskele, müşterinin isteği…"></textarea>
+
+    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px">
+      <legend style="padding:0 6px;font-weight:700">Plan (personel takvimine yazılır)</legend>
+      @if (editing) { <p><label style="font-weight:400"><input asp-for="ApplyPlan" type="checkbox" style="width:auto" id="apply-plan" /> Planı takvime yeniden yaz</label></p><p class="admin-muted" style="margin-top:0">Bugünden sonraki eski plan silinip yenisi yazılır; bugün ve önceki gerçekleşmiş kayıtlar korunur. Alanları değiştirince kendiliğinden işaretlenir.</p> }
+      else { <p class="admin-muted" style="margin-top:0">Boş bırakılırsa iş "Yapılacak" sütununa girer; sonra planlanabilir. Gün ve kişi seçilirse "Planlandı" olur ve takvime yazılır.</p> }
+      <div class="admin-grid" data-plan>
+        <div><label asp-for="PlannedStart">Başlangıç</label><input asp-for="PlannedStart" type="date" id="plan-start" /></div>
+        <div><label asp-for="PlannedEnd">Bitiş (birden çok gün için)</label><input asp-for="PlannedEnd" type="date" id="plan-end" /></div>
+        <div><label asp-for="Days">Günlük süre</label><select asp-for="Days"><option value="1">Tam gün</option><option value="0.75">3/4 gün</option><option value="0.5">Yarım gün</option><option value="0.25">Çeyrek gün</option></select></div>
+      </div>
+      <p data-plan><label style="font-weight:400"><input asp-for="SkipSundays" type="checkbox" style="width:auto" /> Pazar günlerini atla</label></p>
+      <label>Personel</label>
+      @if (employees.Count == 0) { <p class="admin-muted">Aktif personel yok. Muhasebe › Personel bölümünden ekleyin.</p> }
+      <div class="admin-grid" data-plan>@foreach (var e in employees) { <label style="font-weight:400"><input type="checkbox" name="EmployeeIds" value="@e.Id" checked="@Model.EmployeeIds.Contains(e.Id)" style="width:auto" /> @e.Name@(string.IsNullOrWhiteSpace(e.Position) ? "" : $" ({e.Position})")</label> }</div>
+      @if (teams.Count > 0)
+      {
+        <label>Montaj ekipleri</label>
+        <div class="admin-grid" data-plan>@foreach (var t in teams) { <label style="font-weight:400"><input type="checkbox" name="InstallerIds" value="@t.Id" checked="@Model.InstallerIds.Contains(t.Id)" style="width:auto" /> @t.Name (@t.TeamSize kişi@(t.IsSubcontractor ? ", taşeron" : ""))</label> }</div>
+      }
+    </fieldset>
+    <div class="admin-actions" style="margin-top:12px"><button class="admin-btn">Kaydet</button><a href="@cancel">İptal</a></div>
+  </form>
+  @if (editing)
+  {
+    <form method="post" action="/yonetim/isler/sil/@Model.Id" style="margin-top:14px" onsubmit="return confirm('İş silinsin mi? İleri tarihli plan kayıtları da silinir; gerçekleşmiş çalışma takvimde kalır.')">@Html.AntiForgeryToken()<input type="hidden" name="geri" value="@cancel" /><button class="admin-btn admin-btn--danger">İşi sil</button></form>
+  }
+</div>
+@if (task is not null && task.WorkLogs.Count > 0)
+{
+  <div class="admin-panel" style="overflow-x:auto">
+    <h2 style="margin-top:0">Takvim kayıtları</h2>
+    <p class="admin-muted">Bugün ve öncesi gerçekleşen, sonrası plan sayılır. @(task.StartedOn is DateOnly s ? $"Başladı: {s:dd.MM.yyyy}." : "") @(task.DoneOn is DateOnly d ? $"Bitti: {d:dd.MM.yyyy}." : "") @(task.DelayDays is int delay ? delay > 0 ? $"Plana göre {delay} gün geç bitti." : delay < 0 ? $"Plandan {-delay} gün erken bitti." : "Planlanan günde bitti." : "")</p>
+    <table class="admin-table">
+      <thead><tr><th>Gün</th><th>Personel / ekip</th><th>Süre</th><th>Adam-gün</th><th></th></tr></thead>
+      <tbody>
+      @foreach (var log in task.WorkLogs.OrderBy(x => x.Date).ThenBy(x => x.Id))
+      {
+        <tr>
+          <td>@log.Date.ToString("dd.MM.yyyy ddd", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture)</td>
+          <td>@(log.InstallerId is not null ? (log.Installer?.Name ?? "Ekip") + $" ({log.People} kişi)" : log.Employee?.Name)</td>
+          <td>@log.Days.ToString("0.##")</td>
+          <td>@KarakusAluminyum.Web.Services.Production.WorkStats.ManDays(log).ToString("0.##")</td>
+          <td>@(log.Date > today ? "Plan" : "Gerçekleşti")</td>
+        </tr>
+      }
+      </tbody>
+    </table>
+    <p><a href="/yonetim/takvim?hafta=@(task.WorkLogs.Min(x => x.Date).ToString("yyyy-MM-dd"))">Takvimde aç →</a></p>
+  </div>
+}
+<script>
+(function () {
+  // İş türü seçilince tahmini süreye göre bitiş günü önerilir; plan alanı değişince "yeniden yaz" işaretlenir.
+  var form = document.getElementById('task-form'), type = document.getElementById('task-type'), start = document.getElementById('plan-start'), end = document.getElementById('plan-end'), apply = document.getElementById('apply-plan');
+  function suggest() {
+    var opt = type.options[type.selectedIndex], days = opt ? parseFloat(opt.dataset.days || '0') : 0;
+    if (!start.value || end.value || days <= 1) return;
+    // Yerel gün hesabı (toISOString UTC'ye çevirip bir gün geri atar).
+    var d = new Date(start.value + 'T12:00:00'); d.setDate(d.getDate() + Math.ceil(days) - 1);
+    end.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  start.addEventListener('change', suggest); type.addEventListener('change', suggest);
+  if (apply) form.querySelectorAll('[data-plan] input, [data-plan] select').forEach(function (el) { el.addEventListener('change', function () { apply.checked = true; }); });
+})();
+</script>

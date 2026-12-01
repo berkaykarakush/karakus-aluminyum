@@ -61,7 +61,24 @@
   }
 </div>
 
-@{ var services = (List<ServiceRequest>)ViewBag.Services; var work = ViewBag.Work as WorkProjectRow; }
+@{ var services = (List<ServiceRequest>)ViewBag.Services; var work = ViewBag.Work as WorkProjectRow; var taskBoard = (KarakusAluminyum.Web.Areas.Admin.Controllers.TaskBoardVm)ViewBag.TaskBoard; var suggestions = (List<TaskType>)ViewBag.TaskSuggestions; var taskCount = taskBoard.Columns.Values.Sum(c => c.Count); }
+<link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
+<div class="admin-panel" id="isler">
+  <div class="admin-actions"><h3 style="margin:0">İşler (iş panosu)</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/isler/ekle?siparis=@Model.Id&geri=@Uri.EscapeDataString($"/yonetim/siparisler/detay/{Model.Id}#isler")">+ İş ekle</a><a class="admin-btn admin-btn--secondary" href="/yonetim/isler">Tüm işler</a></div>
+  @if (suggestions.Count > 0)
+  {
+    <form method="post" action="/yonetim/isler/oneriler/@Model.Id" class="admin-actions" style="flex-wrap:wrap;gap:10px;margin:10px 0">
+      @Html.AntiForgeryToken()
+      @{ var known = (bool)ViewBag.TaskSuggestionsKnown; }
+      <span class="admin-muted">@(taskCount == 0 && known ? "Çizimdeki ürünlere göre önerilen işler" : "Eklenebilecek işler"):</span>
+      @foreach (var s in suggestions) { <label style="font-weight:400"><input type="checkbox" name="types" value="@s.Id" checked="@(taskCount == 0 && known)" style="width:auto" /> @s.Name</label> }
+      <button class="admin-btn">Seçilenleri ekle</button>
+    </form>
+  }
+  @if (taskCount == 0) { <p class="admin-muted">Bu siparişe henüz iş eklenmedi. Önerilen işleri ekleyin veya elle iş yazın; kartları sürükleyerek ilerletin.</p> }
+  else { ViewData["Back"] = $"/yonetim/siparisler/detay/{Model.Id}#isler"; <partial name="~/Areas/Admin/Views/TaskBoard/_Board.cshtml" model="taskBoard" view-data="ViewData" /> }
+</div>
+<script src="~/js/task-board.js" asp-append-version="true"></script>
 <div class="admin-panel">
   <div class="admin-actions"><h3 style="margin:0">Çalışma (personel takvimi)</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/takvim/ekle?siparis=@Model.Id">Çalışma ekle</a>@if (work is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/takvim/rapor?siparis=@Model.Id&bas=2000-01-01&bit=2100-12-31">Ayrıntı</a> }</div>
   @if (work is null) { <p class="admin-muted">Bu işe henüz çalışma yazılmadı.</p> }
