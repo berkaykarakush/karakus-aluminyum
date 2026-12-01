@@ -98,6 +98,12 @@ public sealed class OrdersController : Controller
         var workRows = WorkStats.ByProject(workLogs, KarakusAluminyum.Web.Services.Documents.PrintDates.Today);
         if (User.IsInRole("Admin") || User.IsInRole("Accountant")) workRows = WorkStats.WithCost(workRows, workLogs, KarakusAluminyum.Web.Services.Documents.PrintDates.Today); // maliyet maaştan gelir
         ViewBag.Work = workRows.FirstOrDefault();
+        // İş panosu: bu siparişin işleri ve çizimdeki ürünlere göre önerilen iş türleri.
+        var taskFilter = new TaskBoardFilter(id, null, null, true);
+        var (taskBoard, _) = await TaskBoardController.BoardAsync(_db, taskFilter, KarakusAluminyum.Web.Services.Documents.PrintDates.Today);
+        ViewBag.TaskBoard = new TaskBoardVm(taskBoard, taskFilter, 0, KarakusAluminyum.Web.Services.Documents.PrintDates.Today);
+        ViewBag.TaskSuggestions = await TaskBoard.SuggestionsAsync(_db, order);
+        ViewBag.TaskSuggestionsKnown = order.DrawingListId is int drawingList && await _db.WindowDesigns.AnyAsync(x => x.DrawingListId == drawingList); // ürünler çizimden biliniyor
         ViewBag.Services = await _db.ServiceRequests.AsNoTracking().Where(x => x.ProductionOrderId == id).OrderByDescending(x => x.Id).ToListAsync();
         ViewBag.Punch = await _db.PunchItems.AsNoTracking().Include(x => x.WindowDesign).Where(x => x.ProductionOrderId == id).OrderBy(x => x.Status == PunchStatus.Resolved || x.Status == PunchStatus.Cancelled).ThenBy(x => x.ReportedOn).ThenBy(x => x.Id).ToListAsync();
         ViewBag.PunchPositions = await PunchController.PositionsAsync(_db, new[] { order.DrawingListId });

@@ -1,0 +1,32 @@
+@model KarakusAluminyum.Web.Areas.Admin.Controllers.TaskBoardVm
+@using KarakusAluminyum.Web.Models.Production
+@{
+    ViewData["Title"] = "İş panosu";
+    var f = Model.Filter;
+    var orders = (List<KarakusAluminyum.Web.Services.Production.OrderOption>)ViewBag.Orders;
+    var types = (List<TaskType>)ViewBag.Types;
+    var employees = (List<KarakusAluminyum.Web.Models.Accounting.Employee>)ViewBag.Employees;
+    var teams = (List<Installer>)ViewBag.Teams;
+    var back = Context.Request.Path + Context.Request.QueryString;
+    ViewData["Back"] = back.ToString();
+}
+<link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
+<div class="admin-actions">
+  <h1>İş panosu</h1>
+  <a class="admin-btn" href="/yonetim/isler/ekle?geri=@Uri.EscapeDataString(back.ToString())">+ İş ekle</a>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/isler/rapor">İş raporu</a>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/takvim">Personel takvimi</a>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/isler/turler">İş türleri</a>
+</div>
+<p class="admin-muted">Kartı sürükleyip başka sütuna bırakın (telefonda ◀ ▶ düğmeleri). <strong>Devam ediyor</strong>'a geçen işin başlangıç günü, <strong>Bitti</strong>'ye geçenin bitiş günü yazılır; biten işin ileri tarihli plan kayıtları takvimden kaldırılır. Plan (gün ve personel/ekip) iş kartından verilir ve personel takvimine yazılır.</p>
+<form method="get" class="admin-panel admin-form">
+  <div class="admin-grid">
+    <div><label for="siparis">Sipariş (proje)</label><select id="siparis" name="siparis"><option value="">Tüm siparişler</option>@foreach (var o in orders) { <option value="@o.Id" selected="@(f.Order == o.Id)">@o.Text</option> }</select></div>
+    <div><label for="tur">İş türü</label><select id="tur" name="tur"><option value="">Tüm işler</option>@foreach (var t in types) { <option value="@t.Id" selected="@(f.Type == t.Id)">@t.Name</option> }</select></div>
+    <div><label for="kisi">Personel / ekip</label><select id="kisi" name="kisi"><option value="">Herkes</option>@foreach (var e in employees) { <option value="e@(e.Id)" selected="@(f.Worker == "e" + e.Id)">@e.Name</option> }@foreach (var t in teams) { <option value="t@(t.Id)" selected="@(f.Worker == "t" + t.Id)">@t.Name (ekip)</option> }</select></div>
+    <div style="align-self:end"><button class="admin-btn">Filtrele</button></div>
+  </div>
+</form>
+<partial name="_Board" model="Model" view-data="ViewData" />
+@if (Model.HiddenDone > 0) { <p class="admin-muted">"Bitti" sütununda son 30 gün görünüyor; daha eski @Model.HiddenDone iş gizli. <a href="/yonetim/isler?tumu=true@(f.Type is int ty ? "&tur=" + ty : "")@(f.Worker is string w ? "&kisi=" + w : "")">Tümünü göster</a></p> }
+<script src="~/js/task-board.js" asp-append-version="true"></script>

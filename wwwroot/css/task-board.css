@@ -1,0 +1,23 @@
+/* İş panosu: duruma göre dört sütun, sürüklenebilir kartlar. */
+.tb-board{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:6px}
+.tb-col{background:var(--canvas);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:120px}
+.tb-col h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font-size:14px}
+.tb-col h3 small{color:var(--muted);font-weight:400}
+.tb-list{display:flex;flex-direction:column;gap:8px;min-height:60px;border-radius:8px;transition:background .15s}
+.tb-list.is-over{background:var(--blue-soft);outline:2px dashed var(--blue2);outline-offset:2px}
+.tb-card{background:var(--white);border:1px solid var(--line-strong);border-radius:10px;padding:9px 10px;box-shadow:var(--shadow);cursor:grab;font-size:13px;line-height:1.35}
+.tb-card:active{cursor:grabbing}
+.tb-card.is-dragging{opacity:.45}
+.tb-card.is-late{border-left:4px solid #b3261e}
+.tb-card__order{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+.tb-card__title{display:block;font-weight:700;color:var(--ink);text-decoration:none}
+.tb-card__meta{margin-top:5px;color:var(--muted);font-size:12px}
+.tb-card__late{color:#b3261e;font-weight:700}
+.tb-card__steps{display:flex;gap:4px;margin-top:6px}
+.tb-card__steps button{border:1px solid var(--line-strong);background:var(--white);border-radius:6px;padding:1px 8px;font-size:12px;cursor:pointer;color:var(--ink)}
+.tb-card__steps button:hover{background:var(--blue-soft)}
+.tb-card[data-status="0"] .tb-prev,.tb-card[data-status="3"] .tb-next{display:none}
+.tb-status{position:fixed;right:16px;bottom:16px;z-index:50;background:var(--navy);color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;max-width:360px;display:none}
+.tb-status.is-on{display:block}
+.tb-status.is-error{background:#8c1d18}
+@media (max-width:900px){.tb-board{grid-template-columns:repeat(4,minmax(240px,82vw));scroll-snap-type:x mandatory}.tb-col{scroll-snap-align:start}}

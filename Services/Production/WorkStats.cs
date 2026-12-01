@@ -27,6 +27,7 @@ public static class WorkStats
 
     public static string ShortLabel(WorkLog log) => log switch
     {
+        { ProductionOrder: { } o, ProjectTask: { } t } => $"{o.OrderNumber} · {t.Title}",
         { ProductionOrder: { } o } => o.OrderNumber,
         { ServiceRequest: { } s } => s.Number,
         _ => WorkActivities.Label(log.Activity)

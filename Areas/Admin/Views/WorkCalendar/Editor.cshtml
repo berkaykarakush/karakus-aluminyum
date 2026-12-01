@@ -32,12 +32,27 @@
     <p><label><input asp-for="SkipSundays" type="checkbox" style="width:auto" /> Pazar günlerini atla</label></p>
     <div class="admin-grid">
       <div><label asp-for="ProductionOrderId">İş / sipariş</label><select asp-for="ProductionOrderId"><option value="">Seçilmedi</option>@foreach (var o in orders) { <option value="@o.Id" selected="@(Model.ProductionOrderId == o.Id)">@o.Text</option> }</select></div>
+      <div><label asp-for="ProjectTaskId">İş (iş panosu)</label><select asp-for="ProjectTaskId" id="work-task"><option value="">Seçilmedi</option>@foreach (var t in (List<KarakusAluminyum.Web.Areas.Admin.Controllers.TaskOption>)ViewBag.Tasks) { <option value="@t.Id" data-order="@t.OrderId" data-activity="@t.Activity" selected="@(Model.ProjectTaskId == t.Id)">@t.Title</option> }</select></div>
       <div><label asp-for="ServiceRequestId">veya servis talebi</label><select asp-for="ServiceRequestId"><option value="">Seçilmedi</option>@foreach (var s in services) { <option value="@s.Id" selected="@(Model.ServiceRequestId == s.Id)">@s.Text</option> }</select></div>
       <div><label asp-for="Activity">Faaliyet</label><select asp-for="Activity">@foreach (var a in WorkActivities.All) { <option value="@a">@WorkActivities.Label(a)</option> }</select></div>
       <div><label asp-for="Days">Süre (her gün için)</label><select asp-for="Days"><option value="1">Tam gün</option><option value="0.75">3/4 gün</option><option value="0.5">Yarım gün</option><option value="0.25">Çeyrek gün</option></select></div>
     </div>
     <p class="admin-muted">İş seçilmezse kayıt "genel" sayılır (ör. atölye düzeni, izin dışı genel işler).</p>
     <label asp-for="Note">Not</label><input asp-for="Note" maxlength="300" />
+    <script>
+    (function () {
+      // İş listesi seçilen siparişin işlerini gösterir; iş seçilince faaliyet işin faaliyeti olur.
+      var order = document.getElementById('ProductionOrderId'), task = document.getElementById('work-task'), activity = document.getElementById('Activity');
+      function filter() {
+        Array.prototype.forEach.call(task.options, function (o) { if (o.value) o.hidden = !order.value || o.dataset.order !== order.value; });
+        var sel = task.options[task.selectedIndex];
+        if (sel && sel.value && sel.hidden) task.value = '';
+      }
+      order.addEventListener('change', filter);
+      task.addEventListener('change', function () { var o = task.options[task.selectedIndex]; if (o && o.dataset.activity) activity.value = o.dataset.activity; });
+      filter();
+    })();
+    </script>
     <div class="admin-actions"><button class="admin-btn">Kaydet</button><a href="/yonetim/takvim@(Model.ReturnWeek is null ? "" : "?hafta=" + Model.ReturnWeek)">İptal</a></div>
   </form>
 </div>
