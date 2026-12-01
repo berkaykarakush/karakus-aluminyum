@@ -18,7 +18,7 @@
         <td><div class="admin-actions">
           <a class="admin-btn" href="/yonetim/camlar/duzenle/@x.Id">Düzenle</a>
           <form method="post" action="/yonetim/camlar/kopyala/@x.Id">@Html.AntiForgeryToken()<button class="admin-btn">Kopyala</button></form>
-          <form method="post" action="/yonetim/camlar/sil/@x.Id" onsubmit="return confirm('Bu liste silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
+          <form method="post" action="/yonetim/camlar/sil/@x.Id" onsubmit="return confirm('Bu liste çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
         </div></td>
       </tr>
     }

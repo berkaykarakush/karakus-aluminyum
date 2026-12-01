@@ -144,7 +144,7 @@
     <div class="help-card">
       <h3>Teklifler</h3>
       <p>Çizim listesinden (<strong>Teklif hazırla</strong>) veya boş olarak açılır. Bloklar, kalemler, satır iskontosu, genel iskonto, KDV (eklenir / dahil / yok), şartlar ve değişkenler (teslim süresi gibi) düzenlenir.</p>
-      <ul><li>Durumlar: Taslak → Gönderildi → Kabul edildi / Reddedildi / Süresi doldu.</li><li>Yalnızca taslak teklif düzenlenebilir; gönderildikten sonra geri alınamaz.</li><li>Online onay "Gönderildi" durumunda açıktır.</li><li>Çıktı: TEKLİFTİR + ürün tablosu + altında poz çizimleri.</li></ul>
+      <ul><li>Durumlar: Taslak → Gönderildi → Kabul edildi / Reddedildi / Süresi doldu.</li><li>Teklif her durumda <strong>Düzenle</strong> ile değiştirilebilir, durumu korunur; <strong>Şablonu yenile</strong> yalnızca taslakta çalışır.</li><li>Online onay "Gönderildi" durumunda açıktır.</li><li>Çıktı: TEKLİFTİR + ürün tablosu + altında poz çizimleri.</li></ul>
       <a href="/yonetim/crm/teklifler">Teklifleri aç →</a>
     </div>
     <div class="help-card">
@@ -343,6 +343,7 @@
     <div class="help-card"><h3>Site ayarları <span class="help-role">Admin</span></h3><p>Firma bilgileri, iletişim, sosyal hesaplar, Google Analytics / Meta Pixel ve <strong>Müşteri bildirimleri</strong>: e-posta bildirimleri ve Google yorum bağlantısı. Otomatik WhatsApp gönderimi kapalı tutulur.</p><a href="/yonetim/ayarlar">Site ayarlarını aç →</a></div>
     <div class="help-card"><h3>Bildirimler <span class="help-role">Admin</span></h3><p>Gönderilen ve bekleyen müşteri bildirimleri, deneme gönderimi ve WhatsApp şablonu kurulum adımları.</p><a href="/yonetim/bildirimler">Bildirimleri aç →</a></div>
     <div class="help-card"><h3>Belge şablonları <span class="help-role">Admin</span></h3><p><strong>Antet ve filigran</strong> (logo, iletişim, alt bilgi, filigran tüm belgelerde ortak), teklif şablonu (başlık, giriş, kapanış, şartlar, banka, imza yetkilisi), sözleşme maddeleri ve hazır madde metinleri. Önizleme ile kayıt açmadan görülür.</p><a href="/yonetim/sablonlar">Şablonları aç →</a></div>
+    <div class="help-card"><h3>Çöp kutusu</h3><p>Teklif, sözleşme, çizim ve cam listesi, keşif, sipariş, irsaliye, servis talebi, eksik, müşteri, firma, taslak fatura ve maliyet projesi silinince kalemleri ve alt kayıtlarıyla (ör. siparişin irsaliyeleri, ödeme planı, iş kayıtları) <strong>30 gün</strong> burada saklanır. <strong>Geri yükle</strong> aynı numarayla ve bağlantılarıyla geri getirir; <strong>Kalıcı sil</strong> ve <strong>Çöp kutusunu boşalt</strong> geri alınamaz. Herkes kendi rolünün erişebildiği kayıtları görür. Onaylı fatura, kasa hareketi, çek ve gider silinmez; iptal edilir.</p><a href="/yonetim/cop-kutusu">Çöp kutusunu aç →</a></div>
     <div class="help-card"><h3>Kullanıcılar ve denetim kaydı <span class="help-role">Admin</span></h3><p>Kullanıcı ekleme ve rol verme (Admin, Editor, Muhasebe). Kullanıcının <strong>ad soyad ve unvanı</strong> keşifte ölçüyü alan, teklif ve sözleşmede imza yetkilisi olarak otomatik yazılır. Denetim kaydı son 500 değişikliği kimin yaptığıyla gösterir.</p><a href="/yonetim/kullanicilar">Kullanıcıları aç →</a></div>
   </div>
 </section>
@@ -367,7 +368,9 @@
   <h2>Sık sorulanlar</h2>
   <dl class="help-faq">
     <dt>Gönderdiğim teklifi değiştirmem gerekiyor.</dt>
-    <dd>Gönderilmiş teklif değiştirilemez; müşterinin gördüğü ve onaylayabileceği belge sabit kalsın diye. Çizim listesinden <strong>Teklif hazırla</strong> ile yeni teklif açın, eskisini <strong>Reddedildi</strong> yapıp kayıp nedeni olarak "Diğer" seçin ve nota "revize edildi" yazın. Eski bağlantının açılmasını istemiyorsanız eski teklifte <strong>Bağlantıyı yenile</strong>'ye basın.</dd>
+    <dd>Teklif detayında <strong>Düzenle</strong>'ye basın; gönderilmiş, kabul edilmiş teklif ve imzalı sözleşme de düzenlenir, durumu değişmez. Müşteri online bağlantıdan güncel hâlini görür. Eski çıktıdaki QR'ın açılmasını istemiyorsanız <strong>Bağlantıyı yenile</strong>'ye basın.</dd>
+    <dt>Yanlışlıkla bir belgeyi sildim.</dt>
+    <dd>Silinen her şey <span class="help-path">Çöp kutusu</span>'na (sol menünün altında) gider ve 30 gün durur. <strong>Geri yükle</strong> kaydı aynı numarasıyla, kalemleri ve bağlantılarıyla geri getirir. 30 gün dolunca kendiliğinden kalıcı olarak silinir.</dd>
     <dt>Şablonda logoyu veya şartları değiştirdim ama eski teklif eskisi gibi basılıyor.</dt>
     <dd>Her teklif oluşturulduğu andaki şablonun kopyasıyla basılır; böylece gönderilmiş belge sonradan değişmez. Taslak teklifte <strong>Şablonu yenile</strong> ile güncel şablonu alabilirsiniz.</dd>
     <dt>Teklifte maliyet 0 görünüyor.</dt>

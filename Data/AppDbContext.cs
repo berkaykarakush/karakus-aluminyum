@@ -79,6 +79,7 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ProspectDistrict> ProspectDistricts => Set<ProspectDistrict>();
     public DbSet<ProspectActivity> ProspectActivities => Set<ProspectActivity>();
     public DbSet<ProspectScan> ProspectScans => Set<ProspectScan>();
+    public DbSet<TrashItem> TrashItems => Set<TrashItem>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -253,6 +254,7 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<WindowDesign>().HasOne(x => x.Customer).WithMany()
             .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.SetNull);
         builder.Entity<AnalyticsEvent>().HasIndex(x => x.OccurredUtc);
+        builder.Entity<TrashItem>().HasIndex(x => x.DeletedUtc);
         builder.Entity<GlassList>().HasIndex(x => x.UpdatedUtc);
         builder.Entity<GlassList>().HasOne(x => x.Customer).WithMany()
             .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.SetNull);

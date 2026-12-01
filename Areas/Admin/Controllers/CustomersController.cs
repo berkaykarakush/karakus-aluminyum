@@ -117,7 +117,11 @@ public sealed class CustomersController : Controller
                 || await _db.Expenses.AnyAsync(x => x.CustomerId == id) || await _db.CariAdjustments.AnyAsync(x => x.CustomerId == id);
             if (hasAccounting) TempData["Notice"] = "Bu cariye bağlı muhasebe kayıtları var. Silmek yerine pasif duruma alın.";
             else if (model.Quotes.Count > 0) TempData["Notice"] = "Bu müşteriye bağlı teklifler var. Silmek yerine pasif duruma alın.";
-            else { var deletedName = model.Name; _db.Customers.Remove(model); await _db.SaveChangesAsync(); await _audit.RecordAsync("delete", "Customer", id.ToString(), deletedName); TempData["Notice"] = "Müşteri silindi."; }
+            else
+            {
+                try { await this.TrashAsync(model, "Müşteri", model.Name, "/yonetim/crm/musteriler/duzenle/{id}", "Admin,Editor,Accountant"); TempData["Notice"] = "Müşteri çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir."; }
+                catch (TrashException) { TempData["Notice"] = "Bu müşteriye bağlı sipariş, keşif veya servis kayıtları var. Silmek yerine pasif duruma alın."; }
+            }
         }
         return RedirectToAction(nameof(Index));
     }

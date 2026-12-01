@@ -328,21 +328,14 @@ public sealed class OrdersController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    // Yalnızca plan aşamasındaki veya iptal edilen, irsaliyesi olmayan sipariş silinir.
+    // Sipariş; irsaliye, ödeme planı, eksik ve iş kayıtlarıyla çöp kutusuna taşınır. Tahsilatlar cari hesapta kalır, geri yüklemede siparişe yeniden bağlanır.
     [HttpPost("sil/{id:int}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var order = await _db.ProductionOrders.Include(x => x.DeliveryNotes).FirstOrDefaultAsync(x => x.Id == id);
+        var order = await _db.ProductionOrders.FirstOrDefaultAsync(x => x.Id == id);
         if (order is null) return NotFound();
-        if (order.Status is not (OrderStatus.Plan or OrderStatus.Cancelled) || order.DeliveryNotes.Count > 0)
-        {
-            TempData["Notice"] = "Yalnızca plan aşamasındaki veya iptal edilen, irsaliyesi olmayan sipariş silinebilir.";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        _db.ProductionOrders.Remove(order);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "ProductionOrder", id.ToString(), order.OrderNumber);
-        TempData["Notice"] = "Sipariş silindi.";
+        await this.TrashAsync(order, "Sipariş", $"{order.OrderNumber} · {order.Title}", "/yonetim/siparisler/detay/{id}");
+        TempData["Notice"] = "Sipariş çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -370,18 +363,7 @@ public sealed class OrdersController : Controller
         var order = await _db.ProductionOrders.Include(x => x.Customer).Include(x => x.Events).FirstOrDefaultAsync(x => x.Id == orderId);
         if (order is null) return NotFound();
         var progress = (await _orders.ProgressAsync(order)).ToDictionary(p => p.Design.Id);
-        var lines = input.Lines.Where(l => l.Quantity > 0 && (l.WindowDesignId is not null || !string.IsNullOrWhiteSpace(l.Description))).ToList();
-        if (lines.Count == 0) ModelState.AddModelError(string.Empty, "İrsaliyede en az bir satır olmalıdır.");
-        foreach (var line in lines)
-        {
-            if (line.WindowDesignId is int designId)
-            {
-                if (!progress.TryGetValue(designId, out var p)) { ModelState.AddModelError(string.Empty, "Satırdaki poz bu siparişe ait değil."); continue; }
-                if (line.Quantity > p.Remaining) ModelState.AddModelError(string.Empty, $"{p.Design.Name}: en fazla {p.Remaining:0.###} adet sevk edilebilir.");
-                line.Description = Line(p.Design);
-            }
-            if ((line.Description?.Trim().Length ?? 0) > 200) ModelState.AddModelError(string.Empty, "Satır açıklaması en fazla 200 karakter olabilir.");
-        }
+        var lines = DeliveryLines(input, progress);
         if (!ModelState.IsValid)
         {
             ViewBag.Order = order;
@@ -393,7 +375,7 @@ public sealed class OrdersController : Controller
         {
             ProductionOrderId = order.Id, Number = await _orders.NextNumberAsync("IRS", input.Date.Year), Date = input.Date, Address = input.Address?.Trim(),
             Vehicle = input.Vehicle?.Trim(), Driver = input.Driver?.Trim(), Notes = input.Notes?.Trim(),
-            Lines = lines.Select((l, i) => new DeliveryNoteLine { SortOrder = i, WindowDesignId = l.WindowDesignId, Description = l.Description!.Trim(), Quantity = l.Quantity, Unit = string.IsNullOrWhiteSpace(l.Unit) ? "Adet" : l.Unit.Trim() }).ToList()
+            Lines = NoteLines(lines)
         };
         _db.DeliveryNotes.Add(note);
         OrderService.Record(order, $"{note.Number} numaralı irsaliye kesildi ({note.Lines.Sum(l => l.Quantity):0.###} adet).", UserName);
@@ -419,23 +401,91 @@ public sealed class OrdersController : Controller
         return View(note);
     }
 
+    // Düzenlenen irsaliyenin kendi adetleri "kalan"a geri eklenir; numarası değişmez.
+    [HttpGet("irsaliye/duzenle/{id:int}")]
+    public async Task<IActionResult> EditDelivery(int id)
+    {
+        var note = await _db.DeliveryNotes.AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id);
+        if (note is null) return NotFound();
+        var order = await _db.ProductionOrders.AsNoTracking().Include(x => x.Customer).FirstAsync(x => x.Id == note.ProductionOrderId);
+        var progress = WithoutNote(await _orders.ProgressAsync(order), note);
+        ViewBag.Order = order;
+        ViewBag.Progress = progress;
+        ViewBag.Note = note;
+        var input = new DeliveryNoteInputVm
+        {
+            Date = note.Date, Address = note.Address, Vehicle = note.Vehicle, Driver = note.Driver, Notes = note.Notes,
+            Lines = progress.Select(p => new DeliveryLineInput { WindowDesignId = p.Design.Id, Description = Line(p.Design), Quantity = note.Lines.Where(l => l.WindowDesignId == p.Design.Id).Sum(l => l.Quantity), Unit = "Adet" })
+                .Where(l => l.Quantity > 0 || progress.First(p => p.Design.Id == l.WindowDesignId).Remaining > 0)
+                .Concat(note.Lines.Where(l => l.WindowDesignId is null || progress.All(p => p.Design.Id != l.WindowDesignId)).OrderBy(l => l.SortOrder)
+                    .Select(l => new DeliveryLineInput { Description = l.Description, Quantity = l.Quantity, Unit = l.Unit }))
+                .ToList()
+        };
+        return View("DeliveryEditor", input);
+    }
+
+    [HttpPost("irsaliye/duzenle/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditDelivery(int id, DeliveryNoteInputVm input)
+    {
+        var note = await _db.DeliveryNotes.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id);
+        if (note is null) return NotFound();
+        var order = await _db.ProductionOrders.Include(x => x.Customer).Include(x => x.Events).FirstAsync(x => x.Id == note.ProductionOrderId);
+        var progress = WithoutNote(await _orders.ProgressAsync(order), note).ToDictionary(p => p.Design.Id);
+        var lines = DeliveryLines(input, progress);
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Order = order;
+            ViewBag.Progress = progress.Values.ToList();
+            ViewBag.Note = note;
+            return View("DeliveryEditor", input);
+        }
+
+        (note.Date, note.Address, note.Vehicle, note.Driver, note.Notes) = (input.Date, input.Address?.Trim(), input.Vehicle?.Trim(), input.Driver?.Trim(), input.Notes?.Trim());
+        _db.DeliveryNoteLines.RemoveRange(note.Lines);
+        note.Lines = NoteLines(lines);
+        OrderService.Record(order, $"{note.Number} numaralı irsaliye düzenlendi ({note.Lines.Sum(l => l.Quantity):0.###} adet).", UserName);
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("update", "DeliveryNote", note.Id.ToString(), note.Number);
+        TempData["Notice"] = $"{note.Number} numaralı irsaliye güncellendi.";
+        return RedirectToAction(nameof(Details), new { id = order.Id });
+    }
+
     [HttpPost("irsaliye/sil/{id:int}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteDelivery(int id)
     {
         var note = await _db.DeliveryNotes.Include(x => x.ProductionOrder).ThenInclude(x => x!.Events).FirstOrDefaultAsync(x => x.Id == id);
         if (note is null) return NotFound();
         var order = note.ProductionOrder!;
-        if (order.Status == OrderStatus.Delivered)
-        {
-            TempData["Notice"] = "Teslim edilen siparişin irsaliyesi silinemez.";
-            return RedirectToAction(nameof(Details), new { id = order.Id });
-        }
-        _db.DeliveryNotes.Remove(note);
         OrderService.Record(order, $"{note.Number} numaralı irsaliye silindi.", UserName);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "DeliveryNote", id.ToString(), note.Number);
+        await this.TrashAsync(note, "İrsaliye", $"{note.Number} · {order.OrderNumber}", $"/yonetim/siparisler/detay/{order.Id}");
+        TempData["Notice"] = "İrsaliye çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Details), new { id = order.Id });
     }
+
+    // Satırlar denetlenir: poz bu siparişe ait olmalı ve kalan adedi aşmamalı.
+    private List<DeliveryLineInput> DeliveryLines(DeliveryNoteInputVm input, Dictionary<int, DeliveryProgress> progress)
+    {
+        var lines = input.Lines.Where(l => l.Quantity > 0 && (l.WindowDesignId is not null || !string.IsNullOrWhiteSpace(l.Description))).ToList();
+        if (lines.Count == 0) ModelState.AddModelError(string.Empty, "İrsaliyede en az bir satır olmalıdır.");
+        foreach (var line in lines)
+        {
+            if (line.WindowDesignId is int designId)
+            {
+                if (!progress.TryGetValue(designId, out var p)) { ModelState.AddModelError(string.Empty, "Satırdaki poz bu siparişe ait değil."); continue; }
+                if (line.Quantity > p.Remaining) ModelState.AddModelError(string.Empty, $"{p.Design.Name}: en fazla {p.Remaining:0.###} adet sevk edilebilir.");
+                line.Description = Line(p.Design);
+            }
+            if ((line.Description?.Trim().Length ?? 0) > 200) ModelState.AddModelError(string.Empty, "Satır açıklaması en fazla 200 karakter olabilir.");
+        }
+        return lines;
+    }
+
+    private static List<DeliveryNoteLine> NoteLines(List<DeliveryLineInput> lines) =>
+        lines.Select((l, i) => new DeliveryNoteLine { SortOrder = i, WindowDesignId = l.WindowDesignId, Description = l.Description!.Trim(), Quantity = l.Quantity, Unit = string.IsNullOrWhiteSpace(l.Unit) ? "Adet" : l.Unit.Trim() }).ToList();
+
+    // Düzenlenen irsaliyenin adetleri sevk edilmiş sayılmaz.
+    private static List<DeliveryProgress> WithoutNote(List<DeliveryProgress> progress, DeliveryNote note) =>
+        progress.Select(p => p with { Delivered = p.Delivered - note.Lines.Where(l => l.WindowDesignId == p.Design.Id).Sum(l => l.Quantity) }).ToList();
 
     // ---- Metraj ve stok ----
 

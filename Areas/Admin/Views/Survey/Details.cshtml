@@ -67,8 +67,8 @@
         else if (Model.Status == SurveyStatus.Cancelled)
         {
           <form method="post" action="/yonetim/kesif/durum/@Model.Id">@Html.AntiForgeryToken()<input type="hidden" name="status" value="@SurveyStatus.Planned" /><button class="admin-btn admin-btn--secondary">Yeniden planla</button></form>
-          <form method="post" action="/yonetim/kesif/sil/@Model.Id" onsubmit="return confirm('Keşif silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
         }
+        <form method="post" action="/yonetim/kesif/sil/@Model.Id" onsubmit="return confirm('Keşif çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
       </div>
     }
   </div>

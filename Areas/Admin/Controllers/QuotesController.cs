@@ -87,7 +87,6 @@ public sealed class QuotesController : Controller
     {
         var quote = await _db.Quotes.AsNoTracking().Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id);
         if (quote is null) return NotFound();
-        if (quote.Status != QuoteStatus.Draft) return NotDraft(id);
 
         var content = DocumentJson.ParseContent(quote.DocumentJson);
         // Çizimden gelen kalemlerin maliyeti çizimin güncel haliyle yeniden hesaplanır; elle yazılmamış fiyat da buna uyar.
@@ -119,7 +118,6 @@ public sealed class QuotesController : Controller
     {
         var quote = await _db.Quotes.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == id);
         if (quote is null) return NotFound();
-        if (quote.Status != QuoteStatus.Draft) return NotDraft(id);
 
         input.Id = id;
         var content = await Validate(input);
@@ -227,9 +225,20 @@ public sealed class QuotesController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    // Teklif kalemleriyle birlikte çöp kutusuna taşınır; bağlı sözleşme, sipariş ve faturadaki bağ geri yüklemede kurulur.
+    [HttpPost("sil/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var quote = await _db.Quotes.FirstOrDefaultAsync(x => x.Id == id);
+        if (quote is null) return NotFound();
+        await this.TrashAsync(quote, "Teklif", $"{quote.QuoteNumber} · {quote.Title}", "/yonetim/crm/teklifler/detay/{id}");
+        TempData["Notice"] = "Teklif çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
+        return RedirectToAction(nameof(Index));
+    }
+
     private RedirectToActionResult NotDraft(int id)
     {
-        TempData["Notice"] = "Yalnızca taslak durumundaki teklif düzenlenebilir.";
+        TempData["Notice"] = "Bu işlem yalnızca taslak teklifte yapılabilir.";
         return RedirectToAction(nameof(Details), new { id });
     }
 

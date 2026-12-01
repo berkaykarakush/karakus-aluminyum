@@ -16,6 +16,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<TrashBin>();
+if (builder.Configuration.GetValue("Trash:PurgeEnabled", true)) builder.Services.AddHostedService<TrashPurgeWorker>();
 builder.Services.AddRazorPages();
 // Türkçe harfler HTML'de kodlanmadan yazılır; ham kaynağı okuyan tarayıcı ve yapay zekâ metni doğrudan görür. < > & " yine kaçırılır.
 builder.Services.AddWebEncoders(options => options.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));

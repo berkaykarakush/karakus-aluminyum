@@ -182,9 +182,8 @@ public sealed class InvoicesController : Controller
         var row = await _db.Invoices.FindAsync(id);
         if (row is null) return NotFound();
         if (row.Status != InvoiceStatus.Draft) { TempData["Notice"] = "Onaylı fatura silinemez, iptal edilir."; return RedirectToAction(nameof(Details), new { id }); }
-        _db.Invoices.Remove(row);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "Invoice", id.ToString(), "taslak");
+        await this.TrashAsync(row, "Taslak fatura", string.IsNullOrWhiteSpace(row.Number) ? $"Taslak #{row.Id}" : row.Number, "/yonetim/muhasebe/faturalar/detay/{id}", "Admin,Accountant");
+        TempData["Notice"] = "Taslak fatura çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 

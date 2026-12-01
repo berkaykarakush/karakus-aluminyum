@@ -134,9 +134,8 @@ public sealed class CostProjectsController : Controller
             TempData["Notice"] = "Bağlı fatura, gider veya kalemi olan proje silinemez; durumunu İptal yapabilirsiniz.";
             return RedirectToAction(nameof(Details), new { id });
         }
-        _db.CostProjects.Remove(row);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "CostProject", id.ToString(), row.Name);
+        await this.TrashAsync(row, "Maliyet projesi", row.Name, "/yonetim/muhasebe/projeler/detay/{id}", "Admin,Accountant");
+        TempData["Notice"] = "Proje çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 

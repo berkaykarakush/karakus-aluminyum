@@ -146,11 +146,9 @@ public sealed class PunchController : Controller
         var item = await _db.PunchItems.FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
         var order = await _db.ProductionOrders.Include(x => x.Events).FirstAsync(x => x.Id == item.ProductionOrderId);
-        _db.PunchItems.Remove(item);
         OrderService.Record(order, $"Eksik kaydı silindi: {Summary(item)}.", UserName);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "PunchItem", id.ToString(), $"{order.OrderNumber}: {item.Kind}");
-        TempData["Notice"] = "Eksik kaydı silindi.";
+        await this.TrashAsync(item, "Eksik kaydı", $"{order.OrderNumber}: {Summary(item)}", $"/yonetim/siparisler/detay/{order.Id}");
+        TempData["Notice"] = "Eksik kaydı çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return Back(item.ProductionOrderId, donus);
     }
 

@@ -142,10 +142,8 @@ public sealed class ServiceController : Controller
         var request = await _db.ServiceRequests.Include(x => x.Visits).FirstOrDefaultAsync(x => x.Id == id);
         if (request is null) return NotFound();
         if (request.Visits.Count > 0) { TempData["Notice"] = "Servis formu olan talep silinemez; iptal edin."; return RedirectToAction(nameof(Details), new { id }); }
-        _db.ServiceRequests.Remove(request);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "ServiceRequest", id.ToString(), request.Number);
-        TempData["Notice"] = "Servis talebi silindi.";
+        await this.TrashAsync(request, "Servis talebi", request.Number, "/yonetim/servis/detay/{id}");
+        TempData["Notice"] = "Servis talebi çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 

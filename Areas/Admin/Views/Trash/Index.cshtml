@@ -1,0 +1,42 @@
+@model List<KarakusAluminyum.Web.Models.TrashItem>
+@using KarakusAluminyum.Web.Services
+@{
+    ViewData["Title"] = "Çöp kutusu";
+    var culture = new System.Globalization.CultureInfo("tr-TR");
+    var now = DateTime.UtcNow;
+    string Local(DateTime utc) => utc.AddHours(3).ToString("dd.MM.yyyy HH:mm", culture);
+}
+<div class="admin-actions">
+  <h1>Çöp kutusu</h1>
+  @if (Model.Count > 0)
+  {
+    <form method="post" action="/yonetim/cop-kutusu/bosalt" onsubmit="return confirm('Çöp kutusundaki tüm kayıtlar kalıcı olarak silinsin mi? Bu işlem geri alınamaz.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Çöp kutusunu boşalt</button></form>
+  }
+</div>
+<p class="admin-muted">Silinen teklif, sözleşme, çizim, sipariş, irsaliye ve diğer belgeler kalemleriyle birlikte @TrashBin.KeepDays gün burada saklanır. Geri yüklenen kayıt aynı numarasıyla ve bağlantılarıyla (ör. siparişe bağlı teklif) geri gelir. Süresi dolan kayıtlar kendiliğinden kalıcı olarak silinir.</p>
+<div class="admin-panel" style="overflow-x:auto">
+  @if (Model.Count == 0) { <p class="admin-muted">Çöp kutusu boş.</p> }
+  else
+  {
+    <table class="admin-table">
+      <thead><tr><th>Tür</th><th>Kayıt</th><th>Silinme</th><th>Silen</th><th>Kalıcı silinmesine</th><th></th></tr></thead>
+      <tbody>
+      @foreach (var item in Model)
+      {
+        var days = Math.Max(0, (int)Math.Ceiling((TrashBin.PurgeDate(item) - now).TotalDays));
+        <tr>
+          <td>@item.Kind</td>
+          <td>@item.Title</td>
+          <td>@Local(item.DeletedUtc)</td>
+          <td>@(item.DeletedBy ?? "-")</td>
+          <td>@(days == 0 ? "bugün" : $"{days} gün")</td>
+          <td class="admin-actions" style="flex-wrap:nowrap">
+            <form method="post" action="/yonetim/cop-kutusu/geri-yukle/@item.Id">@Html.AntiForgeryToken()<button class="admin-btn">Geri yükle</button></form>
+            <form method="post" action="/yonetim/cop-kutusu/kalici-sil/@item.Id" onsubmit="return confirm('Kayıt kalıcı olarak silinsin mi? Bu işlem geri alınamaz.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Kalıcı sil</button></form>
+          </td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  }
+</div>
