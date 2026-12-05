@@ -100,6 +100,7 @@ public sealed class SeoTests(PostgresFixture postgres)
     {
         await using var app = postgres.CreateApp("seo_dynamic");
         var client = app.NewClient();
+        await app.EnableBlogAsync();
         var slug = Tag();
         var secret = Tag();
         var id = await AddAsync(app, new BlogPost { Title = "Yeni yazı " + slug, Slug = slug, Summary = "Kısa özet", Content = "Yazının gövdesi " + slug, IsPublished = true, PublishedUtc = DateTime.UtcNow, UpdatedUtc = new DateTime(2026, 5, 6, 7, 8, 9, DateTimeKind.Utc) }, x => x.Id);
@@ -160,6 +161,7 @@ public sealed class SeoTests(PostgresFixture postgres)
     {
         await using var app = postgres.CreateApp("seo_schema");
         var client = app.NewClient();
+        await app.EnableBlogAsync();
         var service = await app.WithDbAsync(db => db.Services.FirstAsync(x => x.IsPublished));
         await AddAsync(app, new FaqItem { ServiceId = service.Id, Question = "Hizmet sorusu?", Answer = "Hizmet cevabı." }, x => x.Id);
         var post = Tag();
@@ -202,6 +204,7 @@ public sealed class SeoTests(PostgresFixture postgres)
     {
         await using var app = postgres.CreateApp("seo_hostile");
         var client = app.NewClient();
+        await app.EnableBlogAsync();
         var slug = Tag();
         const string attack = "</script><script>alert(1)</script> & \"x\"";
         await AddAsync(app, new BlogPost { Title = attack, Slug = slug, Summary = attack, Content = attack, Image = "/images/a&b.png", IsPublished = true, PublishedUtc = DateTime.UtcNow }, x => x.Id);
@@ -253,6 +256,27 @@ public sealed class SeoTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Blog_IsOffByDefault_AndLeavesNoTrace()
+    {
+        await using var app = postgres.CreateApp("seo_blog_off");
+        var client = app.NewClient();
+        var slug = await app.WithDbAsync(db => db.BlogPosts.Where(x => x.IsPublished).Select(x => x.Slug).FirstAsync());
+        Assert.Equal("false", await app.WithDbAsync(db => db.SiteSettingRecords.Where(x => x.Key == "BlogEnabled").Select(x => x.Value).SingleAsync()));
+        foreach (var path in new[] { "/blog", "/blog/" + slug, "/blog.md", $"/blog/{slug}.md" })
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
+        var home = await client.GetStringAsync("/");
+        Assert.DoesNotContain("href=\"/blog", home);
+        Assert.DoesNotContain("Bilgi Merkezi", WebUtility.HtmlDecode(home));
+        Assert.DoesNotContain("Bilgi Merkezi", WebUtility.HtmlDecode(await client.GetStringAsync("/urunler/pvc-dograma")));
+        foreach (var path in new[] { "/sitemap.xml", "/llms.txt", "/llms-full.txt" }) Assert.DoesNotContain("/blog", await client.GetStringAsync(path));
+
+        await app.EnableBlogAsync();
+        Assert.Contains("href=\"/blog\"", await client.GetStringAsync("/"));
+        Assert.Contains("view_article", await client.GetStringAsync("/blog/" + slug)); // yazı sayfası görüntülenme olayını bildirir
+        Assert.Contains("/blog/" + slug, await client.GetStringAsync("/sitemap.xml"));
+    }
+
+    [Fact]
     public async Task Markdown_HasRightHeaders_AndNoindexPagesHaveNone()
     {
         var client = postgres.Shared.NewClient();
@@ -265,7 +289,7 @@ public sealed class SeoTests(PostgresFixture postgres)
         Assert.Contains($"Kaynak: {Domain}/urunler/aluminyum-dograma", text);
 
         foreach (var path in new[] { "/gizlilik-politikasi.md", "/yonetim.md", "/urunler/yok.md", "/sitemap.md", "/yonetim/ayarlar.md" }) Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
-        foreach (var path in new[] { "/index.md", "/kurumsal.md", "/urunler.md", "/projeler.md", "/galeri.md", "/blog.md", "/iletisim.md" }) Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
+        foreach (var path in new[] { "/index.md", "/kurumsal.md", "/urunler.md", "/projeler.md", "/galeri.md", "/iletisim.md" }) Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
         Assert.Contains("Telefon:", await client.GetStringAsync("/iletisim.md"));
         Assert.DoesNotContain("text/markdown", await client.GetStringAsync("/gizlilik-politikasi"));
     }
@@ -342,6 +366,7 @@ public sealed class SeoTests(PostgresFixture postgres)
     {
         await using var app = postgres.CreateApp("seo_indexnow");
         app.NewClient();
+        await app.EnableBlogAsync();
         var handler = new FakeHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK));
 
         var first = await RunAsync(app, handler);
@@ -465,6 +490,7 @@ public sealed class SeoTests(PostgresFixture postgres)
     {
         await using var app = postgres.CreateApp("seo_json");
         var client = app.NewClient();
+        await app.EnableBlogAsync();
         var slug = Tag();
         var secret = Tag();
         await AddAsync(app, new BlogPost { Title = "JSON yazısı " + slug, Slug = slug, Summary = "Özet " + slug, Content = "Gövde [bağlantı](/urunler)", IsPublished = true, PublishedUtc = DateTime.UtcNow }, x => x.Id);

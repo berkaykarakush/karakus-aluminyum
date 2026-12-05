@@ -59,6 +59,9 @@ public sealed class SiteSettings
     public string SiteDescription { get; set; } = "İzmir'de mimari alüminyum doğrama ve sistem çözümleri.";
     public string IndexNowEnabled { get; set; } = "true";
     public string AiCrawlersAllowed { get; set; } = "true";
+    // Kapalıyken Bilgi Merkezi (blog) sitede hiç yokmuş gibi davranır: menü, sayfalar, site haritası ve llms dosyaları.
+    public string BlogEnabled { get; set; } = "false";
+    public bool IsBlogEnabled => BlogEnabled == "true";
     public string NotifyEmailEnabled { get; set; } = "true";
     public string NotifyEmailTo { get; set; } = "";
     public string NotifyCustomerEmailEnabled { get; set; } = "true";

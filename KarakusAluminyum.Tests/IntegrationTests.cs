@@ -174,7 +174,6 @@ public sealed class RoutingAndAuthorizationTests(PostgresFixture postgres)
     [InlineData("/urunler/aluminyum-dograma")]
     [InlineData("/projeler")]
     [InlineData("/projeler/nisu-insaat-a-evleri")]
-    [InlineData("/blog")]
     [InlineData("/iletisim")]
     [InlineData("/robots.txt")]
     [InlineData("/sitemap.xml")]
@@ -840,7 +839,6 @@ public sealed class AdminPanelTests(PostgresFixture postgres)
     [Theory]
     [InlineData("/urunler/aluminyum-dograma", "view_service", "aluminyum-dograma")]
     [InlineData("/projeler/orhan-insaat-rm-evleri", "view_project", "orhan-insaat-rm-evleri")]
-    [InlineData("/blog/dograma-bakimi-rehberi", "view_article", "dograma-bakimi-rehberi")]
     public async Task DetailPages_DeclareTheirViewEvent(string url, string expected, string id)
     {
         var root = System.Text.Json.JsonDocument.Parse(TrackingConfig(await postgres.Shared.NewClient().GetStringAsync(url))).RootElement;
