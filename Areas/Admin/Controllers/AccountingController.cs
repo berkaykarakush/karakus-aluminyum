@@ -86,6 +86,16 @@ public sealed class AccountingController : Controller
         return RedirectToAction(nameof(Statement), new { id });
     }
 
+    // Ay sonu / yıl sonu raporu: teklif, satış, ön muhasebe ve cari durum tek belgede; yazdırılır veya PDF kaydedilir.
+    [HttpGet("raporlar/donem")]
+    public async Task<IActionResult> Period(string? tur, string? ay, int? yil, int? detay, [FromServices] PeriodReportService reports)
+    {
+        var range = PeriodRange.Parse(tur, ay, yil, Today);
+        // Belge listeleri (teklif, sözleşme, fatura) aylıkta varsayılan açık, yıllıkta kapalı: yıl sonu raporu kısa kalsın.
+        ViewBag.Details = detay is null ? !range.Yearly : detay == 1;
+        return View(await reports.BuildAsync(range));
+    }
+
     [HttpGet("raporlar/kdv")]
     public async Task<IActionResult> Vat(int? yil, bool csv = false)
     {

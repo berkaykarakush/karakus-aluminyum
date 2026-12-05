@@ -832,6 +832,62 @@ public sealed class AccountingFlowTests(PostgresFixture postgres)
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(page)).StatusCode);
     }
 
+    // Ay sonu / yıl sonu raporu: teklif, sözleşme, satış, kâr/zarar, kasa ve cari dönem bakiyeleri elle hesaplanan değerlerle karşılaştırılır.
+    [Fact]
+    public async Task PeriodReport_SummarisesMonthAndYear_AndPrints()
+    {
+        await using var app = postgres.CreateApp("accounting_period");
+        var (client, token) = await AdminAsync(app);
+        var customer = await CustomerAsync(app);
+        var account = await AccountAsync(app, opening: 1000);
+        var name = await app.WithDbAsync(db => db.Customers.Where(x => x.Id == customer).Select(x => x.Name).SingleAsync());
+        await client.PostFormAsync($"/yonetim/muhasebe/cariler/{customer}/duzeltme", token, ("date", "2026-02-01"), ("amount", "500"), ("description", "Açılış"));
+        await ApprovedAsync(app, client, token, customer, lines: Lines(Line(1, 10000, 20)), date: Day);              // mart: 10000 + 2000 KDV
+        await ApprovedAsync(app, client, token, customer, lines: Lines(Line(1, 4000, 20)), date: new DateOnly(2026, 4, 2)); // nisan: başka ay
+        await PayAsync(client, token, "tahsilat", customer, account, 7000);                                           // 10 mart
+        await ExpenseAsync(client, token, await CategoryAsync(app), 500, account, null, date: "2026-03-20");          // gider 500 + 100 KDV, kasadan
+        await app.WithDbAsync(async db =>
+        {
+            var march = new DateTime(2026, 3, 5, 9, 0, 0, DateTimeKind.Utc);
+            db.Quotes.AddRange(
+                new Quote { QuoteNumber = "TKL-P-1", CustomerId = customer, Title = "Mart teklifi", Status = QuoteStatus.Accepted, GrandTotal = 12000, CreatedUtc = march },
+                new Quote { QuoteNumber = "TKL-P-2", CustomerId = customer, Title = "Mart teklifi 2", Status = QuoteStatus.Rejected, GrandTotal = 3000, CreatedUtc = march },
+                new Quote { QuoteNumber = "TKL-P-3", CustomerId = customer, Title = "Nisan teklifi", Status = QuoteStatus.Sent, GrandTotal = 5000, CreatedUtc = new DateTime(2026, 4, 5, 9, 0, 0, DateTimeKind.Utc) });
+            db.Contracts.Add(new KarakusAluminyum.Web.Models.Documents.Contract { ContractNumber = "SZ-P-1", CustomerId = customer, Title = "Mart sözleşmesi", BuyerName = name, Status = KarakusAluminyum.Web.Models.Documents.ContractStatus.Signed, TotalAmount = 12000, DocumentDate = march });
+            return await db.SaveChangesAsync();
+        });
+
+        var month = await app.WithServiceAsync<PeriodReportService, PeriodReport>(s => s.BuildAsync(PeriodRange.Parse("ay", "2026-03", null, Day)));
+        Assert.Equal(("Mart 2026", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)), (month.Range.Title, month.Range.From, month.Range.To));
+        Assert.Equal((2, 15000m, 1, 12000m), (month.QuoteCount, month.QuoteTotal, month.AcceptedCount, month.AcceptedTotal));
+        Assert.Equal(12000m, month.SignedTotal);
+        Assert.Equal((10000m, 500m, 9500m), (month.Profit.Revenue, month.Profit.Costs, month.Profit.Profit));
+        Assert.Equal((2000m, 100m, 1900m), (month.Vat.SaleVat, month.Vat.ExpenseVat, month.Vat.Payable));
+        Assert.Equal((7000m, 600m), (month.CashIn, month.CashOut));
+        Assert.Equal(1000m + 7000m - 600m, month.Accounts.Single(x => x.Account.Id == account).Balance);
+        var cari = month.Cari.Single(x => x.CustomerId == customer);
+        Assert.Equal((500m, 12000m, 7000m, 5500m), (cari.Opening, cari.Debit, cari.Credit, cari.Closing)); // nisan faturası dönem sonuna girmez
+        Assert.Single(month.SalesInvoices);
+        Assert.Empty(month.Months);
+
+        var year = await app.WithServiceAsync<PeriodReportService, PeriodReport>(s => s.BuildAsync(PeriodRange.Parse("yil", null, 2026, Day)));
+        Assert.Equal((3, 20000m, 14000m), (year.QuoteCount, year.QuoteTotal, year.Profit.Revenue));
+        Assert.Equal(12, year.Months.Count);
+        Assert.Equal((2, 10000m, 9500m), (year.Months[2].Quotes, year.Months[2].Revenue, year.Months[2].Profit));
+        Assert.Equal((1, 4000m), (year.Months[3].Quotes, year.Months[3].Revenue));
+        Assert.Equal(10300m, year.Cari.Single(x => x.CustomerId == customer).Closing);                       // 500 + 12000 + 4800 (nisan) - 7000
+        Assert.Equal(new DateOnly(2026, 3, 1), PeriodRange.Parse(null, "bozuk", null, Day).From);             // geçersiz ay: içinde bulunulan ay
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/muhasebe/raporlar/donem?tur=ay&ay=2026-03"));
+        foreach (var text in new[] { "DÖNEM RAPORU", "Mart 2026", "TKL-P-1", "SZ-P-1", name, "Yazdır", "PDF indir", "donem-raporu-2026-03", "Cari durum", "Kâr / zarar" }) Assert.Contains(text, html);
+        Assert.DoesNotContain("TKL-P-3", html);
+        var yearly = WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/muhasebe/raporlar/donem?tur=yil&yil=2026"));
+        Assert.Contains("Aylara göre", yearly);
+        Assert.DoesNotContain("TKL-P-1", yearly); // yıllıkta belge listeleri varsayılan kapalı
+        Assert.Contains("TKL-P-1", WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/muhasebe/raporlar/donem?tur=yil&yil=2026&detay=1&detay=0")));
+        Assert.Contains("/yonetim/muhasebe/raporlar/donem", await client.GetStringAsync("/yonetim/raporlar"));
+    }
+
     [Fact]
     public async Task Quote_BecomesInvoiceDraft_WithPricesExcludingVat()
     {
