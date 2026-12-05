@@ -115,11 +115,14 @@ window.WindowDrawing = (() => {
       const mid = (points[i] + points[i + 1]) / 2, text = label(points[i + 1] - points[i]);
       if (Math.abs(points[i + 1] - points[i]) < text.length * font * 0.5) continue; // sığmayan ara ölçü yazılmaz
       const [tx, ty] = P(mid, at);
+      // Yazının arkasındaki beyaz kutu ölçü çizgisini keser. Kontur (paint-order) kullanılmaz:
+      // Chrome konturlu yazıyı PDF'e iki kez yazar ve PDF'te arama/kopyalama "1400" yerine "11440000" bulur.
+      const boxW = text.length * font * (total ? 0.7 : 0.62) + 1.4 * k, boxH = font * 1.05;
+      const box = el(g, "rect", { x: tx - boxW / 2, y: ty - boxH / 2, width: boxW, height: boxH, fill: "#fff" });
       const node = el(g, "text", {
-        x: tx, y: ty, "font-size": font, "font-family": FONT, "font-weight": total ? 700 : 400, fill: color, "text-anchor": "middle", "dominant-baseline": "central",
-        "paint-order": "stroke", stroke: "#fff", "stroke-width": 1.4 * k, "stroke-linejoin": "round"
+        x: tx, y: ty, "font-size": font, "font-family": FONT, "font-weight": total ? 700 : 400, fill: color, "text-anchor": "middle", "dominant-baseline": "central"
       }, text);
-      if (!horizontal) node.setAttribute("transform", `rotate(-90 ${tx} ${ty})`);
+      if (!horizontal) { node.setAttribute("transform", `rotate(-90 ${tx} ${ty})`); box.setAttribute("transform", `rotate(-90 ${tx} ${ty})`); }
     }
   }
 
@@ -129,10 +132,10 @@ window.WindowDrawing = (() => {
     let below = h + 5 * k, right = w + 5 * k;
     if (show.inner && xs.length) { chain(g, [0, ...xs, w], "x", below, k, false, INK); below += 6 * k; }
     if (show.inner && ys.length) { chain(g, [0, ...ys, h], "y", right, k, false, INK); right += 6 * k; }
-    if (show.outer) { chain(g, [0, w], "x", below, k, true, color); chain(g, [0, h], "y", right, k, true, color); }
-    // Eğimli üstte alçak kenarın ölçüsü yan tarafta ayrıca yazılır.
+    // Eğimli üstte alçak kenarın ölçüsü o kenarın yanında ayrıca yazılır; sağda ara ve toplam ölçüyle çakışmasın diye kendi sütunundadır.
     if (show.inner && d.shape === "slopeL" && d.shapeParamMm > 0) chain(g, [h - d.shapeParamMm, h], "y", -5 * k, k, false, INK);
-    if (show.inner && d.shape === "slopeR" && d.shapeParamMm > 0) chain(g, [h - d.shapeParamMm, h], "y", w + 5 * k, k, false, INK);
+    if (show.inner && d.shape === "slopeR" && d.shapeParamMm > 0) { chain(g, [h - d.shapeParamMm, h], "y", right, k, false, INK); right += 6 * k; }
+    if (show.outer) { chain(g, [0, w], "x", below, k, true, color); chain(g, [0, h], "y", right, k, true, color); }
   }
 
   // Açılım sembolü kanadın camı üzerine çizilir: çizgiler menteşe tarafında birleşir.
@@ -175,16 +178,34 @@ window.WindowDrawing = (() => {
   }
 
   // Cam ölçüsü ve cam tipi camın alt kısmında yazar (Ercom'daki "571x1221 / 4+16+4").
-  function glassLabel(g, gx, gy, gw, gh, text, spec, k) {
+  // spanAt(y): kemerli/eğimli camda o yükseklikteki camın yatay aralığı; dikdörtgen camda verilmez.
+  function glassLabel(g, gx, gy, gw, gh, text, spec, k, spanAt) {
     for (const size of [2.3 * k, 1.7 * k]) {
       const widest = Math.max(text.length, spec ? spec.length : 0) * size * 0.56, lines = spec ? 2 : 1;
-      if (widest > gw * 0.94 || lines * size * 1.25 > gh * 0.8) continue;
+      if (lines * size * 1.25 > gh * 0.8) continue;
       const baseY = gy + gh - size * (lines === 2 ? 1.9 : 0.8);
+      const [from, to] = spanAt ? (spanAt(baseY - size) || [0, 0]) : [gx, gx + gw];
+      if (widest > (to - from) * 0.94) continue;
+      const cx = (from + to) / 2;
+      // Açılım çizgileri yazının üstünden geçmesin diye arkasına açık zeminli kutu konur (kontur PDF'te yazıyı çiftler).
+      const boxW = widest + size * 0.5, top = baseY - size * 0.95, boxH = size * (lines === 2 ? 2.4 : 1.25);
+      el(g, "rect", { x: cx - boxW / 2, y: top, width: boxW, height: boxH, rx: size * 0.2, fill: "#fff", opacity: 0.85, "pointer-events": "none" });
       const attrs = { "font-size": size, "font-family": FONT, fill: INK, "text-anchor": "middle", "pointer-events": "none" };
-      el(g, "text", { ...attrs, x: gx + gw / 2, y: baseY }, text);
-      if (spec) el(g, "text", { ...attrs, x: gx + gw / 2, y: baseY + size * 1.15 }, spec);
-      return;
+      el(g, "text", { ...attrs, x: cx, y: baseY }, text);
+      if (spec) el(g, "text", { ...attrs, x: cx, y: baseY + size * 1.15 }, spec);
+      return true;
     }
+    return false;
+  }
+
+  // Şekilli camda y yüksekliğinde camın kaldığı yatay aralık (kasa payı düşülmüş üst sınırın altı).
+  function glassSpan(d, x, w, y, f) {
+    let from = null, to = null;
+    for (let i = 0; i <= 48; i++) {
+      const px = x + w * i / 48;
+      if (topAt(d, px) + f <= y) { if (from === null) from = px; to = px; }
+    }
+    return from === null ? null : [from, to];
   }
 
   function setup(svg, d, opts, extra) {
@@ -203,20 +224,29 @@ window.WindowDrawing = (() => {
   function renderWindow(svg, d, opts) {
     const w = d.widthMm, h = d.heightMm, show = opts.show, mono = opts.mono;
     const base = { ...DEFAULT_PROFILE, ...(d.profile || {}) };
-    // Çok küçük çizimde kasa görsel olarak sınırlanır; ölçü ve cam hesabı gerçek değerle yapılır.
-    const f = Math.min(base.frame, Math.min(w, h) * 0.2);
+    // Kasa gerçek genişliğiyle çizilir; daraltılırsa küçük pozlarda camın üstündeki ölçü imalat hesabından sapar.
+    // Yalnızca kaydedilemeyecek kadar küçük ölçüde (kasa, ölçünün yarısını aşınca) çizim bozulmasın diye sınırlanır.
+    const f = Math.min(base.frame, Math.min(w, h) / 2 - 1);
     const profile = { ...base, frame: f };
     const rawX = [], rawY = [];
     if (d.root) boundaries(d.root, 0, 0, w, h, rawX, rawY);
     if (d.shape === "arch" && d.shapeParamMm > 0) rawY.push(d.shapeParamMm);
     const xs = uniq(rawX), ys = uniq(rawY);
     const showInner = show.inner && !opts.bare;
-    const k = setup(svg, d, opts, { rights: showInner && ys.length ? 1 : 0, belows: showInner && xs.length ? 1 : 0, left: showInner && d.shape === "slopeL" });
+    const slopeRight = showInner && d.shape === "slopeR" && d.shapeParamMm > 0;
+    const k = setup(svg, d, opts, { rights: (showInner && ys.length ? 1 : 0) + (slopeRight ? 1 : 0), belows: showInner && xs.length ? 1 : 0, left: showInner && d.shape === "slopeL" });
     const color = mono ? "#ffffff" : d.colorHex, glassFill = mono ? "#ffffff" : GLASS, symbolColor = mono ? INK : RED;
     const hair = { stroke: INK, "stroke-width": 0.16 * k };
 
     const defs = el(svg, "defs"), clipId = `wd-inner-${++clipCounter}`; // aynı sayfada birden çok çizim olabilir
     el(el(defs, "clipPath", { id: clipId }), "path", { d: innerPath(d, f) });
+    // Siyah-beyazda cam ve panel ikisi de beyaz kalmasın: panel çapraz taranır.
+    const hatchId = `wd-hatch-${clipCounter}`;
+    const hatch = el(defs, "pattern", { id: hatchId, patternUnits: "userSpaceOnUse", width: 2.2 * k, height: 2.2 * k, patternTransform: "rotate(45)" });
+    el(hatch, "rect", { width: 2.2 * k, height: 2.2 * k, fill: "#fff" });
+    el(hatch, "line", { x1: 0, y1: 0, x2: 0, y2: 2.2 * k, stroke: INK, "stroke-width": 0.12 * k });
+    const panelFill = mono ? `url(#${hatchId})` : PANEL;
+    if (opts.hiddenGlass) opts.hiddenGlass.length = 0;
     el(svg, "path", { d: outerPath(d), fill: color, ...hair });
     if (d.shape === "rect") [[0, 0, f, f], [w, 0, w - f, f], [0, h, f, h - f], [w, h, w - f, h - f]].forEach(([x1, y1, x2, y2]) => el(svg, "line", { x1, y1, x2, y2, ...hair }));
     const inside = el(svg, "g", { "clip-path": `url(#${clipId})` });
@@ -254,10 +284,15 @@ window.WindowDrawing = (() => {
         }
         if (gw > 0 && gh > 0) {
           const panel = node.fill === "panel";
-          el(g, "rect", { x: gx, y: gy, width: gw, height: gh, fill: panel ? (mono ? "#fff" : PANEL) : glassFill, ...hair });
+          el(g, "rect", { x: gx, y: gy, width: gw, height: gh, fill: panel ? panelFill : glassFill, ...hair });
           symbol(el(g, "g"), node.opening, gx, gy, gw, gh, k, symbolColor);
           const top = clipped ? Math.max(gy, boundaryTop) : gy;
-          if (show.glass && !opts.bare && glassW > 0 && glassH > 0) glassLabel(g, gx, top, gw, gy + gh - top, `${label(glassW)}x${label(glassH)}`, panel ? "Panel" : d.glass, k);
+          if (show.glass && !opts.bare && glassW > 0 && glassH > 0) {
+            const size = `${label(glassW)}x${label(glassH)}`;
+            const drawn = glassLabel(g, gx, top, gw, gy + gh - top, size, panel ? "Panel" : d.glass, k, clipped ? (yy) => glassSpan(d, gx, gw, yy, f) : null);
+            // Ortak ölçekte küçük kalan pozun cam ölçüsü kaybolmasın: çizimin altında yazılsın diye bildirilir.
+            if (!drawn && opts.hiddenGlass) opts.hiddenGlass.push(panel ? `${size} panel` : size);
+          }
         }
         if (opts.interactive) {
           const hit = el(hits, "rect", { x, y, width: lw, height: lh, fill: "transparent", style: "cursor:pointer" });
@@ -289,21 +324,24 @@ window.WindowDrawing = (() => {
     const p = d.params || {}, w = d.widthMm, h = d.heightMm;
     const spacing = p.postSpacingMm > 0 ? p.postSpacingMm : 1200;
     const bays = Math.max(1, Math.ceil(w / spacing)), post = Math.min(40, w / (bays * 8)), rail = Math.min(40, h * 0.06);
-    const bay = (w - (bays + 1) * post) / bays, color = mono ? "#fff" : d.colorHex;
+    const pitch = w / bays, color = mono ? "#fff" : d.colorHex;
     const stroke = { stroke: INK, "stroke-width": 0.16 * k };
+    // Uç dikmeler kenara oturur, ara dikmelerin ekseni eşit aralıktadır.
+    const postX = (i) => (i === 0 ? 0 : i === bays ? w - post : i * pitch - post / 2);
     for (let i = 0; i < bays; i++) {
-      const x = post + i * (bay + post);
+      const x = postX(i) + post, bay = postX(i + 1) - x;
+      if (bay <= 0) continue;
       if (p.infill === "bars") {
         const count = Math.max(1, Math.floor(bay / 110));
         for (let b = 1; b <= count; b++) { const bx = x + b * bay / (count + 1); el(svg, "line", { x1: bx, y1: rail, x2: bx, y2: h - rail, ...stroke }); }
-      } else if (bay > 0) {
+      } else {
         el(svg, "rect", { x, y: rail, width: bay, height: h - 2 * rail, fill: mono ? "#fff" : GLASS, ...stroke });
       }
     }
-    for (let i = 0; i <= bays; i++) el(svg, "rect", { x: i * (bay + post), y: 0, width: post, height: h, fill: color, ...stroke });
+    for (let i = 0; i <= bays; i++) el(svg, "rect", { x: postX(i), y: 0, width: post, height: h, fill: color, ...stroke });
     el(svg, "rect", { x: 0, y: 0, width: w, height: rail, fill: color, ...stroke });
     el(svg, "rect", { x: 0, y: h - rail, width: w, height: rail, fill: color, ...stroke });
-    return bays > 1 ? Array.from({ length: bays - 1 }, (_, i) => (i + 1) * (bay + post) + post / 2) : [];
+    return bays > 1 ? Array.from({ length: bays - 1 }, (_, i) => (i + 1) * pitch) : [];
   }
 
   function renderBalcony(svg, d, k, mono) {
@@ -334,7 +372,8 @@ window.WindowDrawing = (() => {
   }
 
   // opts: interactive, selected, bare (ölçüsüz küçük önizleme), scale (kâğıt mm / gerçek mm), mono (siyah-beyaz),
-  // show: { inner: ara ölçüler, outer: dış ölçüler, glass: cam ölçüleri }
+  // show: { inner: ara ölçüler, outer: dış ölçüler, glass: cam ölçüleri },
+  // hiddenGlass: verilen diziye çizime sığmadığı için yazılamayan cam ölçüleri doldurulur.
   function render(svg, input, options) {
     const opts = { ...(options || {}) };
     opts.show = { inner: true, outer: true, glass: true, ...(opts.show || {}) };

@@ -5,6 +5,7 @@
 .poz__brand{color:#555}
 .poz-list .poz svg{display:block;width:auto;height:auto;max-width:none;margin:0}
 .poz__lines{margin-top:1mm;font-size:7.5pt;line-height:1.25}
+.poz__glass{margin-top:1mm;font-size:7.5pt;line-height:1.25;font-weight:700}
 .poz-list[data-hide-lines] .poz__lines{display:none}
 .poz svg,.poz-sheet__brands img{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 /* Sayfa başlığı her basılan sayfada tekrar eder (thead). */

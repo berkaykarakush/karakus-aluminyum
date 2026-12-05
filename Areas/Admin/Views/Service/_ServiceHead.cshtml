@@ -9,7 +9,7 @@
     var order = Model.ProductionOrder;
 }
 <div class="pf-parties">
-  <section class="pf-party"><h3>Servis veren</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@t.SellerAddress</div> }@if (!string.IsNullOrWhiteSpace(t.Phone)) { <div>Tel: @t.Phone</div> }</section>
+  <section class="pf-party"><h3>Servis veren</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(t.SellerAddress)</div> }@if (!string.IsNullOrWhiteSpace(t.Phone)) { <div>Tel: @t.Phone</div> }</section>
   <section class="pf-party"><h3>Müşteri</h3><strong>@Model.Customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(Model.ContactName)) { <div>İlgili: @Model.ContactName</div> }@if (!string.IsNullOrWhiteSpace(Model.ContactPhone)) { <div>Tel: @Model.ContactPhone</div> }@if (!string.IsNullOrWhiteSpace(Model.Address)) { <div>@Model.Address</div> }</section>
   <dl class="pf-info">
     <dt>Talep no</dt><dd>@Model.Number</dd>

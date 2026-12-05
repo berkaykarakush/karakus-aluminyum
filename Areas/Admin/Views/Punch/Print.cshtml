@@ -40,7 +40,7 @@
     <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
     <tbody><tr><td class="doc-body">
       <div class="pf-parties">
-        <section class="pf-party"><h3>Müşteri</h3><strong>@Model.Customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(Model.InstallAddress)) { <div>@Model.InstallAddress</div> }@if (!string.IsNullOrWhiteSpace(Model.ContactPhone)) { <div>@Model.ContactPhone</div> }</section>
+        <section class="pf-party"><h3>Müşteri</h3><strong>@Model.Customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(Model.InstallAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(Model.InstallAddress)</div> }@if (!string.IsNullOrWhiteSpace(Model.ContactPhone)) { <div>@Model.ContactPhone</div> }</section>
         <dl class="pf-info"><dt>Sipariş</dt><dd>@Model.OrderNumber</dd><dt>İş</dt><dd>@Model.Title</dd>@if (Model.Installer is not null) { <dt>Montaj ekibi</dt><dd>@Model.Installer.Name</dd> }</dl>
       </div>
       @if (items.Count == 0) { <p>Bu iş için @(all ? "" : "açık ")eksik kaydı yok.</p> }
