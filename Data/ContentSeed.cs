@@ -23,7 +23,7 @@ public static class ContentSeed
             "PVC doğrama, çok odacıklı profil yapısı sayesinde ısı ve ses yalıtımında güçlü bir seçenektir. Düzenli boya gerektirmemesi ve kolay temizlenmesi nedeniyle özellikle konut projelerinde yaygın olarak tercih edilir.\n\nProfil serisini, cam kombinasyonunu, rengi ve açılım tipini; açıklığın ölçüsüne, cephenin durumuna ve yalıtım beklentinize göre belirliyoruz. Büyük ölçülerde kanat ağırlığını ve profil dayanımını ayrıca değerlendiriyoruz.",
             new[] { "Çok odacıklı profillerle ısı ve ses yalıtımı", "Boya gerektirmeyen, kolay temizlenen yüzey", "Beyaz ve laminasyonlu renk seçenekleri", "Açılır, açılır-devrilir ve sürme uygulamalar", "Isıcam kombinasyonlarıyla uyumlu kullanım" },
             "PVC Doğrama İzmir | Karakuş Alüminyum", "İzmir'de ısı ve ses yalıtımlı PVC kapı ve pencere çözümleri. Profil, cam ve açılım seçeneklerini projenize göre birlikte belirleyelim.",
-            new[] { ("PVC mi alüminyum mu tercih etmeliyim?", "Kararı; açıklık ölçüsüne, mimari görünüme, yalıtım beklentinize ve bütçenize göre birlikte veriyoruz. Bilgi Merkezi'ndeki karşılaştırma yazımız seçenekleri değerlendirmenize yardımcı olur."), ("Eski pencerelerim yenisiyle nasıl değiştirilir?", "Mevcut kasanın durumunu, duvar bağlantılarını ve ölçüleri yerinde inceliyoruz. Söküm, montaj ve yalıtım detaylarını bu incelemeye göre planlıyoruz."), ("Renkli PVC seçenekleri var mı?", "Beyazın yanı sıra laminasyon kaplamalı renk ve desen seçenekleri uygulayabiliyoruz. Güncel seçenekleri teklif aşamasında paylaşıyoruz.") }),
+            new[] { ("PVC mi alüminyum mu tercih etmeliyim?", "Kararı; açıklık ölçüsüne, mimari görünüme, yalıtım beklentinize ve bütçenize göre birlikte veriyoruz. Keşif sırasında iki seçeneği yerinde karşılaştırarak anlatıyoruz."), ("Eski pencerelerim yenisiyle nasıl değiştirilir?", "Mevcut kasanın durumunu, duvar bağlantılarını ve ölçüleri yerinde inceliyoruz. Söküm, montaj ve yalıtım detaylarını bu incelemeye göre planlıyoruz."), ("Renkli PVC seçenekleri var mı?", "Beyazın yanı sıra laminasyon kaplamalı renk ve desen seçenekleri uygulayabiliyoruz. Güncel seçenekleri teklif aşamasında paylaşıyoruz.") }),
         new("otomatik-giyotin-camlama-sistemleri", "Teras, restoran ve geniş açıklıklar için motorlu, dikey hareketli giyotin cam sistemleri uyguluyoruz.",
             "Otomatik giyotin cam sistemleri, cam panelleri motor yardımıyla dikey yönde hareket ettirerek açık ve kapalı alan kullanımı arasında hızlı geçiş sağlar. Kapalı konumda rüzgâr ve yağmura karşı koruma sunarken açık konumda manzarayı ve hava akışını engellemez.\n\nÖzellikle teras, kafe, restoran ve villa uygulamalarında tercih edilir. Açıklık ölçüsünü, taşıyıcı yapıyı, elektrik altyapısını ve güvenlik donanımlarını uygulama öncesinde birlikte değerlendiriyoruz.",
             new[] { "Uzaktan kumanda ile motorlu kullanım", "Tek hamlede açılıp kapanan geniş cam yüzey", "Temperli veya lamine cam seçenekleri", "Engel algılama gibi güvenlik donanımı seçenekleri", "Teras ve işletmelerde dört mevsim kullanım" },
@@ -99,8 +99,14 @@ public static class ContentSeed
         ["SiteDescription"] = "İzmir'de alüminyum doğrama, sürme sistemler, kapı ve pencere, giydirme cephe, cam balkon ve otomatik kapı çözümleri sunan mimari alüminyum firması."
     };
 
+    private static readonly Dictionary<string, string> OldBlogFaqAnswers = new()
+    {
+        ["Kararı; açıklık ölçüsüne, mimari görünüme, yalıtım beklentinize ve bütçenize göre birlikte veriyoruz. Bilgi Merkezi'ndeki karşılaştırma yazımız seçenekleri değerlendirmenize yardımcı olur."] = "Kararı; açıklık ölçüsüne, mimari görünüme, yalıtım beklentinize ve bütçenize göre birlikte veriyoruz. Keşif sırasında iki seçeneği yerinde karşılaştırarak anlatıyoruz.",
+        ["Açıklık ölçüsünü, kullanım amacını, mimari tasarımı, yalıtım beklentisini ve donanım seçeneklerini birlikte değerlendiriyoruz. Bilgi Merkezi yazılarımız seçenekleri karşılaştırmanıza yardımcı olur."] = HomeFaqAnswer
+    };
+
     public const string HomeFaqQuestion = "Alüminyum doğrama nasıl seçilir?";
-    public const string HomeFaqAnswer = "Açıklık ölçüsünü, kullanım amacını, mimari tasarımı, yalıtım beklentisini ve donanım seçeneklerini birlikte değerlendiriyoruz. Bilgi Merkezi yazılarımız seçenekleri karşılaştırmanıza yardımcı olur.";
+    public const string HomeFaqAnswer = "Açıklık ölçüsünü, kullanım amacını, mimari tasarımı, yalıtım beklentisini ve donanım seçeneklerini birlikte değerlendiriyoruz.";
 
     private sealed record Article(string Slug, string Title, string Summary, string Image, string SeoDescription, string Content);
 
@@ -559,6 +565,10 @@ Doğramalarınızla ilgili destek veya yenileme için [bize ulaşabilirsiniz](/i
 
         var homeFaq = await db.FaqItems.FirstOrDefaultAsync(x => x.ServiceId == null && x.Question == HomeFaqQuestion);
         if (ContentFingerprints.IsVersion1Default(homeFaq?.Answer)) homeFaq!.Answer = HomeFaqAnswer;
+        // Bilgi Merkezi varsayılan olarak kapalı; ona yönlendiren hazır SSS cevapları elle değiştirilmemişse sadeleştirilir.
+        var oldBlogAnswers = OldBlogFaqAnswers.Keys.ToArray();
+        foreach (var faq in await db.FaqItems.Where(x => oldBlogAnswers.Contains(x.Answer)).ToListAsync())
+            faq.Answer = OldBlogFaqAnswers[faq.Answer];
 
         // Yayınlanmamış yer tutucu yazı kaldırılır, yeni yazılar bir kez eklenir.
         db.BlogPosts.RemoveRange(db.BlogPosts.Where(x => x.Slug == "aluminyum-ve-mimari-sistemler" && !x.IsPublished && x.Content.StartsWith("Bu yazı taslak olarak")));

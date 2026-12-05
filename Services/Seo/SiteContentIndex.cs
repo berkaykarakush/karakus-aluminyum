@@ -33,7 +33,7 @@ public sealed class SiteContentIndex
         var site = await _settings.GetAsync();
         var services = await _db.Services.AsNoTracking().Where(x => x.IsPublished).OrderBy(x => x.SortOrder).ToListAsync();
         var projects = await _db.Projects.AsNoTracking().Where(x => x.IsPublished).OrderByDescending(x => x.CreatedUtc).ToListAsync();
-        var posts = await _db.BlogPosts.AsNoTracking().Where(x => x.IsPublished).OrderByDescending(x => x.PublishedUtc).ToListAsync();
+        var posts = site.IsBlogEnabled ? await _db.BlogPosts.AsNoTracking().Where(x => x.IsPublished).OrderByDescending(x => x.PublishedUtc).ToListAsync() : new List<BlogPost>();
         var faqs = await _db.FaqItems.AsNoTracking().Where(x => x.IsPublished).OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToListAsync();
         // Kurumsal ve İletişim sayfaları panel ayarlarından beslenir; tarihleri ilgili ayarların son değişikliğidir.
         var settingDates = await _db.SiteSettingRecords.AsNoTracking().Where(x => x.UpdatedUtc != null).Select(x => new { x.Key, x.UpdatedUtc }).ToListAsync();
@@ -60,9 +60,11 @@ public sealed class SiteContentIndex
             new("/urunler", "Ürün ve Hizmetler", "Sunduğumuz alüminyum, cam ve kapı sistemleri.", PageKind.Core, servicesModified, Array.Empty<(string, string)>(), serviceLinks),
             new("/projeler", "Projelerimiz", "Uyguladığımız projelerden örnekler.", PageKind.Core, projectsModified, Array.Empty<(string, string)>(), projectLinks),
             new("/galeri", "Galeri", "Uygulamalarımızdan görüntüler.", PageKind.Core, Latest(images.Select(x => (DateTime?)x.CreatedUtc)), Gallery(images, "Karakuş Alüminyum uygulaması"), $"{images.Count} görsel yayında."),
-            new("/blog", "Bilgi Merkezi", "Alüminyum sistemler ve ürün seçimi hakkında yazılar.", PageKind.Core, postsModified, Array.Empty<(string, string)>(), postLinks),
             new("/iletisim", "İletişim ve Teklif", "Projeniz için ölçü ve teklif almak üzere bize ulaşın.", PageKind.Core, SettingsModified(SiteSettingCatalog.ContactGroup), Array.Empty<(string, string)>(), $"- Telefon: {site.PhoneText}\n- E-posta: {site.Email}\n- Adres: {site.Address}\n- Hizmet bölgesi: {site.City}, {site.PrimaryServiceArea}\n\nTeklif formu: /iletisim")
         };
+
+        if (site.IsBlogEnabled)
+            pages.Insert(pages.FindIndex(x => x.Path == "/iletisim"), new("/blog", "Bilgi Merkezi", "Alüminyum sistemler ve ürün seçimi hakkında yazılar.", PageKind.Core, postsModified, Array.Empty<(string, string)>(), postLinks));
 
         foreach (var x in services)
         {

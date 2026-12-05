@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
 using KarakusAluminyum.Web.Data;
 using Microsoft.AspNetCore.Hosting;
@@ -74,6 +75,13 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     }
 
     public Task<T> WithServiceAsync<T>(Func<KarakusAluminyum.Web.Services.Accounting.AccountingQueries, Task<T>> action) => WithServiceAsync<KarakusAluminyum.Web.Services.Accounting.AccountingQueries, T>(action);
+
+    // Bilgi Merkezi varsayılan olarak kapalıdır; blog sayfalarını sınayan testler önce açar.
+    public Task EnableBlogAsync() => WithDbAsync(async db =>
+    {
+        (await db.SiteSettingRecords.SingleAsync(x => x.Key == "BlogEnabled")).Value = "true";
+        return await db.SaveChangesAsync();
+    });
 
     public async Task<T> WithDbAsync<T>(Func<AppDbContext, Task<T>> action)
     {

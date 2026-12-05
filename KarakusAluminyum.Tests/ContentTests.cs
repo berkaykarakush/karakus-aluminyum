@@ -54,6 +54,7 @@ public sealed class ContentTests(PostgresFixture postgres)
     {
         await using var app = postgres.CreateApp("content_public");
         var client = app.NewClient();
+        await app.EnableBlogAsync();
         var paths = new List<string> { "/", "/kurumsal", "/urunler", "/projeler", "/galeri", "/blog", "/iletisim", "/gizlilik-politikasi", "/kvkk-aydinlatma-metni", "/llms-full.txt", "/llms.txt" };
         paths.AddRange(await app.WithDbAsync(db => db.Services.Where(x => x.IsPublished).Select(x => "/urunler/" + x.Slug).ToListAsync()));
         paths.AddRange(await app.WithDbAsync(db => db.Projects.Where(x => x.IsPublished).Select(x => "/projeler/" + x.Slug).ToListAsync()));
@@ -90,6 +91,7 @@ public sealed class ContentTests(PostgresFixture postgres)
     {
         await using var app = postgres.CreateApp("content_blog");
         var client = app.NewClient();
+        await app.EnableBlogAsync();
         var posts = await app.WithDbAsync(db => db.BlogPosts.AsNoTracking().Where(x => x.IsPublished).ToListAsync());
         Assert.True(posts.Count >= 8);
         Assert.False(await app.WithDbAsync(db => db.BlogPosts.AnyAsync(x => x.Slug == "aluminyum-ve-mimari-sistemler")));

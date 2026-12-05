@@ -44,6 +44,7 @@ public static class SiteSettingCatalog
         new("SiteDescription", SeoGroup, "İşletme açıklaması", "Karakuş Alüminyum, İzmir'de alüminyum ve PVC doğrama, cam balkon, giyotin ve sürme cam sistemleri, panjur, ofis bölme, otomatik ve endüstriyel kapı çözümleri sunan bir firmadır.", SettingKind.LongText, "Arama motoru şeması ve yapay zekâ özeti (llms.txt) bu metni kullanır."),
         new("IndexNowEnabled", SeoGroup, "Yeni ve değişen sayfaları arama motorlarına otomatik bildir (Bing, Yandex)", "true", SettingKind.Toggle),
         new("AiCrawlersAllowed", SeoGroup, "Yapay zekâ tarayıcılarının siteyi okumasına izin ver (ChatGPT, Claude, Perplexity, Gemini)", "true", SettingKind.Toggle),
+        new("BlogEnabled", SeoGroup, "Bilgi Merkezi (blog) sitede görünsün", "false", SettingKind.Toggle, "Kapalıyken menüde, alt bilgide, site haritasında görünmez; blog adresleri bulunamadı sayfası verir. Yazılar panelde saklanmaya devam eder."),
         new("GoogleBusinessProfileUrl", SeoGroup, "Google İşletme Profili", "https://share.google/0QhP26b6Mp7BmGUGt", Pattern: UrlPattern, PatternError: UrlError),
         new("InstagramUrl", SeoGroup, "Instagram", "https://www.instagram.com/karakusaluminyum", Pattern: UrlPattern, PatternError: UrlError),
         new("FacebookUrl", SeoGroup, "Facebook", "https://www.facebook.com/karakusaluminyumizmir", Pattern: UrlPattern, PatternError: UrlError),
