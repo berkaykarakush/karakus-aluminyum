@@ -13,6 +13,10 @@ public sealed record OpenInvoice(int Id, InvoiceKind Kind, string? Number, int C
     public decimal Open => PayableTry - Paid;
 }
 public sealed record AccountBalance(FinanceAccount Account, decimal Balance);
+public sealed record CariPeriodRow(int CustomerId, string Name, decimal Opening, decimal Debit, decimal Credit)
+{
+    public decimal Closing => Opening + Debit - Credit;
+}
 public sealed record StockRow(Product Product, decimal Quantity, decimal Value);
 public sealed record AgingRow(int CustomerId, string Name, decimal Current, decimal Days30, decimal Days60, decimal Days90, decimal Older)
 {
@@ -86,40 +90,62 @@ public sealed class AccountingQueries
         return balances;
     }
 
-    public async Task<List<StatementLine>> StatementAsync(int customerId, DateOnly? from = null, DateOnly? to = null)
+    // Cari hareketleri: ekstre tek cari için, dönem raporu tüm cariler için aynı kurallarla okur.
+    private sealed record CariRow(int CustomerId, DateOnly Date, int Order, string Type, string Doc, string? Note, decimal Debit, decimal Credit, string? Url);
+
+    private async Task<List<CariRow>> CariRowsAsync(int? customerId)
     {
-        var rows = new List<(DateOnly Date, int Order, string Type, string Doc, string? Note, decimal Debit, decimal Credit, string? Url)>();
-        foreach (var x in await _db.CariAdjustments.AsNoTracking().Where(x => x.CustomerId == customerId).ToListAsync())
-            rows.Add((x.Date, 0, "Açılış / düzeltme", "", x.Description, Math.Max(x.Amount, 0), Math.Max(-x.Amount, 0), null));
-        foreach (var x in await _db.Invoices.AsNoTracking().Where(x => x.CustomerId == customerId && x.Status == InvoiceStatus.Approved).ToListAsync())
+        var rows = new List<CariRow>();
+        var adjustments = _db.CariAdjustments.AsNoTracking();
+        if (customerId is not null) adjustments = adjustments.Where(x => x.CustomerId == customerId);
+        foreach (var x in await adjustments.ToListAsync())
+            rows.Add(new(x.CustomerId, x.Date, 0, "Açılış / düzeltme", "", x.Description, Math.Max(x.Amount, 0), Math.Max(-x.Amount, 0), null));
+
+        var invoices = _db.Invoices.AsNoTracking().Where(x => x.Status == InvoiceStatus.Approved);
+        if (customerId is not null) invoices = invoices.Where(x => x.CustomerId == customerId);
+        foreach (var x in await invoices.ToListAsync())
         {
             var debit = AccountingLabels.CariSign(x.Kind) > 0;
-            rows.Add((x.Date, 1, AccountingLabels.Label(x.Kind), x.Number ?? "", x.Notes, debit ? x.PayableTry : 0, debit ? 0 : x.PayableTry, $"/yonetim/muhasebe/faturalar/detay/{x.Id}"));
+            rows.Add(new(x.CustomerId, x.Date, 1, AccountingLabels.Label(x.Kind), x.Number ?? "", x.Notes, debit ? x.PayableTry : 0, debit ? 0 : x.PayableTry, $"/yonetim/muhasebe/faturalar/detay/{x.Id}"));
         }
-        foreach (var x in await _db.CashTransactions.AsNoTracking().Include(x => x.Account).Where(x => x.CustomerId == customerId && !x.IsCancelled).ToListAsync())
-            rows.Add((x.Date, 2, AccountingLabels.Label(x.Kind), x.Account!.Name, x.Description, x.IsIn ? 0 : x.AmountTry, x.IsIn ? x.AmountTry : 0, null));
-        foreach (var x in await _db.Cheques.AsNoTracking().Where(x => x.CustomerId == customerId || x.EndorsedToCustomerId == customerId).ToListAsync())
+
+        var cash = _db.CashTransactions.AsNoTracking().Include(x => x.Account).Where(x => x.CustomerId != null && !x.IsCancelled);
+        if (customerId is not null) cash = cash.Where(x => x.CustomerId == customerId);
+        foreach (var x in await cash.ToListAsync())
+            rows.Add(new(x.CustomerId!.Value, x.Date, 2, AccountingLabels.Label(x.Kind), x.Account!.Name, x.Description, x.IsIn ? 0 : x.AmountTry, x.IsIn ? x.AmountTry : 0, null));
+
+        var cheques = _db.Cheques.AsNoTracking();
+        if (customerId is not null) cheques = cheques.Where(x => x.CustomerId == customerId || x.EndorsedToCustomerId == customerId);
+        foreach (var x in await cheques.ToListAsync())
         {
             var doc = $"{AccountingLabels.Label(x.Kind)} {x.Number}";
             var url = $"/yonetim/muhasebe/cek-senet/detay/{x.Id}";
-            if (x.EndorsedToCustomerId == customerId)
+            // Ciro edilen belge, ciro edilen cariye borç yazar; karşılıksız kalırsa ters kayıt düşer.
+            if (x.EndorsedToCustomerId is int endorsed && (customerId is null || endorsed == customerId))
             {
-                rows.Add((x.StatusDate ?? x.IssueDate, 3, "Ciro edilen belge", doc, null, x.Amount, 0, url));
-                if (x.Status == ChequeStatus.Bounced) rows.Add((x.StatusDate ?? x.IssueDate, 4, "Karşılıksız", doc, null, 0, x.Amount, url));
-                continue;
+                rows.Add(new(endorsed, x.StatusDate ?? x.IssueDate, 3, "Ciro edilen belge", doc, null, x.Amount, 0, url));
+                if (x.Status == ChequeStatus.Bounced) rows.Add(new(endorsed, x.StatusDate ?? x.IssueDate, 4, "Karşılıksız", doc, null, 0, x.Amount, url));
+                if (customerId is not null) continue;
             }
             var received = x.Direction == ChequeDirection.Received;
-            rows.Add((x.IssueDate, 3, received ? "Alınan çek/senet" : "Verilen çek/senet", doc, x.Notes, received ? 0 : x.Amount, received ? x.Amount : 0, url));
+            rows.Add(new(x.CustomerId, x.IssueDate, 3, received ? "Alınan çek/senet" : "Verilen çek/senet", doc, x.Notes, received ? 0 : x.Amount, received ? x.Amount : 0, url));
             // Geçmiş silinmez: karşılıksız ve iptal ters kayıt olarak görünür.
             if (x.Status is ChequeStatus.Bounced or ChequeStatus.Cancelled)
-                rows.Add((x.StatusDate ?? x.IssueDate, 4, AccountingLabels.Label(x.Status), doc, null, received ? x.Amount : 0, received ? 0 : x.Amount, url));
+                rows.Add(new(x.CustomerId, x.StatusDate ?? x.IssueDate, 4, AccountingLabels.Label(x.Status), doc, null, received ? x.Amount : 0, received ? 0 : x.Amount, url));
         }
-        foreach (var x in await _db.Expenses.AsNoTracking().Where(x => x.CustomerId == customerId && !x.IsCancelled && x.AccountId == null).ToListAsync())
-            rows.Add((x.Date, 2, "Gider", x.DocumentNumber ?? "", x.Description, 0, x.Total, null));
 
+        var expenses = _db.Expenses.AsNoTracking().Where(x => x.CustomerId != null && !x.IsCancelled && x.AccountId == null);
+        if (customerId is not null) expenses = expenses.Where(x => x.CustomerId == customerId);
+        foreach (var x in await expenses.ToListAsync())
+            rows.Add(new(x.CustomerId!.Value, x.Date, 2, "Gider", x.DocumentNumber ?? "", x.Description, 0, x.Total, null));
+        return rows;
+    }
+
+    public async Task<List<StatementLine>> StatementAsync(int customerId, DateOnly? from = null, DateOnly? to = null)
+    {
         var balance = 0m;
         var lines = new List<StatementLine>();
-        foreach (var row in rows.OrderBy(x => x.Date).ThenBy(x => x.Order))
+        foreach (var row in (await CariRowsAsync(customerId)).OrderBy(x => x.Date).ThenBy(x => x.Order))
         {
             balance += row.Debit - row.Credit;
             lines.Add(new StatementLine(row.Date, row.Type, row.Doc, row.Note, row.Debit, row.Credit, balance, row.Url));
@@ -130,6 +156,18 @@ public sealed class AccountingQueries
         return visible;
     }
 
+    // Dönem raporu: her carinin dönem başı bakiyesi, dönem içi borç/alacak hareketi ve dönem sonu bakiyesi.
+    // Artı bakiye: cari bize borçlu. Hareketi ve bakiyesi olmayan cari listelenmez.
+    public async Task<List<CariPeriodRow>> CariPeriodAsync(DateOnly from, DateOnly to)
+    {
+        var rows = await CariRowsAsync(null);
+        var names = await _db.Customers.AsNoTracking().Select(x => new { x.Id, x.Name }).ToDictionaryAsync(x => x.Id, x => x.Name);
+        return rows.Where(x => x.Date <= to).GroupBy(x => x.CustomerId).Select(g => new CariPeriodRow(g.Key, names.GetValueOrDefault(g.Key, "?"),
+                g.Where(x => x.Date < from).Sum(x => x.Debit - x.Credit), g.Where(x => x.Date >= from).Sum(x => x.Debit), g.Where(x => x.Date >= from).Sum(x => x.Credit)))
+            .Where(x => x.Opening != 0 || x.Debit != 0 || x.Credit != 0)
+            .OrderByDescending(x => Math.Abs(x.Closing)).ThenBy(x => x.Name).ToList();
+    }
+
     public async Task<List<OpenInvoice>> OpenInvoicesAsync(int? customerId = null)
     {
         var query = _db.Invoices.AsNoTracking().Where(x => x.Status == InvoiceStatus.Approved);
@@ -138,9 +176,12 @@ public sealed class AccountingQueries
         return rows.Where(x => x.Open > 0).OrderBy(x => x.DueDate).ToList();
     }
 
-    public async Task<List<AccountBalance>> AccountBalancesAsync()
+    // asOf verilirse o günün sonundaki bakiye (dönem raporu); verilmezse bugünkü bakiye.
+    public async Task<List<AccountBalance>> AccountBalancesAsync(DateOnly? asOf = null)
     {
-        var totals = (await _db.CashTransactions.AsNoTracking().Where(x => !x.IsCancelled).Select(x => new { x.AccountId, x.IsIn, x.Amount }).ToListAsync())
+        var moves = _db.CashTransactions.AsNoTracking().Where(x => !x.IsCancelled);
+        if (asOf is not null) moves = moves.Where(x => x.Date <= asOf);
+        var totals = (await moves.Select(x => new { x.AccountId, x.IsIn, x.Amount }).ToListAsync())
             .GroupBy(x => x.AccountId).ToDictionary(g => g.Key, g => g.Sum(x => x.IsIn ? x.Amount : -x.Amount));
         return (await _db.FinanceAccounts.AsNoTracking().OrderBy(x => x.Kind).ThenBy(x => x.Name).ToListAsync())
             .Select(a => new AccountBalance(a, a.OpeningBalance + totals.GetValueOrDefault(a.Id))).ToList();

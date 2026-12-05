@@ -9,7 +9,7 @@
     string Csv(string section) => $"/yonetim/raporlar/csv?bolum={section}&aralik={r.Key}&bas={r.FromText}&bit={r.ToText}";
     string Percent(decimal? value) => value is null ? "-" : "%" + value.Value.ToString("0.#", TurkishNumbers.Culture);
 }
-<div class="admin-page-heading"><div><h1>Raporlar</h1><div class="admin-muted">Veriler bu sitenin veritabanından gelir. Yüzdeler bir önceki eşit dönemle karşılaştırılır.</div></div></div>
+<div class="admin-page-heading"><div><h1>Raporlar</h1><div class="admin-muted">Veriler bu sitenin veritabanından gelir. Yüzdeler bir önceki eşit dönemle karşılaştırılır.</div></div>@if (User.IsInRole("Admin") || User.IsInRole("Accountant")) { <a class="admin-btn" href="/yonetim/muhasebe/raporlar/donem">Ay / yıl sonu raporu (yazdır, PDF)</a> }</div>
 <form class="report-filter" method="get" action="/yonetim/raporlar">
   <nav aria-label="Tarih aralığı">
     @foreach (var (key, text) in ranges) { <a class="@(r.Key == key ? "is-active" : "")" href="/yonetim/raporlar?aralik=@key">@text</a> }

@@ -41,6 +41,7 @@ builder.Services.AddScoped<KarakusAluminyum.Web.Services.Documents.DocumentBrand
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<KarakusAluminyum.Web.Services.Accounting.AccountingService>();
 builder.Services.AddScoped<KarakusAluminyum.Web.Services.Accounting.AccountingQueries>();
+builder.Services.AddScoped<KarakusAluminyum.Web.Services.Accounting.PeriodReportService>();
 builder.Services.AddScoped<KarakusAluminyum.Web.Services.Seo.SiteContentIndex>();
 builder.Services.AddScoped<KarakusAluminyum.Web.Services.Seo.IndexNowPublisher>();
 builder.Services.AddHttpClient(KarakusAluminyum.Web.Services.Seo.IndexNowPublisher.ClientName, client => client.Timeout = TimeSpan.FromSeconds(30));

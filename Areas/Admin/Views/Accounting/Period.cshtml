@@ -1,0 +1,221 @@
+@model KarakusAluminyum.Web.Services.Accounting.PeriodReport
+@using KarakusAluminyum.Web.Models.Accounting
+@using KarakusAluminyum.Web.Services.Accounting
+@using KarakusAluminyum.Web.Services.Documents
+@{
+    // Ay sonu / yıl sonu dönem raporu: teklifler, satışlar, ön muhasebe ve cari durum. Araç çubuğu baskıda gizlenir.
+    Layout = null;
+    var r = Model.Range;
+    var p = Model.Profit;
+    var details = (bool)ViewBag.Details;
+    var today = PrintDates.Today;
+    string M(decimal value) => TurkishNumbers.Money(value);
+    string Minus(decimal value) => value == 0 ? M(0) : "-" + M(value); // "-0,00 TL" yazılmasın
+    string D(DateOnly date) => date.ToString("dd.MM.yyyy");
+    string Balance(decimal value) => value == 0 ? "-" : M(Math.Abs(value)) + (value > 0 ? " (A)" : " (B)");
+    var head = new BrandHeadVm("DÖNEM RAPORU", D(today));
+    var monthValue = r.Yearly ? $"{today.Year}-{today.Month:00}" : r.Key;
+}
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dönem raporu - @r.Title</title>
+  <link rel="stylesheet" href="~/css/document-print.css" asp-append-version="true" />
+  <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
+  <style>
+    .period-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+    .period-toolbar .doc-toolbar__link{margin-right:auto}
+    .period-form{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;font:600 14px Arial,sans-serif;vertical-align:middle}
+    .period-form select,.period-form input{padding:7px 8px;font:inherit;border:1px solid #b8bec7;border-radius:6px}
+    .period-form input[type=number]{width:90px}
+    .period-form label{display:inline-flex;gap:6px;align-items:center}
+    .doc-toolbar .doc-toolbar__secondary{color:#2463eb;background:#fff;border:1px solid #2463eb}
+    .period-hint{max-width:210mm;margin:-6px auto 12px;font:13px Arial,sans-serif;color:#555;text-align:right}
+    .period-kpis{width:100%;border-collapse:collapse;font-size:9.5pt}
+    .period-kpis td{padding:1.3mm 1.5mm;border-bottom:1px solid #ddd}
+    .period-kpis td:nth-child(2n){text-align:right;font-weight:700;white-space:nowrap}
+    .period-kpis td:nth-child(3){padding-left:6mm}
+    .period h2{margin:6mm 0 1mm;font-size:12pt;break-after:avoid}
+    .period h3{margin:4mm 0 0;font-size:10pt;break-after:avoid}
+    /* Toplam satırı tfoot değil: tarayıcı tfoot'u bölünen tablonun her sayfasında yineler. */
+    .period .pf-lines .pf-total td{font-weight:700;border-top:1.5px solid #111;border-bottom:0}
+    .period .pf-note{margin:1.5mm 0 0;font-size:8pt;color:#555}
+    .period .pf-empty{margin:1.5mm 0 0;font-size:9pt;color:#555}
+    @@media print{.period-hint,.period-toolbar{display:none!important}}
+  </style>
+</head>
+<body class="doc doc--proforma">
+  <partial name="~/Areas/Admin/Views/Shared/_BrandLayer.cshtml" />
+  <div class="doc-toolbar period-toolbar">
+    <a class="doc-toolbar__link" href="/yonetim/muhasebe/raporlar/kar-zarar">Muhasebe raporları</a>
+    <form class="period-form" method="get" action="/yonetim/muhasebe/raporlar/donem">
+      <select name="tur" aria-label="Rapor türü" data-period-kind>
+        <option value="ay" selected="@(!r.Yearly)">Aylık</option>
+        <option value="yil" selected="@r.Yearly">Yıllık</option>
+      </select>
+      <input type="month" name="ay" value="@monthValue" aria-label="Ay" data-period-month hidden="@r.Yearly" />
+      <input type="number" name="yil" value="@r.From.Year" min="2000" max="2100" aria-label="Yıl" data-period-year hidden="@(!r.Yearly)" />
+      <label><input type="checkbox" name="detay" value="1" checked="@details" /> Belge listeleri</label>
+      <input type="hidden" name="detay" value="0" />
+      <button type="submit" class="doc-toolbar__secondary">Göster</button>
+    </form>
+    <button type="button" onclick="window.print()">Yazdır</button>
+    <button type="button" data-pdf="@r.FileName">PDF indir</button>
+  </div>
+  <p class="period-hint">PDF indir: açılan pencerede hedef olarak "PDF olarak kaydet"i seçin; dosya adı @(r.FileName).pdf olarak gelir.</p>
+  <table class="doc-sheet">
+    <thead><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandHead.cshtml" model="head" /></td></tr></thead>
+    <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
+    <tbody><tr><td class="doc-body period">
+      <div class="pf-parties">
+        <dl class="pf-info"><dt>Dönem</dt><dd>@r.Title</dd><dt>Tarih aralığı</dt><dd>@D(r.From) – @D(r.To)</dd></dl>
+        <dl class="pf-info"><dt>Teklif</dt><dd>@Model.QuoteCount adet</dd><dt>Sözleşme</dt><dd>@Model.Contracts.Count adet</dd><dt>Satış faturası</dt><dd>@Model.SalesInvoices.Count(x => x.Kind == InvoiceKind.Sale) adet</dd></dl>
+        <dl class="pf-info"><dt>Rapor tarihi</dt><dd>@D(today)</dd><dt>Para birimi</dt><dd>TL</dd></dl>
+      </div>
+
+      <h2>Özet</h2>
+      <table class="period-kpis"><tbody>
+        <tr><td>Verilen teklif (@Model.QuoteCount)</td><td>@M(Model.QuoteTotal)</td><td>Satış (KDV hariç, iadeler düşülmüş)</td><td>@M(p.Revenue)</td></tr>
+        <tr><td>Kabul edilen teklif (@Model.AcceptedCount)</td><td>@M(Model.AcceptedTotal)</td><td>Maliyet ve gider</td><td>@M(p.Costs)</td></tr>
+        <tr><td>İmzalı sözleşme (@Model.Contracts.Count)</td><td>@M(Model.SignedTotal)</td><td>@(p.Profit >= 0 ? "Kâr" : "Zarar")</td><td>@M(Math.Abs(p.Profit))</td></tr>
+        <tr><td>Kasa ve banka girişi</td><td>@M(Model.CashIn)</td><td>Toplam alacak (dönem sonu)</td><td>@M(Model.Receivable)</td></tr>
+        <tr><td>Kasa ve banka çıkışı</td><td>@M(Model.CashOut)</td><td>Toplam borç (dönem sonu)</td><td>@M(Model.Payable)</td></tr>
+        <tr><td>Kasa ve banka bakiyesi (dönem sonu, TL)</td><td>@M(Model.CashTotal)</td><td>@(Model.Vat.Payable >= 0 ? "Ödenecek KDV" : "Devreden KDV")</td><td>@M(Math.Abs(Model.Vat.Payable))</td></tr>
+      </tbody></table>
+      <p class="pf-note">Kasa ve banka giriş/çıkışına hesaplar arası virman dahil değildir. Teklif ve sözleşme tutarları belgedeki genel toplamdır.</p>
+
+      @if (r.Yearly)
+      {
+        <h2>Aylara göre</h2>
+        <table class="pf-lines">
+          <thead><tr><th>Ay</th><th class="pf-num">Teklif</th><th class="pf-num">Teklif tutarı</th><th class="pf-num">Sözleşme</th><th class="pf-num">Satış</th><th class="pf-num">Maliyet/gider</th><th class="pf-num">Kâr / zarar</th><th class="pf-num">Giriş</th><th class="pf-num">Çıkış</th></tr></thead>
+          <tbody>
+          @foreach (var m in Model.Months)
+          {
+            <tr><td>@m.Label</td><td class="pf-num">@m.Quotes</td><td class="pf-num">@M(m.QuoteTotal)</td><td class="pf-num">@M(m.SignedTotal)</td><td class="pf-num">@M(m.Revenue)</td><td class="pf-num">@M(m.Costs)</td><td class="pf-num">@M(m.Profit)</td><td class="pf-num">@M(m.CashIn)</td><td class="pf-num">@M(m.CashOut)</td></tr>
+          }
+          </tbody>
+          <tbody class="pf-total"><tr><td>Toplam</td><td class="pf-num">@Model.Months.Sum(x => x.Quotes)</td><td class="pf-num">@M(Model.Months.Sum(x => x.QuoteTotal))</td><td class="pf-num">@M(Model.Months.Sum(x => x.SignedTotal))</td><td class="pf-num">@M(Model.Months.Sum(x => x.Revenue))</td><td class="pf-num">@M(Model.Months.Sum(x => x.Costs))</td><td class="pf-num">@M(Model.Months.Sum(x => x.Profit))</td><td class="pf-num">@M(Model.Months.Sum(x => x.CashIn))</td><td class="pf-num">@M(Model.Months.Sum(x => x.CashOut))</td></tr></tbody>
+        </table>
+      }
+
+      <h2>Teklifler</h2>
+      @if (Model.QuoteCount == 0) { <p class="pf-empty">Bu dönemde teklif yok.</p> }
+      else
+      {
+        <table class="pf-lines">
+          <thead><tr><th>Durum</th><th class="pf-num">Adet</th><th class="pf-num">Tutar</th></tr></thead>
+          <tbody>@foreach (var x in Model.QuotesByStatus) { <tr><td>@x.Label</td><td class="pf-num">@x.Count</td><td class="pf-num">@M(x.Total)</td></tr> }</tbody>
+          <tbody class="pf-total"><tr><td>Toplam</td><td class="pf-num">@Model.QuoteCount</td><td class="pf-num">@M(Model.QuoteTotal)</td></tr></tbody>
+        </table>
+        @if (details)
+        {
+          <h3>Teklif listesi</h3>
+          <table class="pf-lines">
+            <thead><tr><th class="pf-no">Sıra</th><th>Teklif no</th><th>Tarih</th><th>Müşteri</th><th>Durum</th><th class="pf-num">Tutar</th></tr></thead>
+            <tbody>@foreach (var (x, i) in Model.Quotes.Select((x, i) => (x, i))) { <tr><td class="pf-no">@(i + 1)</td><td>@x.Number</td><td>@D(x.Date)</td><td>@x.Customer</td><td>@x.Status</td><td class="pf-num">@M(x.Total)</td></tr> }</tbody>
+          </table>
+        }
+      }
+
+      <h2>Satışlar</h2>
+      <h3>İmzalı sözleşmeler</h3>
+      @if (Model.Contracts.Count == 0) { <p class="pf-empty">Bu dönemde imzalanan sözleşme yok.</p> }
+      else if (details)
+      {
+        <table class="pf-lines">
+          <thead><tr><th class="pf-no">Sıra</th><th>Sözleşme no</th><th>Tarih</th><th>Müşteri</th><th class="pf-num">Tutar</th></tr></thead>
+          <tbody>@foreach (var (x, i) in Model.Contracts.Select((x, i) => (x, i))) { <tr><td class="pf-no">@(i + 1)</td><td>@x.Number</td><td>@D(x.Date)</td><td>@x.Customer</td><td class="pf-num">@M(x.Total)</td></tr> }</tbody>
+          <tbody class="pf-total"><tr><td colspan="4">Toplam</td><td class="pf-num">@M(Model.SignedTotal)</td></tr></tbody>
+        </table>
+      }
+      else { <p class="pf-empty">@Model.Contracts.Count sözleşme, toplam @M(Model.SignedTotal).</p> }
+
+      <h3>Satış faturaları</h3>
+      @if (Model.SalesInvoices.Count == 0) { <p class="pf-empty">Bu dönemde onaylı satış faturası yok.</p> }
+      else if (details)
+      {
+        <table class="pf-lines">
+          <thead><tr><th class="pf-no">Sıra</th><th>Fatura no</th><th>Tarih</th><th>Cari</th><th class="pf-num">Matrah</th><th class="pf-num">KDV</th><th class="pf-num">Toplam</th></tr></thead>
+          <tbody>
+          @foreach (var (x, i) in Model.SalesInvoices.Select((x, i) => (x, i)))
+          {
+            var sign = x.Kind == InvoiceKind.SaleReturn ? -1 : 1;
+            <tr><td class="pf-no">@(i + 1)</td><td>@x.Number@(x.Kind == InvoiceKind.SaleReturn ? " (iade)" : "")</td><td>@D(x.Date)</td><td>@x.Customer</td><td class="pf-num">@M(sign * x.Net)</td><td class="pf-num">@M(sign * x.Vat)</td><td class="pf-num">@M(sign * x.Total)</td></tr>
+          }
+          </tbody>
+          <tbody class="pf-total"><tr><td colspan="4">Toplam</td><td class="pf-num">@M(p.Revenue)</td><td class="pf-num">@M(Model.SalesVat)</td><td class="pf-num">@M(Model.SalesInvoices.Sum(x => (x.Kind == InvoiceKind.SaleReturn ? -1 : 1) * x.Total))</td></tr></tbody>
+        </table>
+        <p class="pf-note">Toplam sütunu tevkifat düşülmüş tahsil edilecek tutardır. Dövizli faturalar fatura kuruyla TL'ye çevrilmiştir.</p>
+      }
+      else { <p class="pf-empty">@Model.SalesInvoices.Count fatura, matrah toplamı @M(p.Revenue), KDV @M(Model.SalesVat).</p> }
+
+      <h2>Ön muhasebe</h2>
+      <h3>Kâr / zarar</h3>
+      <table class="pf-lines">
+        <tbody>
+          <tr><td>Satışlar</td><td class="pf-num">@M(p.Sales)</td></tr>
+          <tr><td>Satış iadeleri</td><td class="pf-num">@Minus(p.SaleReturns)</td></tr>
+          <tr><td>Alışlar</td><td class="pf-num">@Minus(p.Purchases)</td></tr>
+          <tr><td>Alış iadeleri</td><td class="pf-num">@M(p.PurchaseReturns)</td></tr>
+          <tr><td>Giderler</td><td class="pf-num">@Minus(p.Expenses)</td></tr>
+          @foreach (var (name, amount) in p.ByCategory) { <tr><td style="padding-left:6mm">@name</td><td class="pf-num">@M(amount)</td></tr> }
+          <tr><td>Personel maaşları</td><td class="pf-num">@Minus(p.Salaries)</td></tr>
+        </tbody>
+        <tbody class="pf-total"><tr><td>@(p.Profit >= 0 ? "Dönem kârı" : "Dönem zararı")</td><td class="pf-num">@M(Math.Abs(p.Profit))</td></tr></tbody>
+      </table>
+      <p class="pf-note">Tutarlar KDV hariçtir; yalnızca onaylı faturalar ve iptal edilmemiş giderler girer.</p>
+
+      <h3>KDV</h3>
+      <table class="pf-lines">
+        <thead><tr><th>Kalem</th><th class="pf-num">Matrah</th><th class="pf-num">KDV</th><th class="pf-num">Tevkifat</th></tr></thead>
+        <tbody>
+          <tr><td>Satışlar (hesaplanan)</td><td class="pf-num">@M(Model.Vat.SaleNet)</td><td class="pf-num">@M(Model.Vat.SaleVat)</td><td class="pf-num">@M(Model.Vat.SaleWithholding)</td></tr>
+          <tr><td>Alışlar (indirilecek)</td><td class="pf-num">@M(Model.Vat.PurchaseNet)</td><td class="pf-num">@M(Model.Vat.PurchaseVat)</td><td class="pf-num">@M(Model.Vat.PurchaseWithholding)</td></tr>
+          <tr><td>Gider KDV'si (indirilecek)</td><td class="pf-num"></td><td class="pf-num">@M(Model.Vat.ExpenseVat)</td><td class="pf-num"></td></tr>
+        </tbody>
+        <tbody class="pf-total"><tr><td colspan="3">@(Model.Vat.Payable >= 0 ? "Ödenecek KDV" : "Sonraki döneme devreden KDV")</td><td class="pf-num">@M(Math.Abs(Model.Vat.Payable))</td></tr></tbody>
+      </table>
+      <p class="pf-note">Ön bilgi amaçlıdır; beyanname mali müşavir tarafından hazırlanır.</p>
+
+      <h3>Kasa ve banka (dönem sonu bakiyesi)</h3>
+      @if (Model.Accounts.Count == 0) { <p class="pf-empty">Tanımlı kasa veya banka hesabı yok.</p> }
+      else
+      {
+        <table class="pf-lines">
+          <thead><tr><th>Hesap</th><th>Tür</th><th class="pf-num">Bakiye</th></tr></thead>
+          <tbody>@foreach (var x in Model.Accounts) { <tr><td>@x.Account.Name</td><td>@AccountingLabels.Label(x.Account.Kind)</td><td class="pf-num">@x.Balance.ToString("#,##0.00", TurkishNumbers.Culture) @x.Account.Currency</td></tr> }</tbody>
+          <tbody class="pf-total"><tr><td colspan="2">Toplam (TL hesaplar)</td><td class="pf-num">@M(Model.CashTotal)</td></tr></tbody>
+        </table>
+      }
+
+      <h2>Cari durum</h2>
+      @if (Model.Cari.Count == 0) { <p class="pf-empty">Bu dönemde cari hareketi veya açık bakiye yok.</p> }
+      else
+      {
+        <p class="pf-note" style="margin:0 0 1.5mm">(A) cari bize borçlu (alacağımız), (B) biz cariye borçluyuz. Borç: fatura ve verilen ödemeler; alacak: tahsilat, alınan çek/senet ve alış faturaları. Tutarlar KDV dahildir.</p>
+        <table class="pf-lines">
+          <thead><tr><th>Cari</th><th class="pf-num">Devreden</th><th class="pf-num">Borç</th><th class="pf-num">Alacak</th><th class="pf-num">Dönem sonu</th></tr></thead>
+          <tbody>@foreach (var x in Model.Cari) { <tr><td>@x.Name</td><td class="pf-num">@Balance(x.Opening)</td><td class="pf-num">@(x.Debit == 0 ? "-" : M(x.Debit))</td><td class="pf-num">@(x.Credit == 0 ? "-" : M(x.Credit))</td><td class="pf-num">@Balance(x.Closing)</td></tr> }</tbody>
+          <tbody class="pf-total"><tr><td>Toplam</td><td class="pf-num">@Balance(Model.Cari.Sum(x => x.Opening))</td><td class="pf-num">@M(Model.Cari.Sum(x => x.Debit))</td><td class="pf-num">@M(Model.Cari.Sum(x => x.Credit))</td><td class="pf-num">@Balance(Model.Cari.Sum(x => x.Closing))</td></tr></tbody>
+        </table>
+      }
+    </td></tr></tbody>
+  </table>
+  <div class="doc-print-foot"><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></div>
+  <script>
+    (() => {
+      const kind = document.querySelector("[data-period-kind]"), month = document.querySelector("[data-period-month]"), year = document.querySelector("[data-period-year]");
+      kind.addEventListener("change", () => { month.hidden = kind.value === "yil"; year.hidden = kind.value !== "yil"; });
+      // Tarayıcının "PDF olarak kaydet" penceresi dosya adını sayfa başlığından alır.
+      document.querySelector("[data-pdf]").addEventListener("click", (event) => {
+        const title = document.title;
+        document.title = event.currentTarget.dataset.pdf;
+        window.print();
+        document.title = title;
+      });
+    })();
+  </script>
+</body>
+</html>
