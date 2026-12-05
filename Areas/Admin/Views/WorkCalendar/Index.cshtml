@@ -53,7 +53,7 @@ else
                 var target = WorkStats.Target(l);
                 <div class="wc-entry">
                   <span>@if (target.Url is not null) { <a href="@target.Url">@WorkStats.ShortLabel(l)</a> } else { @WorkStats.ShortLabel(l) }<small>@WorkActivities.Label(l.Activity)@(l.Days == 1 ? "" : $" · {l.Days.ToString("0.##", culture)} gün")@(string.IsNullOrWhiteSpace(l.Note) ? "" : " · " + l.Note)</small></span>
-                  <form method="post" action="/yonetim/takvim/sil/@l.Id" onsubmit="return confirm('Kayıt silinsin mi?')">@Html.AntiForgeryToken()<button aria-label="Kaydı sil" title="Sil">×</button></form>
+                  <a class="wc-edit" href="/yonetim/takvim/duzenle/@l.Id" aria-label="Kaydı düzenle" title="Düzenle">✎</a><form method="post" action="/yonetim/takvim/sil/@l.Id" onsubmit="return confirm('Kayıt çöp kutusuna taşınsın mı?')">@Html.AntiForgeryToken()<button aria-label="Kaydı sil" title="Sil">×</button></form>
                 </div>
               }
               <a class="wc-add" href="/yonetim/takvim/ekle?@e.Query&tarih=@Iso(d)&hafta=@hafta" aria-label="@e.Name, @d.ToString("dd.MM") için ekle">+ ekle</a>

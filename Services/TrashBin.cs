@@ -9,6 +9,11 @@ namespace KarakusAluminyum.Web.Services;
 
 public sealed class TrashException(string message) : Exception(message);
 
+// Extra: yabancı anahtarı olmayan ama kayıtla birlikte gitmesi gereken kayıtlar (ör. giderin kasa hareketi).
+// Take: normalde silmeyi engelleyen veya bağı koparılan alt kayıt türlerinden kayıtla birlikte saklanacaklar
+// (ör. faturanın stok hareketleri ve ödeme eşleşmeleri; silinince bakiyeden düşer, geri yüklenince geri gelir).
+public sealed record TrashOptions(IEnumerable<object>? Extra = null, IReadOnlyCollection<Type>? Take = null);
+
 // Silme işlemi kaydı ve ona "cascade" ile bağlı alt kayıtları (kalemler, satırlar, olaylar...) anlık görüntü olarak saklar, sonra siler.
 // Kayda "set null" ile bağlı başka kayıtların (ör. teklife bağlı sipariş) bağı da not edilir; geri yüklemede bağ yeniden kurulur.
 // Geri yükleme kayıtları aynı numaralarıyla yeniden ekler. 30 günü geçen kayıtlar kalıcı olarak silinir.
@@ -28,13 +33,18 @@ public sealed class TrashBin
     public sealed record Snapshot(List<Entity> Entities, List<Link> Links);
 
     // Kaydı çöp kutusuna taşır. Kaydı silen değişiklikler (ör. sipariş geçmişine not) aynı SaveChanges ile yazılır.
-    public async Task<TrashItem> MoveAsync<T>(T entity, string kind, string title, string? url, string? user, string roles = "Admin,Editor") where T : class
+    public async Task<TrashItem> MoveAsync<T>(T entity, string kind, string title, string? url, string? user, string roles = "Admin,Editor", TrashOptions? options = null) where T : class
     {
         var entry = _db.Entry(entity);
         if (entry.State == EntityState.Detached) _db.Attach(entity);
         var graph = new List<object>();
         var links = new List<Link>();
-        await CollectAsync(entity, graph, links, new HashSet<(Type, int)>());
+        var seen = new HashSet<(Type, int)>();
+        var take = options?.Take ?? Array.Empty<Type>();
+        foreach (var extra in options?.Extra ?? Enumerable.Empty<object>()) await CollectAsync(extra, graph, links, seen, take);
+        await CollectAsync(entity, graph, links, seen, take);
+        // Ek kayıtlar sonradan eklendiği için onları gösteren bağlar ayıklanır.
+        links.RemoveAll(l => seen.Contains((Find(l.Type).ClrType, l.Id)));
 
         var snapshot = new Snapshot(graph.Where(x => !NotKept.Contains(x.GetType())).Select(Capture).ToList(), links);
         var item = new TrashItem
@@ -101,7 +111,7 @@ public sealed class TrashBin
     public static bool CanSee(TrashItem item, System.Security.Claims.ClaimsPrincipal user) =>
         item.Roles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(user.IsInRole);
 
-    private async Task CollectAsync(object entity, List<object> graph, List<Link> links, HashSet<(Type, int)> seen)
+    private async Task CollectAsync(object entity, List<object> graph, List<Link> links, HashSet<(Type, int)> seen, IReadOnlyCollection<Type> take)
     {
         var type = _db.Entry(entity).Metadata;
         var id = KeyOf(entity);
@@ -114,10 +124,11 @@ public sealed class TrashBin
             var property = foreignKey.Properties[0];
             var rows = await DependentsAsync(dependentType, property, id);
             if (rows.Count == 0) continue;
-            switch (foreignKey.DeleteBehavior)
+            var behavior = take.Contains(dependentType.ClrType) ? DeleteBehavior.Cascade : foreignKey.DeleteBehavior;
+            switch (behavior)
             {
                 case DeleteBehavior.Cascade or DeleteBehavior.ClientCascade:
-                    foreach (var row in rows) await CollectAsync(row, graph, links, seen);
+                    foreach (var row in rows) await CollectAsync(row, graph, links, seen, take);
                     break;
                 case DeleteBehavior.SetNull or DeleteBehavior.ClientSetNull:
                     if (dependentType.ClrType == type.ClrType && rows.Any(r => KeyOf(r) == id)) break;
@@ -125,6 +136,7 @@ public sealed class TrashBin
                         .Select(r => new Link(dependentType.ClrType.FullName!, KeyOf(r), property.Name, id)));
                     break;
                 default:
+                    if (rows.All(r => seen.Contains((dependentType.ClrType, KeyOf(r))))) break;
                     throw new TrashException($"Bu kayda bağlı {rows.Count} başka kayıt var ({dependentType.ClrType.Name}); önce onları kaldırın.");
             }
         }
@@ -186,6 +198,6 @@ public sealed class TrashPurgeWorker : BackgroundService
 public static class TrashExtensions
 {
     // Kaydı çöp kutusuna taşır; silen kullanıcı oturumdan alınır.
-    public static Task<TrashItem> TrashAsync<T>(this Microsoft.AspNetCore.Mvc.ControllerBase controller, T entity, string kind, string title, string? url, string roles = "Admin,Editor") where T : class
-        => controller.HttpContext.RequestServices.GetRequiredService<TrashBin>().MoveAsync(entity, kind, title, url, controller.User.Identity?.Name, roles);
+    public static Task<TrashItem> TrashAsync<T>(this Microsoft.AspNetCore.Mvc.ControllerBase controller, T entity, string kind, string title, string? url, string roles = "Admin,Editor", TrashOptions? options = null) where T : class
+        => controller.HttpContext.RequestServices.GetRequiredService<TrashBin>().MoveAsync(entity, kind, title, url, controller.User.Identity?.Name, roles, options);
 }

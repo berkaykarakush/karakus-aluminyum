@@ -100,15 +100,37 @@ public sealed class WorkCalendarController : Controller
         return RedirectToAction(nameof(Index), new { hafta = WorkStats.WeekStart(input.From).ToString("yyyy-MM-dd") });
     }
 
+    // Tek kaydın tarihi, faaliyeti, süresi ve notu değişir; kişi veya iş değişecekse kayıt silinip yeniden girilir.
+    [HttpGet("duzenle/{id:int}")]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var log = await _db.WorkLogs.AsNoTracking().Include(x => x.Employee).Include(x => x.Installer).Include(x => x.ProductionOrder).Include(x => x.ServiceRequest).Include(x => x.ProjectTask).FirstOrDefaultAsync(x => x.Id == id);
+        return log is null ? NotFound() : View(log);
+    }
+
+    [HttpPost("duzenle/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, DateOnly date, string activity, decimal days, string? note)
+    {
+        var log = await _db.WorkLogs.Include(x => x.Employee).Include(x => x.Installer).Include(x => x.ProductionOrder).Include(x => x.ServiceRequest).Include(x => x.ProjectTask).FirstOrDefaultAsync(x => x.Id == id);
+        if (log is null) return NotFound();
+        if (!WorkActivities.All.Contains(activity)) ModelState.AddModelError(string.Empty, "Geçersiz faaliyet.");
+        if (days is not (0.25m or 0.5m or 0.75m or 1m)) ModelState.AddModelError(string.Empty, "Süre tam gün, yarım gün veya çeyrek gün olmalıdır.");
+        if ((note?.Trim().Length ?? 0) > 300) ModelState.AddModelError(string.Empty, "Not en fazla 300 karakter olabilir.");
+        (log.Date, log.Activity, log.Days, log.Note) = (date, activity, days, note?.Trim());
+        if (!ModelState.IsValid) return View(log);
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("update", "WorkLog", id.ToString(), $"{log.Date:yyyy-MM-dd}");
+        TempData["Notice"] = "Çalışma kaydı güncellendi.";
+        return RedirectToAction(nameof(Index), new { hafta = WorkStats.WeekStart(log.Date).ToString("yyyy-MM-dd") });
+    }
+
     [HttpPost("sil/{id:int}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        var log = await _db.WorkLogs.FindAsync(id);
+        var log = await _db.WorkLogs.Include(x => x.Employee).Include(x => x.Installer).FirstOrDefaultAsync(x => x.Id == id);
         if (log is null) return NotFound();
-        _db.WorkLogs.Remove(log);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "WorkLog", id.ToString(), $"{(log.InstallerId is int t ? $"ekip {t}" : $"personel {log.EmployeeId}")} {log.Date:yyyy-MM-dd}");
-        TempData["Notice"] = "Çalışma kaydı silindi.";
+        await this.TrashAsync(log, "Takvim kaydı", $"{log.Installer?.Name ?? log.Employee?.Name} · {log.Date:dd.MM.yyyy} · {WorkActivities.Label(log.Activity)}", $"/yonetim/takvim?hafta={WorkStats.WeekStart(log.Date):yyyy-MM-dd}");
+        TempData["Notice"] = "Çalışma kaydı çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index), new { hafta = WorkStats.WeekStart(log.Date).ToString("yyyy-MM-dd") });
     }
 

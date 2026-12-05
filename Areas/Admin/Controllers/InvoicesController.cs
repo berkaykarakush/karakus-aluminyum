@@ -96,7 +96,7 @@ public sealed class InvoicesController : Controller
     {
         var row = await _db.Invoices.AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id);
         if (row is null) return NotFound();
-        if (row.Status != InvoiceStatus.Draft) { TempData["Notice"] = "Yalnızca taslak fatura düzenlenebilir."; return RedirectToAction(nameof(Details), new { id }); }
+        if (row.Status != InvoiceStatus.Draft) { TempData["Notice"] = "Onaylı faturayı düzenlemek için önce Düzenle ile taslağa alın."; return RedirectToAction(nameof(Details), new { id }); }
         await LoadOptions(row.Kind, row.ProjectId);
         return View("Editor", new InvoiceInputVm
         {
@@ -111,7 +111,7 @@ public sealed class InvoicesController : Controller
     {
         var invoice = await _db.Invoices.Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id);
         if (invoice is null) return NotFound();
-        if (invoice.Status != InvoiceStatus.Draft) { TempData["Notice"] = "Yalnızca taslak fatura düzenlenebilir."; return RedirectToAction(nameof(Details), new { id }); }
+        if (invoice.Status != InvoiceStatus.Draft) { TempData["Notice"] = "Onaylı faturayı düzenlemek için önce Düzenle ile taslağa alın."; return RedirectToAction(nameof(Details), new { id }); }
         input.Id = id;
         input.Kind = invoice.Kind; // tür sonradan değişmez
         if (!await ApplyAsync(invoice, input)) { await LoadOptions(input.Kind, input.ProjectId); return View("Editor", input); }
@@ -176,14 +176,25 @@ public sealed class InvoicesController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    // Onaylı veya iptal fatura düzenlenmek üzere taslağa alınır; kaydedip yeniden onaylayınca numarası korunur.
+    [HttpPost("taslaga-al/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reopen(int id)
+    {
+        try { await _accounting.ReopenInvoiceAsync(id); }
+        catch (AccountingException error) { TempData["Notice"] = error.Message; return RedirectToAction(nameof(Details), new { id }); }
+        TempData["Notice"] = "Fatura taslağa alındı: stok hareketleri ve ödeme eşleşmeleri kaldırıldı. Düzenleyip yeniden onaylayın.";
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
     [HttpPost("sil/{id:int}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
         var row = await _db.Invoices.FindAsync(id);
         if (row is null) return NotFound();
-        if (row.Status != InvoiceStatus.Draft) { TempData["Notice"] = "Onaylı fatura silinemez, iptal edilir."; return RedirectToAction(nameof(Details), new { id }); }
-        await this.TrashAsync(row, "Taslak fatura", string.IsNullOrWhiteSpace(row.Number) ? $"Taslak #{row.Id}" : row.Number, "/yonetim/muhasebe/faturalar/detay/{id}", "Admin,Accountant");
-        TempData["Notice"] = "Taslak fatura çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
+        // Onaylı faturanın stok hareketleri ve ödeme eşleşmeleri de birlikte gider: stok ve cari bakiyesinden düşer, geri yüklenince geri gelir.
+        await this.TrashAsync(row, row.Status == InvoiceStatus.Draft ? "Taslak fatura" : AccountingLabels.Label(row.Kind), string.IsNullOrWhiteSpace(row.Number) ? $"Taslak #{row.Id}" : row.Number,
+            "/yonetim/muhasebe/faturalar/detay/{id}", "Admin,Accountant", new TrashOptions(Take: new[] { typeof(StockMovement), typeof(PaymentAllocation) }));
+        TempData["Notice"] = "Fatura çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -213,7 +224,7 @@ public sealed class InvoicesController : Controller
         invoice.DueDate = input.DueDate;
         invoice.Currency = input.Currency;
         invoice.ExchangeRate = input.ExchangeRate;
-        invoice.Number = AccountingLabels.IsSaleSide(invoice.Kind) ? null : input.Number?.Trim(); // satış numarası onayda verilir
+        invoice.Number = AccountingLabels.IsSaleSide(invoice.Kind) ? invoice.Number : input.Number?.Trim(); // satış numarası onayda verilir; taslağa alınan fatura numarasını korur
         invoice.EDocumentNumber = input.EDocumentNumber?.Trim();
         invoice.Notes = input.Notes?.Trim();
         invoice.QuoteId = input.QuoteId;

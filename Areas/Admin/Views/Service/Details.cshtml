@@ -17,7 +17,7 @@
   <a class="admin-btn" href="/yonetim/servis/duzenle/@Model.Id">Düzenle</a>
   @if (Model.Status != ServiceStatus.Cancelled) { <a class="admin-btn" href="/yonetim/servis/ziyaret/ekle/@Model.Id">Servis formu gir</a> }
   <a class="admin-btn admin-btn--secondary" href="/yonetim/servis/yazdir/@Model.Id" target="_blank" rel="noopener">Talep formunu yazdır</a>
-  @if (Model.Visits.Count == 0) { <form method="post" action="/yonetim/servis/sil/@Model.Id" onsubmit="return confirm('Servis talebi silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form> }
+  <form method="post" action="/yonetim/servis/sil/@Model.Id" onsubmit="return confirm('Servis talebi@(Model.Visits.Count > 0 ? "; servis formları ve düşülen parçalarıyla birlikte" : "") çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
 </div>
 
 <div class="or-grid">
@@ -81,7 +81,7 @@
           <td class="admin-actions">
             @if (v.InvoiceId is int invoiceId) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/faturalar/detay/@invoiceId">Fatura</a> }
             else if (total > 0) { <form method="post" action="/yonetim/servis/fatura/@v.Id" onsubmit="return confirm('Bu servis formundan taslak satış faturası açılsın mı?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--secondary">Faturaya dönüştür</button></form> }
-            <a class="admin-btn admin-btn--secondary" href="/yonetim/servis/form/@v.Id" target="_blank" rel="noopener">Yazdır</a><form method="post" action="/yonetim/servis/ziyaret/sil/@v.Id" onsubmit="return confirm('Servis formu silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></td>
+            <a class="admin-btn admin-btn--secondary" href="/yonetim/servis/form/@v.Id" target="_blank" rel="noopener">Yazdır</a><a class="admin-btn admin-btn--secondary" href="/yonetim/servis/ziyaret/duzenle/@v.Id">Düzenle</a><form method="post" action="/yonetim/servis/ziyaret/sil/@v.Id" onsubmit="return confirm('Servis formu çöp kutusuna taşınsın mı? Düşülen parçalar stoğa geri döner; 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></td>
         </tr>
       }
       </tbody>

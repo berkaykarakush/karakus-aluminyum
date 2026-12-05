@@ -16,9 +16,13 @@
   @if (Model.Status == InvoiceStatus.Draft)
   {
     <a class="admin-btn" href="/yonetim/muhasebe/faturalar/duzenle/@Model.Id">Düzenle</a>
-    <form method="post" action="/yonetim/muhasebe/faturalar/onayla/@Model.Id" onsubmit="return confirm('Onaylanan fatura değiştirilemez. Devam edilsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn">Onayla</button></form>
-    <form method="post" action="/yonetim/muhasebe/faturalar/sil/@Model.Id" onsubmit="return confirm('Taslak silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
+    <form method="post" action="/yonetim/muhasebe/faturalar/onayla/@Model.Id" onsubmit="return confirm('Fatura onaylansın mı?')">@Html.AntiForgeryToken()<button class="admin-btn">Onayla</button></form>
   }
+  else
+  {
+    <form method="post" action="/yonetim/muhasebe/faturalar/taslaga-al/@Model.Id" onsubmit="return confirm('Fatura düzenlemek için taslağa alınsın mı? Stok hareketleri ve tahsilat/ödeme eşleşmeleri kaldırılır; kaydedip yeniden onaylayınca numarası korunur.')">@Html.AntiForgeryToken()<button class="admin-btn">Düzenle</button></form>
+  }
+  <form method="post" action="/yonetim/muhasebe/faturalar/sil/@Model.Id" onsubmit="return confirm('@(Model.Status == InvoiceStatus.Draft ? "Taslak" : "Fatura; stok hareketleri ve ödeme eşleşmeleriyle birlikte") çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.@(string.IsNullOrWhiteSpace(Model.EDocumentNumber) ? "" : " Entegratörde kesilen e-belge ayrıca iptal edilmelidir.")')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
   @if (Model.Status == InvoiceStatus.Approved && left > 0) { <a class="admin-btn" href="/yonetim/muhasebe/kasa-banka/yeni?tur=@mode&cari=@Model.CustomerId&fatura=@Model.Id">@(mode == "tahsilat" ? "Tahsilat al" : "Ödeme yap")</a> }
 </div>
 <div class="admin-panel">

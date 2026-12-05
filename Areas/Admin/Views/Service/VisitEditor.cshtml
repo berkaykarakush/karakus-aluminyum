@@ -6,12 +6,13 @@
     var rows = Math.Max(4, Model.Parts.Count + 2);
     string F(decimal v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     var products = (List<KarakusAluminyum.Web.Models.Accounting.Product>)ViewBag.Products;
+    var visit = ViewBag.Visit as ServiceVisit;
 }
-<h1>Servis formu · @request.Number</h1>
+<h1>Servis formu · @(visit is null ? request.Number : $"{visit.Number} düzenle")</h1>
 <p class="admin-muted">@request.Customer?.Name · @request.Category · @ServiceLabels.Label(request.Warranty)</p>
 <div class="admin-panel">
   <p style="white-space:pre-wrap"><strong>Bildirilen sorun:</strong> @request.Complaint</p>
-  <form class="admin-form" method="post" action="/yonetim/servis/ziyaret/ekle/@request.Id">
+  <form class="admin-form" method="post" action="@(visit is null ? $"/yonetim/servis/ziyaret/ekle/{request.Id}" : $"/yonetim/servis/ziyaret/duzenle/{visit.Id}")">
     @Html.AntiForgeryToken()
     <div asp-validation-summary="All"></div>
     <div class="admin-grid">
