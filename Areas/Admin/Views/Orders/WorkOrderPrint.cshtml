@@ -7,6 +7,13 @@
     var pozlar = (List<PozView>)ViewBag.Pozlar;
     var culture = KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture;
     string D(DateOnly? d) => KarakusAluminyum.Web.Areas.Admin.Controllers.OrdersController.Date(d);
+    // Montajcı ve tarih yoksa tek çizgi basılır ("- -" değil).
+    string Montaj()
+    {
+        var parts = new[] { Model.Installer?.Name, Model.InstallationDate is null ? null : D(Model.InstallationDate) }.Where(x => !string.IsNullOrWhiteSpace(x));
+        var text = string.Join(" ", parts);
+        return text.Length == 0 ? "-" : text;
+    }
     var printed = KarakusAluminyum.Web.Services.Documents.PrintDates.From(Context.Request);
     var head = new KarakusAluminyum.Web.Services.Documents.BrandHeadVm("İŞ EMRİ", D(printed));
 }
@@ -28,10 +35,10 @@
     <tbody><tr><td class="doc-body">
       <div class="pf-parties">
         <dl class="pf-info"><dt>Sipariş no</dt><dd>@Model.OrderNumber</dd><dt>Müşteri</dt><dd>@Model.Customer?.Name</dd><dt>İş</dt><dd>@Model.Title</dd></dl>
-        <dl class="pf-info"><dt>Sipariş</dt><dd>@D(Model.OrderDate)</dd><dt>Sevk</dt><dd>@D(Model.PlannedShipDate)</dd><dt>Montaj</dt><dd>@(Model.InstallationExcluded ? "Hariç" : $"{Model.Installer?.Name ?? "-"} {D(Model.InstallationDate)}")</dd></dl>
+        <dl class="pf-info"><dt>Sipariş</dt><dd>@D(Model.OrderDate)</dd><dt>Sevk</dt><dd>@D(Model.PlannedShipDate)</dd><dt>Montaj</dt><dd>@(Model.InstallationExcluded ? "Hariç" : Montaj())</dd></dl>
         <dl class="pf-info"><dt>Cam</dt><dd>@(Model.GlassExcluded ? "Hariç (müşteri)" : Model.GlassSupplier?.Name ?? "-")</dd><dt>Poz / Adet</dt><dd>@pozlar.Count / @pozlar.Sum(x => x.Design.Quantity)</dd><dt>Alan</dt><dd>@pozlar.Sum(x => x.AreaM2 * x.Design.Quantity).ToString("0.00", culture) m²</dd></dl>
       </div>
-      @if (!string.IsNullOrWhiteSpace(Model.InstallAddress)) { <p><strong>Montaj adresi:</strong> @Model.InstallAddress @(string.IsNullOrWhiteSpace(Model.ContactPhone) ? "" : $"· Tel: {Model.ContactPhone}")</p> }
+      @if (!string.IsNullOrWhiteSpace(Model.InstallAddress)) { <p><strong>Montaj adresi:</strong> @KarakusAluminyum.Web.Services.Documents.PrintText.Address(Model.InstallAddress) @(string.IsNullOrWhiteSpace(Model.ContactPhone) ? "" : $"· Tel: {Model.ContactPhone}")</p> }
       @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p style="white-space:pre-wrap"><strong>Not:</strong> @Model.Notes</p> }
       @if (pozlar.Count == 0) { <p>Siparişe çizim listesi bağlı değil.</p> }
       else { <div class="doc-attachments"><partial name="~/Areas/Admin/Views/Shared/_PozList.cshtml" model="pozlar" view-data='new ViewDataDictionary(ViewData) { ["PozListWidthMm"] = 180 }' /></div> }

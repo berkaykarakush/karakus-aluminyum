@@ -27,11 +27,11 @@
     <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
     <tbody><tr><td class="doc-body">
       <div class="pf-parties">
-        <section class="pf-party"><h3>Gönderen</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@t.SellerAddress</div> }@if (!string.IsNullOrWhiteSpace(t.SellerTaxInfo)) { <div>VD / VKN: @t.SellerTaxInfo</div> }@if (!string.IsNullOrWhiteSpace(t.Phone)) { <div>Tel: @t.Phone</div> }</section>
-        <section class="pf-party"><h3>Alıcı</h3><strong>@customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(customer?.Address)) { <div>@customer.Address</div> }@if (tax.Length > 0) { <div>VD / VKN: @tax</div> }@if (!string.IsNullOrWhiteSpace(customer?.Phone)) { <div>Tel: @customer.Phone</div> }</section>
+        <section class="pf-party"><h3>Gönderen</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(t.SellerAddress)</div> }@if (!string.IsNullOrWhiteSpace(t.SellerTaxInfo)) { <div>VD / VKN: @t.SellerTaxInfo</div> }@if (!string.IsNullOrWhiteSpace(t.Phone)) { <div>Tel: @t.Phone</div> }</section>
+        <section class="pf-party"><h3>Alıcı</h3><strong>@customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(customer?.Address)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(customer.Address)</div> }@if (tax.Length > 0) { <div>VD / VKN: @tax</div> }@if (!string.IsNullOrWhiteSpace(customer?.Phone)) { <div>Tel: @customer.Phone</div> }</section>
         <dl class="pf-info"><dt>Belge no</dt><dd>@Model.Number</dd><dt>Sevk tarihi</dt><dd>@D(Model.Date)</dd><dt>Sipariş</dt><dd>@order.OrderNumber</dd>@if (!string.IsNullOrWhiteSpace(Model.Vehicle)) { <dt>Araç</dt><dd>@Model.Vehicle</dd> }</dl>
       </div>
-      @if (!string.IsNullOrWhiteSpace(Model.Address)) { <p><strong>Sevk adresi:</strong> @Model.Address</p> }
+      @if (!string.IsNullOrWhiteSpace(Model.Address)) { <p><strong>Sevk adresi:</strong> @KarakusAluminyum.Web.Services.Documents.PrintText.Address(Model.Address)</p> }
       <table class="pf-lines">
         <thead><tr><th class="pf-no">Sıra</th><th>Açıklama</th><th class="pf-num">Miktar</th><th>Birim</th></tr></thead>
         <tbody>

@@ -27,8 +27,8 @@
     <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
     <tbody><tr><td class="doc-body">
       <div class="pf-parties">
-        <section class="pf-party"><h3>Satıcı (yüklenici)</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@t.SellerAddress</div> }</section>
-        <section class="pf-party"><h3>Alıcı (iş sahibi)</h3><strong>@Model.Customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(Model.InstallAddress)) { <div>@Model.InstallAddress</div> }</section>
+        <section class="pf-party"><h3>Satıcı (yüklenici)</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(t.SellerAddress)</div> }</section>
+        <section class="pf-party"><h3>Alıcı (iş sahibi)</h3><strong>@Model.Customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(Model.InstallAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(Model.InstallAddress)</div> }</section>
         <dl class="pf-info"><dt>Sipariş</dt><dd>@Model.OrderNumber</dd>@if (Model.Contract is not null) { <dt>Sözleşme</dt><dd>@Model.Contract.ContractNumber</dd> }<dt>İş</dt><dd>@Model.Title</dd></dl>
       </div>
       <table class="pf-lines">

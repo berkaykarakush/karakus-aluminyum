@@ -31,10 +31,24 @@
       const scale = Math.min(46 / maxH, (page - 32) / maxW, 1 / 15) * (options.zoom || 1);
       const fitted = Math.min(scale, (page - 32) / maxW);
       list.toggleAttribute("data-hide-lines", !options.lines);
-      svgs.forEach((svg, i) => WindowDrawing.render(svg, drawings[i], {
-        scale: fitted, mono: options.mono, show: { inner: options.inner, outer: options.outer, glass: options.glass }
-      }));
+      svgs.forEach((svg, i) => {
+        const hiddenGlass = [];
+        WindowDrawing.render(svg, drawings[i], {
+          scale: fitted, mono: options.mono, hiddenGlass, show: { inner: options.inner, outer: options.outer, glass: options.glass }
+        });
+        glassNote(svg, hiddenGlass);
+      });
     });
+  }
+
+  // Ortak ölçekte çizime sığmayan cam ölçüleri çizimin hemen altına yazılır (ör. "Cam: 2 × 436x1106").
+  function glassNote(svg, sizes) {
+    let note = svg.nextElementSibling?.classList.contains("poz__glass") ? svg.nextElementSibling : null;
+    if (!sizes.length) { note?.remove(); return; }
+    if (!note) { note = document.createElement("div"); note.className = "poz__glass"; svg.after(note); }
+    const counts = new Map();
+    sizes.forEach((size) => counts.set(size, (counts.get(size) || 0) + 1));
+    note.textContent = "Cam: " + [...counts].map(([size, n]) => (n > 1 ? `${n} × ${size}` : size)).join(", ");
   }
 
   draw();

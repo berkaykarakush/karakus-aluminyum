@@ -33,8 +33,8 @@
     <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
     <tbody><tr><td class="doc-body">
       <div class="pf-parties">
-        <section class="pf-party"><h3>Sipariş veren</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@t.SellerAddress</div> }@if (!string.IsNullOrWhiteSpace(t.SellerTaxInfo)) { <div>VD / VKN: @t.SellerTaxInfo</div> }@if (!string.IsNullOrWhiteSpace(t.Phone)) { <div>Tel: @t.Phone</div> }</section>
-        <section class="pf-party"><h3>Tedarikçi</h3>@if (supplier is not null) { <strong>@supplier.Name</strong>@if (!string.IsNullOrWhiteSpace(supplier.Address)) { <div>@supplier.Address</div> }@if (!string.IsNullOrWhiteSpace(supplier.Phone)) { <div>Tel: @supplier.Phone</div> } } else { <div class="pf-sign__field">&nbsp;</div> }</section>
+        <section class="pf-party"><h3>Sipariş veren</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(t.SellerAddress)</div> }@if (!string.IsNullOrWhiteSpace(t.SellerTaxInfo)) { <div>VD / VKN: @t.SellerTaxInfo</div> }@if (!string.IsNullOrWhiteSpace(t.Phone)) { <div>Tel: @t.Phone</div> }</section>
+        <section class="pf-party"><h3>Tedarikçi</h3>@if (supplier is not null) { <strong>@supplier.Name</strong>@if (!string.IsNullOrWhiteSpace(supplier.Address)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(supplier.Address)</div> }@if (!string.IsNullOrWhiteSpace(supplier.Phone)) { <div>Tel: @supplier.Phone</div> } } else { <div class="pf-sign__field">&nbsp;</div> }</section>
         <dl class="pf-info"><dt>Tarih</dt><dd>@D(date)</dd><dt>Sipariş</dt><dd>@Model.OrderNumber</dd><dt>İş</dt><dd>@Model.Title</dd></dl>
       </div>
       <p>@(all || Model.StockDeducted ? "Siparişin tüm malzeme ihtiyacı" : "Stokta eksik kalan malzemeler") aşağıdadır.</p>
