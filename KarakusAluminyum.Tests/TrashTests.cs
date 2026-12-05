@@ -126,4 +126,32 @@ public sealed class TrashTests(PostgresFixture postgres)
         Assert.False(await app.WithDbAsync(db => db.TrashItems.AnyAsync(x => x.Id == items[1])));
         Assert.False(await app.WithDbAsync(db => db.Quotes.AnyAsync(x => ids.Contains(x.Id))));
     }
+
+    [Fact]
+    public async Task WorkLog_CanBeEdited_AndRestoredFromTrash()
+    {
+        var app = postgres.Shared;
+        var (client, token) = await QuoteDocumentTests.AdminAsync(app);
+        var id = await app.WithDbAsync(async db =>
+        {
+            var employee = new KarakusAluminyum.Web.Models.Accounting.Employee { Name = "Usta " + Guid.NewGuid().ToString("N")[..6] };
+            db.Employees.Add(employee);
+            await db.SaveChangesAsync();
+            var log = new WorkLog { EmployeeId = employee.Id, Date = new DateOnly(2026, 11, 3), Activity = WorkActivities.Installation, Days = 1 };
+            db.WorkLogs.Add(log);
+            await db.SaveChangesAsync();
+            return log.Id;
+        });
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/yonetim/takvim/duzenle/{id}")).StatusCode);
+        await client.PostFormAsync($"/yonetim/takvim/duzenle/{id}", token, ("date", "2026-11-04"), ("activity", WorkActivities.Production), ("days", "0.5"), ("note", "Atölye"));
+        var log = await app.WithDbAsync(db => db.WorkLogs.AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal((new DateOnly(2026, 11, 4), WorkActivities.Production, 0.5m, "Atölye"), (log.Date, log.Activity, log.Days, log.Note));
+
+        await client.PostFormAsync($"/yonetim/takvim/sil/{id}", token);
+        Assert.False(await app.WithDbAsync(db => db.WorkLogs.AnyAsync(x => x.Id == id)));
+        var item = await app.WithDbAsync(db => db.TrashItems.SingleAsync(x => x.Kind == "Takvim kaydı" && x.EntityId == id));
+        await client.PostFormAsync($"/yonetim/cop-kutusu/geri-yukle/{item.Id}", token);
+        Assert.True(await app.WithDbAsync(db => db.WorkLogs.AnyAsync(x => x.Id == id && x.Note == "Atölye")));
+    }
 }

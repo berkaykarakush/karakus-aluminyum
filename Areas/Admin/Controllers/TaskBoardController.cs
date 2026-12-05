@@ -190,12 +190,10 @@ public sealed class TaskBoardController : Controller
         var task = await _db.ProjectTasks.FirstOrDefaultAsync(x => x.Id == id);
         if (task is null) return NotFound();
         var today = Today;
-        await _db.WorkLogs.Where(x => x.ProjectTaskId == id && x.Date > today).ExecuteDeleteAsync();
-        await _db.WorkLogs.Where(x => x.ProjectTaskId == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ProjectTaskId, (int?)null));
-        _db.ProjectTasks.Remove(task);
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "ProjectTask", id.ToString(), task.Title);
-        TempData["Notice"] = $"\"{task.Title}\" silindi. Gerçekleşmiş çalışma kayıtları takvimde kaldı.";
+        // İleri tarihli plan kayıtları işle birlikte çöp kutusuna gider; geçmiş kayıtlar takvimde kalır, geri yüklenince işe yeniden bağlanır.
+        var planned = await _db.WorkLogs.Where(x => x.ProjectTaskId == id && x.Date > today).ToListAsync();
+        await this.TrashAsync(task, "İş", task.Title, "/yonetim/isler", options: new TrashOptions(planned));
+        TempData["Notice"] = $"\"{task.Title}\" çöp kutusuna taşındı. Gerçekleşmiş çalışma kayıtları takvimde kaldı.";
         return Back(geri);
     }
 

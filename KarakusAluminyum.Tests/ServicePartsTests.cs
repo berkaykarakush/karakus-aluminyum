@@ -52,13 +52,15 @@ public sealed class ServicePartsTests(PostgresFixture postgres)
         Assert.Equal(InvoiceStatus.Approved, await app.WithDbAsync(db => db.Invoices.Where(i => i.Id == invoice.Id).Select(i => i.Status).SingleAsync()));
         Assert.Equal(7, await Stock());
 
-        // Faturalı form silinemez; fatura iptal edilince form silinir ve parça stoğa döner
-        await client.PostFormAsync($"/yonetim/servis/ziyaret/sil/{visit.Id}", token);
-        Assert.True(await app.WithDbAsync(db => db.ServiceVisits.AnyAsync(v => v.Id == visit.Id)));
-        await app.WithDbAsync(db => db.Invoices.Where(i => i.Id == invoice.Id).ExecuteUpdateAsync(x => x.SetProperty(i => i.Status, InvoiceStatus.Cancelled)));
+        // Faturalı form da silinir: parça stoğa döner, fatura yerinde kalır; geri yüklenince stok düşer ve fatura bağı geri gelir
         await client.PostFormAsync($"/yonetim/servis/ziyaret/sil/{visit.Id}", token);
         Assert.False(await app.WithDbAsync(db => db.ServiceVisits.AnyAsync(v => v.Id == visit.Id)));
         Assert.Equal(10, await Stock());
-        Assert.Equal(3, await app.WithDbAsync(db => db.StockMovements.CountAsync(m => m.ProductId == gasket))); // açılış, kullanım, geri alma
+        Assert.True(await app.WithDbAsync(db => db.Invoices.AnyAsync(i => i.Id == invoice.Id)));
+        var trash = await app.WithDbAsync(db => db.TrashItems.SingleAsync(x => x.Kind == "Servis formu" && x.EntityId == visit.Id));
+        await client.PostFormAsync($"/yonetim/cop-kutusu/geri-yukle/{trash.Id}", token);
+        Assert.Equal(7, await Stock());
+        Assert.Equal(invoice.Id, await app.WithDbAsync(db => db.ServiceVisits.Where(v => v.Id == visit.Id).Select(v => v.InvoiceId).SingleAsync()));
+        Assert.Equal(2, await app.WithDbAsync(db => db.ServiceParts.CountAsync(p => p.ServiceVisitId == visit.Id)));
     }
 }

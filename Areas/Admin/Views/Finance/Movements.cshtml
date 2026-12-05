@@ -11,7 +11,13 @@
   <tr style="@(x.IsCancelled ? "opacity:.55;text-decoration:line-through" : "")">
     <td>@x.Date.ToString("dd.MM.yyyy")</td><td>@AccountingLabels.Label(x.Kind)</td><td>@(x.Customer?.Name ?? x.Employee?.Name)</td><td>@x.Description</td>
     <td>@(x.IsIn ? x.Amount.ToString("N2", TurkishNumbers.Culture) : "")</td><td>@(x.IsIn ? "" : x.Amount.ToString("N2", TurkishNumbers.Culture))</td><td>@running.ToString("N2", TurkishNumbers.Culture)</td>
-    <td>@if (!x.IsCancelled && x.Kind is not (CashKind.Expense or CashKind.ChequeCollected or CashKind.ChequePaid)) { <form class="admin-actions" method="post" action="/yonetim/muhasebe/kasa-banka/iptal/@x.Id">@Html.AntiForgeryToken()<input name="reason" required placeholder="Gerekçe" aria-label="İptal gerekçesi" /><button class="admin-btn admin-btn--danger">İptal</button></form> }</td>
+    <td>@if (x.Kind is not (CashKind.Expense or CashKind.ChequeCollected or CashKind.ChequePaid))
+      {
+        <div class="admin-actions">
+          @if (!x.IsCancelled) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/kasa-banka/duzenle/@x.Id">Düzenle</a><form class="admin-actions" method="post" action="/yonetim/muhasebe/kasa-banka/iptal/@x.Id">@Html.AntiForgeryToken()<input name="reason" required placeholder="Gerekçe" aria-label="İptal gerekçesi" /><button class="admin-btn admin-btn--danger">İptal</button></form> }
+          <form method="post" action="/yonetim/muhasebe/kasa-banka/sil/@x.Id" onsubmit="return confirm('Hareket çöp kutusuna taşınsın mı? Bakiyeden ve fatura eşleşmelerinden düşer; 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
+        </div>
+      }</td>
   </tr>
 }
 </tbody></table>@if (Model.Count == 0) { <p class="admin-muted">Hareket yok.</p> }</div>

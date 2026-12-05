@@ -141,8 +141,8 @@ public sealed class ServiceController : Controller
     {
         var request = await _db.ServiceRequests.Include(x => x.Visits).FirstOrDefaultAsync(x => x.Id == id);
         if (request is null) return NotFound();
-        if (request.Visits.Count > 0) { TempData["Notice"] = "Servis formu olan talep silinemez; iptal edin."; return RedirectToAction(nameof(Details), new { id }); }
-        await this.TrashAsync(request, "Servis talebi", request.Number, "/yonetim/servis/detay/{id}");
+        // Servis formları ve formlarda düşülen stok hareketleri de birlikte gider (stok geri gelir).
+        await this.TrashAsync(request, "Servis talebi", request.Number, "/yonetim/servis/detay/{id}", options: new TrashOptions(Take: new[] { typeof(StockMovement) }));
         TempData["Notice"] = "Servis talebi çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
     }
@@ -165,6 +165,77 @@ public sealed class ServiceController : Controller
         var request = await _db.ServiceRequests.FirstOrDefaultAsync(x => x.Id == requestId);
         if (request is null) return NotFound();
         if (request.Status == ServiceStatus.Cancelled) ModelState.AddModelError(string.Empty, "İptal edilen talebe servis formu eklenemez.");
+        var products = await ValidateVisitAsync(input);
+        if (!ModelState.IsValid) { ViewBag.Request = await LoadAsync(requestId); await LoadParts(); return View("VisitEditor", input); }
+
+        var visit = new ServiceVisit { Number = await _desk.NextVisitNumberAsync(input.Date), ServiceRequestId = requestId };
+        ApplyVisitInput(visit, input, products);
+        _db.ServiceVisits.Add(visit);
+        ServiceDesk.ApplyVisit(request, visit);
+        await _desk.RecordOnOrderAsync(request.ProductionOrderId, $"Servis formu {visit.Number} ({request.Number}): {ServiceLabels.Label(visit.Result)}.", UserName);
+        await _db.SaveChangesAsync();
+        if (AddStockUse(visit, products) > 0) await _db.SaveChangesAsync();
+        await _audit.RecordAsync("create", "ServiceVisit", visit.Id.ToString(), visit.Number);
+        TempData["Notice"] = $"Servis formu {visit.Number} kaydedildi. Talep: {ServiceLabels.Label(request.Status)}.";
+        return RedirectToAction(nameof(Details), new { id = requestId });
+    }
+
+    [HttpGet("ziyaret/duzenle/{id:int}")]
+    public async Task<IActionResult> EditVisit(int id)
+    {
+        var visit = await _db.ServiceVisits.AsNoTracking().Include(x => x.Parts).FirstOrDefaultAsync(x => x.Id == id);
+        if (visit is null) return NotFound();
+        ViewBag.Request = await LoadAsync(visit.ServiceRequestId);
+        ViewBag.Visit = visit;
+        await LoadParts();
+        return View("VisitEditor", new ServiceVisitInputVm
+        {
+            Date = visit.Date, ArrivedAt = visit.ArrivedAt, LeftAt = visit.LeftAt, Technicians = visit.Technicians, Findings = visit.Findings, WorkDone = visit.WorkDone,
+            Result = visit.Result, LaborCharge = visit.LaborCharge, CustomerNote = visit.CustomerNote,
+            Parts = visit.Parts.OrderBy(p => p.SortOrder).Select(p => new ServicePartInput { ProductId = p.ProductId, Description = p.Description, Quantity = p.Quantity, Unit = p.Unit, UnitPrice = p.UnitPrice }).ToList()
+        });
+    }
+
+    // Parçalar değişince formun stok hareketleri yeniden yazılır; talebin durumu son forma göre güncellenir.
+    [HttpPost("ziyaret/duzenle/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditVisit(int id, ServiceVisitInputVm input)
+    {
+        var visit = await _db.ServiceVisits.Include(x => x.Parts).Include(x => x.ServiceRequest).ThenInclude(x => x!.Visits).FirstOrDefaultAsync(x => x.Id == id);
+        if (visit is null) return NotFound();
+        var products = await ValidateVisitAsync(input);
+        if (!ModelState.IsValid) { ViewBag.Request = await LoadAsync(visit.ServiceRequestId); ViewBag.Visit = visit; await LoadParts(); return View("VisitEditor", input); }
+
+        _db.ServiceParts.RemoveRange(visit.Parts);
+        ApplyVisitInput(visit, input, products);
+        _db.StockMovements.RemoveRange(await _db.StockMovements.Where(x => x.ServiceVisitId == id).ToListAsync());
+        AddStockUse(visit, products);
+        var request = visit.ServiceRequest!;
+        var last = request.Visits.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).First();
+        ServiceDesk.ApplyVisit(request, last);
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("update", "ServiceVisit", id.ToString(), visit.Number);
+        TempData["Notice"] = $"Servis formu {visit.Number} güncellendi.";
+        return RedirectToAction(nameof(Details), new { id = request.Id });
+    }
+
+    // Form, parçaları ve düşülen stok hareketleriyle çöp kutusuna gider (stok geri gelir). Açılmış fatura yerinde kalır.
+    [HttpPost("ziyaret/sil/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteVisit(int id)
+    {
+        var visit = await _db.ServiceVisits.Include(x => x.ServiceRequest).ThenInclude(x => x!.Visits).FirstOrDefaultAsync(x => x.Id == id);
+        if (visit is null) return NotFound();
+        var request = visit.ServiceRequest!;
+        // Talebin durumu kalan son ziyarete göre yeniden belirlenir.
+        var last = request.Visits.Where(x => x.Id != id).OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).FirstOrDefault();
+        if (last is not null) ServiceDesk.ApplyVisit(request, last);
+        else if (request.Status == ServiceStatus.Completed) { request.Status = ServiceStatus.Open; request.CompletedOn = null; }
+        await this.TrashAsync(visit, "Servis formu", $"{visit.Number} · {request.Number}", $"/yonetim/servis/detay/{request.Id}", options: new TrashOptions(Take: new[] { typeof(StockMovement) }));
+        TempData["Notice"] = "Servis formu çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
+        return RedirectToAction(nameof(Details), new { id = request.Id });
+    }
+
+    private async Task<Dictionary<int, Product>> ValidateVisitAsync(ServiceVisitInputVm input)
+    {
         var parts = input.Parts.Where(x => !string.IsNullOrWhiteSpace(x.Description) || x.ProductId is > 0).ToList();
         var productIds = parts.Where(x => x.ProductId is > 0).Select(x => x.ProductId!.Value).Distinct().ToList();
         var products = await _db.Products.Where(x => productIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
@@ -173,59 +244,29 @@ public sealed class ServiceController : Controller
             if (part.Quantity <= 0 || part.UnitPrice < 0) ModelState.AddModelError(string.Empty, $"Parça satırı {i}: miktar 0'dan büyük, fiyat negatif olmamalı.");
         if (input.ArrivedAt is TimeOnly a && input.LeftAt is TimeOnly l && l < a) ModelState.AddModelError(nameof(input.LeftAt), "Çıkış saati varış saatinden önce olamaz.");
         if (!Enum.IsDefined(input.Result)) ModelState.AddModelError(nameof(input.Result), "Geçersiz sonuç.");
-        if (!ModelState.IsValid) { ViewBag.Request = await LoadAsync(requestId); await LoadParts(); return View("VisitEditor", input); }
-        Product? Card(ServicePartInput p) => p.ProductId is int id ? products.GetValueOrDefault(id) : null;
+        input.Parts = parts;
+        return products;
+    }
 
-        var visit = new ServiceVisit
+    private static void ApplyVisitInput(ServiceVisit visit, ServiceVisitInputVm input, Dictionary<int, Product> products)
+    {
+        Product? Card(ServicePartInput p) => p.ProductId is int id ? products.GetValueOrDefault(id) : null;
+        (visit.Date, visit.ArrivedAt, visit.LeftAt, visit.Technicians, visit.Findings, visit.WorkDone, visit.Result, visit.LaborCharge, visit.CustomerNote) =
+            (input.Date, input.ArrivedAt, input.LeftAt, input.Technicians?.Trim(), input.Findings?.Trim(), input.WorkDone.Trim(), input.Result, input.LaborCharge, input.CustomerNote?.Trim());
+        visit.Parts = input.Parts.Select((p, i) => new ServicePart
         {
-            Number = await _desk.NextVisitNumberAsync(input.Date), ServiceRequestId = requestId, Date = input.Date, ArrivedAt = input.ArrivedAt, LeftAt = input.LeftAt,
-            Technicians = input.Technicians?.Trim(), Findings = input.Findings?.Trim(), WorkDone = input.WorkDone.Trim(), Result = input.Result,
-            LaborCharge = input.LaborCharge, CustomerNote = input.CustomerNote?.Trim(),
-            Parts = parts.Select((p, i) => new ServicePart
-            {
-                SortOrder = i, ProductId = Card(p)?.Id, Description = string.IsNullOrWhiteSpace(p.Description) ? Card(p)!.Name : p.Description.Trim(), Quantity = p.Quantity,
-                Unit = string.IsNullOrWhiteSpace(p.Unit) ? Card(p)?.Unit ?? "Adet" : p.Unit.Trim(), UnitPrice = p.UnitPrice
-            }).ToList()
-        };
-        _db.ServiceVisits.Add(visit);
-        ServiceDesk.ApplyVisit(request, visit);
-        await _desk.RecordOnOrderAsync(request.ProductionOrderId, $"Servis formu {visit.Number} ({request.Number}): {ServiceLabels.Label(visit.Result)}.", UserName);
-        await _db.SaveChangesAsync();
-        // Stok kartlı parçalar ziyaret tarihiyle stoktan düşer (faturaya stok kartı bağlanmaz, yoksa onayda ikinci kez düşerdi).
+            SortOrder = i, ProductId = Card(p)?.Id, Description = string.IsNullOrWhiteSpace(p.Description) ? Card(p)!.Name : p.Description.Trim(), Quantity = p.Quantity,
+            Unit = string.IsNullOrWhiteSpace(p.Unit) ? Card(p)?.Unit ?? "Adet" : p.Unit.Trim(), UnitPrice = p.UnitPrice
+        }).ToList();
+    }
+
+    // Stok kartlı parçalar ziyaret tarihiyle stoktan düşer (faturaya stok kartı bağlanmaz, yoksa onayda ikinci kez düşerdi).
+    private int AddStockUse(ServiceVisit visit, Dictionary<int, Product> products)
+    {
         var used = visit.Parts.Where(p => p.ProductId is int id && products[id].Kind == ProductKind.Stock).ToList();
         foreach (var part in used)
             _db.StockMovements.Add(new StockMovement { ProductId = part.ProductId!.Value, Date = visit.Date, Kind = StockMovementKind.ServiceUse, Quantity = -part.Quantity, ServiceVisitId = visit.Id, Note = $"Servis: {visit.Number}" });
-        if (used.Count > 0) await _db.SaveChangesAsync();
-        await _audit.RecordAsync("create", "ServiceVisit", visit.Id.ToString(), visit.Number);
-        TempData["Notice"] = $"Servis formu {visit.Number} kaydedildi. Talep: {ServiceLabels.Label(request.Status)}.";
-        return RedirectToAction(nameof(Details), new { id = requestId });
-    }
-
-    [HttpPost("ziyaret/sil/{id:int}"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteVisit(int id)
-    {
-        var visit = await _db.ServiceVisits.Include(x => x.ServiceRequest).ThenInclude(x => x!.Visits).FirstOrDefaultAsync(x => x.Id == id);
-        if (visit is null) return NotFound();
-        var request = visit.ServiceRequest!;
-        if (visit.InvoiceId is int invoiceId && await _db.Invoices.AnyAsync(x => x.Id == invoiceId && x.Status != InvoiceStatus.Cancelled))
-        {
-            TempData["Notice"] = "Faturası açılmış servis formu silinemez; önce faturayı silin veya iptal edin.";
-            return RedirectToAction(nameof(Details), new { id = request.Id });
-        }
-        // Düşülen parçalar stoğa geri yazılır; geçmiş silinmez.
-        var net = (await _db.StockMovements.AsNoTracking().Where(x => x.ServiceVisitId == id).Select(x => new { x.ProductId, x.Quantity }).ToListAsync())
-            .GroupBy(x => x.ProductId).Select(g => (ProductId: g.Key, Quantity: g.Sum(x => x.Quantity))).Where(x => x.Quantity != 0);
-        foreach (var (productId, quantity) in net)
-            _db.StockMovements.Add(new StockMovement { ProductId = productId, Date = KarakusAluminyum.Web.Services.Documents.PrintDates.Today, Kind = StockMovementKind.ServiceReturn, Quantity = -quantity, Note = $"Servis formu silindi: {visit.Number}" });
-        _db.ServiceVisits.Remove(visit);
-        // Talebin durumu kalan son ziyarete göre yeniden belirlenir.
-        var last = request.Visits.Where(x => x.Id != id).OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).FirstOrDefault();
-        if (last is not null) ServiceDesk.ApplyVisit(request, last);
-        else if (request.Status == ServiceStatus.Completed) { request.Status = ServiceStatus.Open; request.CompletedOn = null; }
-        await _db.SaveChangesAsync();
-        await _audit.RecordAsync("delete", "ServiceVisit", id.ToString(), visit.Number);
-        TempData["Notice"] = "Servis formu silindi.";
-        return RedirectToAction(nameof(Details), new { id = request.Id });
+        return used.Count;
     }
 
     // Ücretli servis: parçalar ve işçilik taslak satış faturası olur. Satırlar stok kartına bağlanmaz (parça ziyarette düşüldü).

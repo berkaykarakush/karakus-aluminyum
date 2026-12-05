@@ -1,0 +1,14 @@
+@model KarakusAluminyum.Web.Models.Accounting.CashTransaction
+@using KarakusAluminyum.Web.Models.Accounting
+@using KarakusAluminyum.Web.Services.Accounting
+@{ ViewData["Title"] = "Hareketi düzenle"; var foreign = Model.Account?.Currency is string c && c != "TRY"; }
+<div class="admin-actions"><h1>@AccountingLabels.Label(Model.Kind) düzenle</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/kasa-banka/hareketler/@Model.AccountId">Vazgeç</a></div>
+<div class="admin-panel"><form class="admin-form" method="post" action="/yonetim/muhasebe/kasa-banka/duzenle/@Model.Id">@Html.AntiForgeryToken()
+  <div asp-validation-summary="All" class="wd-errors"></div>
+  <p class="admin-muted">Hesap: @Model.Account?.Name@if (Model.Customer is not null) { <text> · Cari: @Model.Customer.Name</text> }@if (Model.Employee is not null) { <text> · Personel: @Model.Employee.Name</text> }@if (Model.TransferGroup is not null) { <text> · Virmanın iki ayağı birlikte güncellenir.</text> }@if (Model.Kind is CashKind.Collection or CashKind.Payment) { <text> · Fatura eşleşmeleri yeni tutarla yeniden yapılır.</text> } Hesabı veya cariyi değiştirmek için hareketi silip yeniden girin.</p>
+  <label for="date">Tarih</label><input id="date" type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" required />
+  <label for="amount">Tutar (@Model.Account?.Currency)</label><input id="amount" type="number" name="amount" step="0.01" min="0.01" value="@Model.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+  @if (foreign) { <label for="exchangeRate">Kur</label><input id="exchangeRate" type="number" name="exchangeRate" step="0.000001" min="0.000001" value="@Model.ExchangeRate.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /> }
+  <label for="description">Açıklama</label><input id="description" name="description" value="@Model.Description" maxlength="500" />
+  <div class="admin-actions"><button class="admin-btn">Kaydet</button></div>
+</form></div>

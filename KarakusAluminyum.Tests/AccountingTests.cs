@@ -230,7 +230,7 @@ public sealed class AccountingFlowTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task ApprovedInvoice_CannotBeEditedDeletedOrReapproved()
+    public async Task ApprovedInvoice_IsNotEditedDirectlyOrReapproved()
     {
         var app = postgres.Shared;
         var (client, token) = await AdminAsync(app);
@@ -239,8 +239,8 @@ public sealed class AccountingFlowTests(PostgresFixture postgres)
         var id = await ApprovedAsync(app, client, token, customer, lines: Lines(Line(1, 1000, 20, product)));
         var number = await app.WithDbAsync(db => db.Invoices.Where(x => x.Id == id).Select(x => x.Number).SingleAsync());
 
+        // Doğrudan düzenleme kaydedilmez (önce taslağa alınır); ikinci onay etkisizdir.
         await client.PostFormAsync($"/yonetim/muhasebe/faturalar/duzenle/{id}", token, ("CustomerId", customer.ToString()), ("Date", "2026-03-10"), ("DueDate", "2026-03-10"), ("Currency", "TRY"), ("ExchangeRate", "1"), ("LinesJson", Lines(Line(1, 1))));
-        await client.PostFormAsync($"/yonetim/muhasebe/faturalar/sil/{id}", token);
         await client.PostFormAsync($"/yonetim/muhasebe/faturalar/onayla/{id}", token);
 
         var row = await app.WithDbAsync(db => db.Invoices.AsNoTracking().SingleAsync(x => x.Id == id));
@@ -248,15 +248,83 @@ public sealed class AccountingFlowTests(PostgresFixture postgres)
         Assert.Equal(-1m, await StockAsync(app, product)); // ikinci onay stoktan düşmez
     }
 
-    // Stok hareketi olmayan fatura: silmeyi veritabanı değil, uygulama kuralı engellemelidir.
+    // Onaylı fatura taslağa alınıp düzenlenir (numara korunur); silinince stok ve ödeme eşleşmesiyle çöp kutusuna gider, geri yüklenince geri gelir.
     [Fact]
-    public async Task ApprovedInvoiceWithoutStock_CannotBeDeleted()
+    public async Task ApprovedInvoice_ReopensForEditing_AndDeletesWithStockAndPayments()
     {
         var app = postgres.Shared;
         var (client, token) = await AdminAsync(app);
-        var id = await ApprovedAsync(app, client, token, await CustomerAsync(app));
-        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync($"/yonetim/muhasebe/faturalar/sil/{id}", token)).StatusCode);
-        Assert.True(await app.WithDbAsync(db => db.Invoices.AnyAsync(x => x.Id == id)));
+        var customer = await CustomerAsync(app);
+        var product = await ProductAsync(app);
+        var bank = await AccountAsync(app);
+        var id = await ApprovedAsync(app, client, token, customer, lines: Lines(Line(2, 1000, 20, product)));
+        var number = await app.WithDbAsync(db => db.Invoices.Where(x => x.Id == id).Select(x => x.Number).SingleAsync());
+        await PayAsync(client, token, "tahsilat", customer, bank, 1000, id);
+        Assert.Equal((-2m, 1000m), (await StockAsync(app, product), await PaidAsync(app, id)));
+
+        await client.PostFormAsync($"/yonetim/muhasebe/faturalar/taslaga-al/{id}", token);
+        Assert.Equal((InvoiceStatus.Draft, 0m, 0m), (await StatusAsync(app, id), await StockAsync(app, product), await PaidAsync(app, id)));
+        await client.PostFormAsync($"/yonetim/muhasebe/faturalar/duzenle/{id}", token, ("Kind", "Sale"), ("CustomerId", customer.ToString()), ("Date", "2026-03-10"), ("DueDate", "2026-03-10"), ("Currency", "TRY"), ("ExchangeRate", "1"), ("LinesJson", Lines(Line(1, 1000, 20, product))));
+        await client.PostFormAsync($"/yonetim/muhasebe/faturalar/onayla/{id}", token);
+        var reapproved = await app.WithDbAsync(db => db.Invoices.AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal((InvoiceStatus.Approved, number, 1200m), (reapproved.Status, reapproved.Number, reapproved.PayableTry));
+        Assert.Equal(-1m, await StockAsync(app, product));
+
+        await PayAsync(client, token, "tahsilat", customer, bank, 500, id);
+        Assert.Equal(500m, await PaidAsync(app, id));
+        await client.PostFormAsync($"/yonetim/muhasebe/faturalar/sil/{id}", token);
+        Assert.False(await app.WithDbAsync(db => db.Invoices.AnyAsync(x => x.Id == id)));
+        Assert.Equal((0m, 0m), (await StockAsync(app, product), await PaidAsync(app, id)));
+        Assert.Equal(1500m, await CashAsync(app, bank)); // tahsilatlar hesapta kalır
+
+        var trash = await app.WithDbAsync(db => db.TrashItems.SingleAsync(x => x.EntityId == id && x.EntityType.EndsWith(".Invoice")));
+        await client.PostFormAsync($"/yonetim/cop-kutusu/geri-yukle/{trash.Id}", token);
+        Assert.Equal((InvoiceStatus.Approved, -1m, 500m), (await StatusAsync(app, id), await StockAsync(app, product), await PaidAsync(app, id)));
+    }
+
+    // Kasa hareketi, gider ve çek/senet düzenlenir; silinince bakiyelerden düşer, geri yüklenince geri gelir.
+    [Fact]
+    public async Task CashExpenseAndCheque_CanBeEditedAndDeleted()
+    {
+        var app = postgres.Shared;
+        var (client, token) = await AdminAsync(app);
+        var customer = await CustomerAsync(app);
+        var bank = await AccountAsync(app);
+        var invoice = await ApprovedAsync(app, client, token, customer);
+        await PayAsync(client, token, "tahsilat", customer, bank, 1000, invoice);
+        var cash = await app.WithDbAsync(db => db.CashTransactions.Where(x => x.AccountId == bank).Select(x => x.Id).SingleAsync());
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/yonetim/muhasebe/kasa-banka/duzenle/{cash}")).StatusCode);
+        await client.PostFormAsync($"/yonetim/muhasebe/kasa-banka/duzenle/{cash}", token, ("date", "2026-03-11"), ("amount", "600"), ("description", "Düzeltildi"));
+        Assert.Equal((600m, 600m), (await CashAsync(app, bank), await PaidAsync(app, invoice)));
+        await client.PostFormAsync($"/yonetim/muhasebe/kasa-banka/sil/{cash}", token);
+        Assert.Equal((0m, 0m), (await CashAsync(app, bank), await PaidAsync(app, invoice)));
+        var cashTrash = await app.WithDbAsync(db => db.TrashItems.SingleAsync(x => x.EntityId == cash && x.Kind == "Kasa/banka hareketi"));
+        await client.PostFormAsync($"/yonetim/cop-kutusu/geri-yukle/{cashTrash.Id}", token);
+        Assert.Equal((600m, 600m), (await CashAsync(app, bank), await PaidAsync(app, invoice)));
+
+        var description = Tag();
+        await ExpenseAsync(client, token, await CategoryAsync(app), 100, bank, null, description);
+        var expense = await app.WithDbAsync(db => db.Expenses.Where(x => x.Description == description).Select(x => x.Id).SingleAsync());
+        Assert.Equal(480m, await CashAsync(app, bank));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/yonetim/muhasebe/giderler/duzenle/{expense}")).StatusCode);
+        await client.PostFormAsync($"/yonetim/muhasebe/giderler/duzenle/{expense}", token, ("CategoryId", (await CategoryAsync(app)).ToString()), ("Description", description), ("Date", "2026-03-10"), ("DueDate", "2026-03-10"), ("Net", "200"), ("VatRate", "20"));
+        Assert.Equal(360m, await CashAsync(app, bank));
+        await client.PostFormAsync($"/yonetim/muhasebe/giderler/sil/{expense}", token);
+        Assert.Equal(600m, await CashAsync(app, bank));
+        Assert.False(await app.WithDbAsync(db => db.Expenses.AnyAsync(x => x.Id == expense)));
+
+        var chequeNumber = Tag();
+        await client.PostFormAsync("/yonetim/muhasebe/cek-senet/ekle", token, ("Direction", "Received"), ("Kind", "Cheque"), ("Number", chequeNumber), ("CustomerId", customer.ToString()), ("IssueDate", "2026-03-10"), ("DueDate", "2026-05-10"), ("Amount", "500"));
+        var cheque = await app.WithDbAsync(db => db.Cheques.Where(x => x.Number == chequeNumber).Select(x => x.Id).SingleAsync());
+        Assert.Equal(1100m, await PaidAsync(app, invoice));
+        await client.PostFormAsync($"/yonetim/muhasebe/cek-senet/duzenle/{cheque}", token, ("Direction", "Received"), ("Number", chequeNumber), ("IssueDate", "2026-03-10"), ("DueDate", "2026-06-10"), ("Amount", "300"), ("BankName", "Ziraat"));
+        var edited = await app.WithDbAsync(db => db.Cheques.AsNoTracking().SingleAsync(x => x.Id == cheque));
+        Assert.Equal((300m, new DateOnly(2026, 6, 10), "Ziraat"), (edited.Amount, edited.DueDate, edited.BankName));
+        Assert.Equal(900m, await PaidAsync(app, invoice));
+        await client.PostFormAsync($"/yonetim/muhasebe/cek-senet/sil/{cheque}", token);
+        Assert.Equal(600m, await PaidAsync(app, invoice));
+        Assert.False(await app.WithDbAsync(db => db.Cheques.AnyAsync(x => x.Id == cheque)));
     }
 
     [Fact]

@@ -1,0 +1,17 @@
+@model KarakusAluminyum.Web.Models.Production.WorkLog
+@using KarakusAluminyum.Web.Models.Production
+@using KarakusAluminyum.Web.Services.Production
+@{
+    ViewData["Title"] = "Çalışma kaydını düzenle";
+    var week = WorkStats.WeekStart(Model.Date).ToString("yyyy-MM-dd");
+}
+<div class="admin-actions"><h1>Çalışma kaydını düzenle</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/takvim?hafta=@week">Vazgeç</a></div>
+<div class="admin-panel"><form class="admin-form" method="post" action="/yonetim/takvim/duzenle/@Model.Id">@Html.AntiForgeryToken()
+  <div asp-validation-summary="All" class="wd-errors"></div>
+  <p class="admin-muted">@(Model.Installer?.Name ?? Model.Employee?.Name) · @WorkStats.ShortLabel(Model)@if (Model.ProjectTask is not null) { <text> · @Model.ProjectTask.Title</text> }. Kişi veya iş değişecekse kaydı silip yeniden girin.</p>
+  <label for="date">Tarih</label><input id="date" type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" required />
+  <label for="activity">Faaliyet</label><select id="activity" name="activity">@foreach (var a in WorkActivities.All) { <option value="@a" selected="@(a == Model.Activity)">@WorkActivities.Label(a)</option> }</select>
+  <label for="days">Süre</label><select id="days" name="days">@foreach (var (v, t) in new[] { (1m, "Tam gün"), (0.75m, "3/4 gün"), (0.5m, "Yarım gün"), (0.25m, "Çeyrek gün") }) { <option value="@v.ToString(System.Globalization.CultureInfo.InvariantCulture)" selected="@(v == Model.Days)">@t</option> }</select>
+  <label for="note">Not</label><input id="note" name="note" value="@Model.Note" maxlength="300" />
+  <div class="admin-actions"><button class="admin-btn">Kaydet</button></div>
+</form></div>

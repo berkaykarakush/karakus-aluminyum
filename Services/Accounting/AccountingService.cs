@@ -44,7 +44,8 @@ public sealed class AccountingService
 
         if (invoice.Kind is InvoiceKind.Sale or InvoiceKind.SaleReturn)
         {
-            invoice.Number = await NextNumberAsync(invoice.Kind, invoice.Date.Year);
+            // Taslağa alınıp yeniden onaylanan fatura numarasını korur.
+            if (string.IsNullOrWhiteSpace(invoice.Number)) invoice.Number = await NextNumberAsync(invoice.Kind, invoice.Date.Year);
         }
         else
         {
@@ -301,6 +302,98 @@ public sealed class AccountingService
         foreach (var leg in await _db.CashTransactions.Where(x => x.ExpenseId == id).ToListAsync()) { leg.IsCancelled = true; leg.CancelReason = reason.Trim(); }
         await _db.SaveChangesAsync();
         await _audit.RecordAsync("cancel", "Expense", id.ToString(), reason);
+        });
+    }
+
+    // Onaylı veya iptal faturayı düzenlemek için taslağa alır: stok hareketleri ve ödeme eşleşmeleri kalkar, numara korunur.
+    // Tahsilat/ödeme caride kalır; fatura yeniden onaylanınca yeni tahsilat eşleşmesi kasa ekranından yapılır.
+    public async Task ReopenInvoiceAsync(int id)
+    {
+        await InTransactionAsync(async () =>
+        {
+        var invoice = await _db.Invoices.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Fatura bulunamadı.");
+        if (invoice.Status == InvoiceStatus.Draft) return;
+        _db.StockMovements.RemoveRange(await _db.StockMovements.Where(x => x.InvoiceId == id).ToListAsync());
+        _db.PaymentAllocations.RemoveRange(await _db.PaymentAllocations.Where(x => x.InvoiceId == id).ToListAsync());
+        invoice.Status = InvoiceStatus.Draft;
+        invoice.CancelReason = null;
+        invoice.UpdatedUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("reopen", "Invoice", id.ToString(), invoice.Number ?? "");
+        });
+    }
+
+    // Tahsilat, ödeme, virman, diğer giriş/çıkış ve maaş hareketi düzenlenir. Tahsilat/ödemenin fatura eşleşmeleri yeni tutarla yeniden yapılır.
+    public async Task UpdateCashAsync(int id, DateOnly date, decimal amount, decimal rate, string? description)
+    {
+        if (amount <= 0) throw new AccountingException("Tutar sıfırdan büyük olmalıdır.");
+        await InTransactionAsync(async () =>
+        {
+        var row = await _db.CashTransactions.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Hareket bulunamadı.");
+        if (row.IsCancelled) throw new AccountingException("İptal edilmiş hareket düzenlenemez.");
+        if (row.Kind is CashKind.Expense or CashKind.ChequeCollected or CashKind.ChequePaid)
+            throw new AccountingException("Bu hareket kendi kaydından düzenlenir (gider veya çek/senet).");
+        if (row.Kind is CashKind.OtherIn or CashKind.OtherOut && string.IsNullOrWhiteSpace(description)) throw new AccountingException("Açıklama yazın.");
+        var account = await _db.FinanceAccounts.FirstAsync(x => x.Id == row.AccountId);
+        rate = CheckRate(account, rate);
+        var legs = row.TransferGroup is null ? new List<CashTransaction> { row } : await _db.CashTransactions.Where(x => x.TransferGroup == row.TransferGroup).ToListAsync();
+        foreach (var leg in legs)
+            (leg.Date, leg.Amount, leg.ExchangeRate, leg.AmountTry, leg.Description) = (date, amount, rate, InvoiceRules.Money(amount * rate), description?.Trim());
+        if (row.Kind is CashKind.Collection or CashKind.Payment && row.CustomerId is int customerId)
+        {
+            var old = await _db.PaymentAllocations.Where(x => x.CashTransactionId == id).ToListAsync();
+            var invoices = old.Select(x => x.InvoiceId).Distinct().ToList();
+            _db.PaymentAllocations.RemoveRange(old);
+            await _db.SaveChangesAsync();
+            await AllocateAsync(customerId, row.Kind == CashKind.Collection, row.AmountTry, invoices.Count == 1 ? invoices[0] : null, a => a.CashTransactionId = id);
+        }
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("update", "CashTransaction", id.ToString(), $"{row.AmountTry} TL");
+        });
+    }
+
+    // Belge bilgileri her zaman; tutar yalnızca portföydeki belgede değişir (fatura eşleşmeleri yeniden yapılır).
+    public async Task UpdateChequeAsync(int id, Cheque input)
+    {
+        if (input.Amount <= 0) throw new AccountingException("Tutar sıfırdan büyük olmalıdır.");
+        if (input.DueDate < input.IssueDate) throw new AccountingException("Vade, düzenleme tarihinden önce olamaz.");
+        await InTransactionAsync(async () =>
+        {
+        var cheque = await _db.Cheques.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Belge bulunamadı.");
+        if (input.Amount != cheque.Amount)
+        {
+            if (cheque.Status != ChequeStatus.Portfolio) throw new AccountingException("Tutar yalnızca portföydeki belgede değiştirilebilir; diğer durumlarda belgeyi silip yeniden girin.");
+            _db.PaymentAllocations.RemoveRange(await _db.PaymentAllocations.Where(x => x.ChequeId == id).ToListAsync());
+            cheque.Amount = input.Amount;
+            await _db.SaveChangesAsync();
+            await AllocateAsync(cheque.CustomerId, cheque.Direction == ChequeDirection.Received, cheque.Amount, null, a => a.ChequeId = id);
+        }
+        (cheque.Number, cheque.BankName, cheque.Drawer, cheque.IssueDate, cheque.DueDate, cheque.Notes) = (input.Number.Trim(), input.BankName?.Trim(), input.Drawer?.Trim(), input.IssueDate, input.DueDate, input.Notes?.Trim());
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("update", "Cheque", id.ToString(), $"{cheque.Number}; {cheque.Amount} TL");
+        });
+    }
+
+    // Ödeme şekli (hesap / veresiye cari) değişmez; tutar değişirse kasa hareketi de güncellenir.
+    public async Task UpdateExpenseAsync(int id, Expense input)
+    {
+        if (input.Net <= 0) throw new AccountingException("Tutar sıfırdan büyük olmalıdır.");
+        if (input.VatRate is < 0 or > 100) throw new AccountingException("KDV oranı geçersiz.");
+        if (!await _db.ExpenseCategories.AnyAsync(x => x.Id == input.CategoryId)) throw new AccountingException("Kategori seçin.");
+        if (input.ProjectId is not null && !await _db.CostProjects.AnyAsync(x => x.Id == input.ProjectId)) throw new AccountingException("Proje bulunamadı.");
+        await InTransactionAsync(async () =>
+        {
+        var expense = await _db.Expenses.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Gider bulunamadı.");
+        if (expense.IsCancelled) throw new AccountingException("İptal edilmiş gider düzenlenemez.");
+        (expense.CategoryId, expense.Date, expense.DueDate, expense.Description, expense.DocumentNumber, expense.ProjectId) = (input.CategoryId, input.Date, input.DueDate, input.Description.Trim(), input.DocumentNumber?.Trim(), input.ProjectId);
+        expense.Net = InvoiceRules.Money(input.Net);
+        expense.VatRate = input.VatRate;
+        expense.Vat = InvoiceRules.Money(expense.Net * expense.VatRate / 100m);
+        expense.Total = expense.Net + expense.Vat;
+        foreach (var leg in await _db.CashTransactions.Where(x => x.ExpenseId == id).ToListAsync())
+            (leg.Date, leg.Amount, leg.AmountTry, leg.Description) = (expense.Date, expense.Total, expense.Total, expense.Description);
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("update", "Expense", id.ToString(), $"{expense.Description}; {expense.Total} TL");
         });
     }
 }

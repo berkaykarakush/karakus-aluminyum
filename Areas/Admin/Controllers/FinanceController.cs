@@ -124,6 +124,52 @@ public sealed class FinanceController : Controller
         return RedirectToAction(nameof(Movements), new { id = accountId });
     }
 
+    [HttpGet("duzenle/{id:int}")]
+    public async Task<IActionResult> EditCash(int id)
+    {
+        var row = await _db.CashTransactions.AsNoTracking().Include(x => x.Account).Include(x => x.Customer).Include(x => x.Employee).FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        if (CashOwnedElsewhere(row) is string notice) { TempData["Notice"] = notice; return RedirectToAction(nameof(Movements), new { id = row.AccountId }); }
+        return View(row);
+    }
+
+    [HttpPost("duzenle/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditCash(int id, DateOnly date, decimal amount, decimal exchangeRate = 1m, string? description = null)
+    {
+        var row = await _db.CashTransactions.AsNoTracking().Include(x => x.Account).Include(x => x.Customer).Include(x => x.Employee).FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        try { await _accounting.UpdateCashAsync(id, date, amount, exchangeRate, description); }
+        catch (AccountingException error)
+        {
+            ModelState.AddModelError(string.Empty, error.Message);
+            (row.Date, row.Amount, row.ExchangeRate, row.Description) = (date, amount, exchangeRate, description);
+            return View(row);
+        }
+        TempData["Notice"] = "Hareket güncellendi.";
+        return RedirectToAction(nameof(Movements), new { id = row.AccountId });
+    }
+
+    // Virmanın iki ayağı ve fatura eşleşmeleri birlikte çöp kutusuna gider; hesap ve cari bakiyesinden düşer.
+    [HttpPost("sil/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteCash(int id)
+    {
+        var row = await _db.CashTransactions.FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        if (CashOwnedElsewhere(row) is string notice) { TempData["Notice"] = notice; return RedirectToAction(nameof(Movements), new { id = row.AccountId }); }
+        var legs = row.TransferGroup is null ? new List<CashTransaction>() : await _db.CashTransactions.Where(x => x.TransferGroup == row.TransferGroup && x.Id != id).ToListAsync();
+        await this.TrashAsync(row, "Kasa/banka hareketi", $"{AccountingLabels.Label(row.Kind)} · {row.Date:dd.MM.yyyy} · {row.Amount:N2} {(row.Description is null ? "" : "· " + row.Description)}",
+            $"/yonetim/muhasebe/kasa-banka/hareketler/{row.AccountId}", "Admin,Accountant", new TrashOptions(legs, new[] { typeof(PaymentAllocation) }));
+        TempData["Notice"] = "Hareket çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
+        return RedirectToAction(nameof(Movements), new { id = row.AccountId });
+    }
+
+    private static string? CashOwnedElsewhere(CashTransaction row) => row.Kind switch
+    {
+        CashKind.Expense => "Bu hareket giderin kendisinden düzenlenir veya silinir (Giderler).",
+        CashKind.ChequeCollected or CashKind.ChequePaid => "Bu hareket çek/senedin kendisinden düzenlenir veya silinir.",
+        _ => null
+    };
+
     private async Task LoadOptions(int? customerId)
     {
         ViewBag.Accounts = await _db.FinanceAccounts.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Kind).ThenBy(x => x.Name).ToListAsync();
@@ -184,6 +230,47 @@ public sealed class ChequesController : Controller
         return View(row);
     }
 
+    [HttpGet("duzenle/{id:int}")]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var row = await _db.Cheques.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        await LoadOptions();
+        return View("Create", row);
+    }
+
+    [HttpPost("duzenle/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, Cheque input)
+    {
+        var row = await _db.Cheques.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                await _accounting.UpdateChequeAsync(id, input);
+                TempData["Notice"] = "Belge güncellendi.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            catch (AccountingException error) { ModelState.AddModelError(string.Empty, error.Message); }
+        }
+        (input.Id, input.Direction, input.Status, input.CustomerId, input.Kind) = (id, row.Direction, row.Status, row.CustomerId, row.Kind);
+        await LoadOptions();
+        return View("Create", input);
+    }
+
+    // Belgenin tahsil/ödeme hareketleri ve fatura eşleşmeleri birlikte çöp kutusuna gider.
+    [HttpPost("sil/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var row = await _db.Cheques.FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        var cash = await _db.CashTransactions.Where(x => x.ChequeId == id).ToListAsync();
+        await this.TrashAsync(row, AccountingLabels.Label(row.Kind), $"{row.Number} · {row.Amount:N2} TL", "/yonetim/muhasebe/cek-senet/detay/{id}", "Admin,Accountant", new TrashOptions(cash, new[] { typeof(PaymentAllocation) }));
+        TempData["Notice"] = "Belge çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost("durum/{id:int}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Status(int id, ChequeStatus status, DateOnly date, int? accountId, int? endorsedTo)
     {
@@ -242,6 +329,47 @@ public sealed class ExpensesController : Controller
         }
         await LoadOptions(input.ProjectId);
         return View(input);
+    }
+
+    [HttpGet("duzenle/{id:int}")]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var row = await _db.Expenses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        await LoadOptions(row.ProjectId);
+        return View("Create", row);
+    }
+
+    [HttpPost("duzenle/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, Expense input)
+    {
+        var row = await _db.Expenses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                await _accounting.UpdateExpenseAsync(id, input);
+                TempData["Notice"] = "Gider güncellendi.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (AccountingException error) { ModelState.AddModelError(string.Empty, error.Message); }
+        }
+        (input.Id, input.AccountId, input.CustomerId) = (id, row.AccountId, row.CustomerId);
+        await LoadOptions(input.ProjectId);
+        return View("Create", input);
+    }
+
+    // Peşin giderin kasa hareketi de birlikte çöp kutusuna gider.
+    [HttpPost("sil/{id:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var row = await _db.Expenses.FirstOrDefaultAsync(x => x.Id == id);
+        if (row is null) return NotFound();
+        var cash = await _db.CashTransactions.Where(x => x.ExpenseId == id).ToListAsync();
+        await this.TrashAsync(row, "Gider", $"{row.Date:dd.MM.yyyy} · {row.Description} · {row.Total:N2} TL", "/yonetim/muhasebe/giderler/duzenle/{id}", "Admin,Accountant", new TrashOptions(cash, new[] { typeof(PaymentAllocation) }));
+        TempData["Notice"] = "Gider çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost("iptal/{id:int}"), ValidateAntiForgeryToken]

@@ -83,11 +83,14 @@ public sealed class ServiceTests(PostgresFixture postgres)
         Assert.DoesNotContain(request.Number, WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/servis"))); // tamamlanan açık listede yok
         Assert.Contains(request.Number, WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/siparisler/detay/{orderId}")));
 
-        // Son ziyaret silinince durum kalan ziyarete göre döner; ziyaretli talep silinemez
+        // Servis formu düzenlenir; son ziyaret silinince durum kalan ziyarete göre döner
+        await client.PostFormAsync($"/yonetim/servis/ziyaret/duzenle/{visit.Id}", token, ("Date", planned), ("WorkDone", "Conta ve menteşe değiştirildi."), ("Result", "Resolved"), ("LaborCharge", "300"),
+            ("Parts[0].Description", "Kanat contası"), ("Parts[0].Quantity", "3"), ("Parts[0].Unit", "Metre"), ("Parts[0].UnitPrice", "150"));
+        var edited = await app.WithDbAsync(db => db.ServiceVisits.AsNoTracking().Include(v => v.Parts).SingleAsync(v => v.Id == visit.Id));
+        Assert.Equal(("Conta ve menteşe değiştirildi.", 300m, visit.Number, 3m), (edited.WorkDone, edited.LaborCharge, edited.Number, Assert.Single(edited.Parts).Quantity));
         await client.PostFormAsync($"/yonetim/servis/ziyaret/sil/{visit.Id}", token);
         Assert.Equal(ServiceStatus.Open, await Status(app, request.Id));
-        await client.PostFormAsync($"/yonetim/servis/sil/{request.Id}", token);
-        Assert.True(await app.WithDbAsync(db => db.ServiceRequests.AnyAsync(r => r.Id == request.Id)));
+        Assert.True(await app.WithDbAsync(db => db.TrashItems.AnyAsync(x => x.Kind == "Servis formu" && x.EntityId == visit.Id)));
         await client.PostFormAsync($"/yonetim/servis/durum/{request.Id}", token, ("status", "Cancelled"));
         Assert.Equal(ServiceStatus.Cancelled, await Status(app, request.Id));
         var refused = await client.PostFormAsync($"/yonetim/servis/ziyaret/ekle/{request.Id}", token, ("Date", planned), ("WorkDone", "x"));
