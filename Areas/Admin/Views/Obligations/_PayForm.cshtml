@@ -1,0 +1,16 @@
+@model (KarakusAluminyum.Web.Services.Accounting.ObligationRow Item, string? Back)
+@using KarakusAluminyum.Web.Models.Accounting
+@{
+    var accounts = (List<FinanceAccount>)ViewBag.Accounts;
+    var isIn = Model.Item.Row.Direction == ObligationDirection.Receivable;
+    var today = KarakusAluminyum.Web.Services.Documents.PrintDates.Today.ToString("yyyy-MM-dd");
+}
+@* Kalanın tamamı önerilir; kısmi ödemede tutar küçültülür. Döviz hesabında kur yazılır. *@
+<form class="ac-inline" method="post" action="/yonetim/muhasebe/vadeli/ode/@Model.Item.Row.Id">@Html.AntiForgeryToken()
+  @if (Model.Back is not null) { <input type="hidden" name="donus" value="@Model.Back" /> }
+  <select name="accountId" aria-label="@(isIn ? "Tahsil edilen hesap" : "Ödenen hesap")" required>@foreach (var a in accounts) { <option value="@a.Id">@a.Name@(a.Currency == "TRY" ? "" : $" ({a.Currency})")</option> }</select>
+  <input type="date" name="date" value="@today" aria-label="Tarih" required />
+  <input type="number" name="amount" step="0.01" min="0.01" data-no-round value="@Model.Item.Open.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-label="Tutar" required />
+  @if (accounts.Any(a => a.Currency != "TRY")) { <input type="number" name="exchangeRate" step="0.0001" min="0" value="1" aria-label="Kur (TL hesapta 1)" title="Kur (TL hesapta 1)" style="width:90px" /> }
+  <button class="admin-btn">@(isIn ? "Tahsil et" : "Öde")</button>
+</form>

@@ -1,0 +1,79 @@
+@model KarakusAluminyum.Web.Services.Accounting.ObligationRow
+@using KarakusAluminyum.Web.Models.Accounting
+@using KarakusAluminyum.Web.Services.Accounting
+@using KarakusAluminyum.Web.Services.Documents
+@{
+    var x = Model.Row;
+    ViewData["Title"] = x.Description;
+    var today = PrintDates.Today;
+    var state = Model.StateOn(today);
+    var isIn = x.Direction == ObligationDirection.Receivable;
+    var payments = (List<CashTransaction>)ViewBag.Payments;
+    var series = (List<ObligationRow>)ViewBag.Series;
+    var ratio = x.Amount > 0 ? Math.Min(100, Model.Paid / x.Amount * 100) : 0;
+    var partyUrl = x.EmployeeId is not null ? "/yonetim/muhasebe/personel" : x.CustomerId is int c ? $"/yonetim/muhasebe/cariler/{c}" : null;
+}
+<div class="admin-actions"><h1>@x.Description</h1><span class="@ObligationRules.StateClass(state)">@AccountingLabels.Label(state)</span><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/vadeli">Vadeli işlemler</a></div>
+<p class="admin-muted">@AccountingLabels.Label(x.Kind) · @AccountingLabels.Label(x.Direction)@if (Model.PartyName is not null) { <text> · </text><a href="@partyUrl">@Model.PartyName</a> } · kayıt @x.Date.ToString("dd.MM.yyyy") · vade <strong>@x.DueDate.ToString("dd.MM.yyyy")</strong>@if (x.DocumentNumber is not null) { <text> · belge @x.DocumentNumber</text> }@if (x.IsCancelled) { <text> · İptal gerekçesi: @x.CancelReason</text> }</p>
+
+<div class="report-kpis">
+  <div class="report-kpi ac-kpi--info"><span class="report-kpi__label">Tutar</span><strong class="report-kpi__value">@TurkishNumbers.Money(x.Amount)</strong></div>
+  <div class="report-kpi ac-kpi--in"><span class="report-kpi__label">@(isIn ? "Tahsil edilen" : "Ödenen")</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.Paid)</strong><div class="ac-bar" aria-hidden="true"><span style="width:@ratio.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></span></div></div>
+  <div class="report-kpi @(Model.Open > 0 ? isIn ? "ac-kpi--in" : "ac-kpi--out" : "")"><span class="report-kpi__label">Kalan</span><strong class="report-kpi__value @(Model.Open > 0 ? isIn ? "ac-in" : "ac-out" : "")">@TurkishNumbers.Money(Model.Open)</strong></div>
+</div>
+
+@if (Model.Open > 0)
+{
+  <div class="admin-panel"><h2>@(isIn ? "Tahsilat al" : "Ödeme yap")</h2><p class="admin-hint" style="margin:-6px 0 10px">Kalanın tamamı önerildi; kısmi ödemede tutarı küçültün. Hareket seçilen kasa/banka hesabına yazılır.</p><partial name="_PayForm" model="(Model, (string?)null)" /></div>
+}
+
+<div class="admin-panel"><h2>@(isIn ? "Tahsilatlar" : "Ödemeler")</h2>
+@if (payments.Count == 0) { <p class="admin-muted">Henüz @(isIn ? "tahsilat" : "ödeme") yok.</p> }
+else
+{
+  <table class="admin-table"><thead><tr><th>Tarih</th><th>Hesap</th><th>Açıklama</th><th class="num">Tutar</th><th></th></tr></thead><tbody>
+  @foreach (var p in payments)
+  {
+    <tr class="@(p.IsCancelled ? "ac-row--off" : "")"><td>@p.Date.ToString("dd.MM.yyyy")</td><td><a href="/yonetim/muhasebe/kasa-banka/hareketler/@p.AccountId">@p.Account?.Name</a></td><td>@p.Description</td><td class="num">@TurkishNumbers.Money(p.AmountTry)</td>
+      <td>@if (!p.IsCancelled) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/kasa-banka/duzenle/@p.Id">Düzenle</a> }</td></tr>
+  }
+  </tbody></table>
+  <p class="admin-hint">Ödemeyi iptal etmek veya silmek için hesabın hareketler ekranını kullanın; kalan tutar yeniden açılır.</p>
+}
+</div>
+
+@if (series.Count > 1)
+{
+  <div class="admin-panel"><h2>Aynı seri (@series.Count kayıt)</h2><table class="admin-table"><thead><tr><th>Vade</th><th>Açıklama</th><th>Durum</th><th class="num">Kalan</th></tr></thead><tbody>
+  @foreach (var s in series) { var st = s.StateOn(today); <tr class="@(s.Row.Id == x.Id ? "ac-row--late" : "")"><td>@s.Row.DueDate.ToString("dd.MM.yyyy")</td><td><a href="/yonetim/muhasebe/vadeli/detay/@s.Row.Id">@s.Row.Description</a></td><td><span class="@ObligationRules.StateClass(st)">@AccountingLabels.Label(st)</span></td><td class="num">@TurkishNumbers.Money(s.Open)</td></tr> }
+  </tbody></table></div>
+}
+
+@if (x.Kind == ObligationKind.Expense)
+{
+  <div class="admin-panel"><p class="admin-muted">Bu kayıt bir giderin ödeme takibidir. Tutar, tarih, iptal ve silme giderin kendisinden yapılır.</p><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/giderler/duzenle/@x.ExpenseId">Gideri aç</a></div>
+}
+else if (!x.IsCancelled)
+{
+  <div class="admin-panel"><h2>Düzenle</h2><form class="admin-form" method="post" action="/yonetim/muhasebe/vadeli/duzenle/@x.Id">@Html.AntiForgeryToken()
+    <div class="ac-grid">
+      <div><label for="Amount">Tutar (TL)</label><input id="Amount" name="Amount" type="number" step="0.01" min="0.01" value="@x.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></div>
+      <div><label for="Date">Kayıt tarihi</label><input id="Date" name="Date" type="date" value="@x.Date.ToString("yyyy-MM-dd")" required /></div>
+      <div><label for="DueDate">Vade</label><input id="DueDate" name="DueDate" type="date" value="@x.DueDate.ToString("yyyy-MM-dd")" required /></div>
+    </div>
+    <div class="ac-grid">
+      <div><label for="Description">Açıklama</label><input id="Description" name="Description" value="@x.Description" maxlength="300" required /></div>
+      <div><label for="DocumentNumber">Belge no</label><input id="DocumentNumber" name="DocumentNumber" value="@x.DocumentNumber" maxlength="60" /></div>
+    </div>
+    <p class="admin-hint">Kişi veya yön değişecekse kaydı silip yeniden girin. Tutar ödenen kısmın altına düşürülemez.</p>
+    <div class="admin-actions"><button class="admin-btn">Kaydet</button></div>
+  </form></div>
+  <div class="admin-panel admin-actions">
+    <form class="ac-inline" method="post" action="/yonetim/muhasebe/vadeli/iptal/@x.Id">@Html.AntiForgeryToken()<input name="reason" required placeholder="İptal gerekçesi" aria-label="İptal gerekçesi" /><button class="admin-btn admin-btn--danger">İptal et</button></form>
+    <form method="post" action="/yonetim/muhasebe/vadeli/sil/@x.Id" onsubmit="return confirm('Kayıt ve ödemeleri çöp kutusuna taşınsın mı? Ödemeler kasa ve bakiyeden düşer; 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
+  </div>
+}
+else
+{
+  <div class="admin-panel"><form method="post" action="/yonetim/muhasebe/vadeli/sil/@x.Id" onsubmit="return confirm('Kayıt çöp kutusuna taşınsın mı?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></div>
+}

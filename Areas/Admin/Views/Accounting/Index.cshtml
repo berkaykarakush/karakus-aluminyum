@@ -2,22 +2,65 @@
 @using KarakusAluminyum.Web.Models.Accounting
 @using KarakusAluminyum.Web.Services.Accounting
 @using KarakusAluminyum.Web.Services.Documents
-@{ ViewData["Title"] = "Ön muhasebe"; }
-<div class="admin-actions"><h1>Ön muhasebe</h1><a class="admin-btn" href="/yonetim/muhasebe/faturalar/ekle?tur=Sale">+ Satış faturası</a><a class="admin-btn" href="/yonetim/muhasebe/faturalar/ekle?tur=Purchase">+ Alış faturası</a><a class="admin-btn" href="/yonetim/muhasebe/kasa-banka/yeni?tur=tahsilat">+ Tahsilat</a><a class="admin-btn" href="/yonetim/muhasebe/kasa-banka/yeni?tur=odeme">+ Ödeme</a><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/giderler/ekle">+ Gider</a></div>
+@{
+    ViewData["Title"] = "Ön muhasebe";
+    var today = PrintDates.Today;
+    var monthResult = Model.MonthSales - Model.MonthCosts;
+    string M(decimal v) => TurkishNumbers.Money(v);
+}
+<div class="admin-actions"><h1>Ön muhasebe</h1><span class="admin-muted">@today.ToString("dd MMMM yyyy, dddd", TurkishNumbers.Culture)</span></div>
+
+<nav class="ac-quick" aria-label="Hızlı işlemler">
+  <a class="ac-quick--in" href="/yonetim/muhasebe/faturalar/ekle?tur=Sale"><strong>+ Satış faturası</strong><span>Müşteriye fatura</span></a>
+  <a class="ac-quick--out" href="/yonetim/muhasebe/faturalar/ekle?tur=Purchase"><strong>+ Alış faturası</strong><span>Tedarikçi belgesi</span></a>
+  <a class="ac-quick--in" href="/yonetim/muhasebe/kasa-banka/yeni?tur=tahsilat"><strong>+ Tahsilat</strong><span>Şimdi veya vadeli</span></a>
+  <a class="ac-quick--out" href="/yonetim/muhasebe/kasa-banka/yeni?tur=odeme"><strong>+ Ödeme</strong><span>Şimdi veya vadeli</span></a>
+  <a class="ac-quick--out" href="/yonetim/muhasebe/giderler/ekle"><strong>+ Gider</strong><span>Peşin, veresiye, vadeli</span></a>
+  <a class="ac-quick--out" href="/yonetim/muhasebe/vadeli/ekle?tur=Employee"><strong>+ Hakediş</strong><span>Personel ücreti, sonra öde</span></a>
+  <a href="/yonetim/muhasebe/vadeli/ekle?tur=Other"><strong>+ Vadeli kayıt</strong><span>Vergi, SGK, kredi taksiti</span></a>
+  <a href="/yonetim/muhasebe/cek-senet/ekle"><strong>+ Çek / senet</strong><span>Alınan veya verilen</span></a>
+</nav>
+
+<p class="ac-kpi-group">Nakit</p>
 <div class="report-kpis">
-  <div class="report-kpi"><span class="report-kpi__label">Kasa ve banka (TL)</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.CashTotal)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Toplam alacak</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.Receivable)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Toplam borç</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.Payable)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Vadesi geçmiş alacak (@Model.OverdueCount)</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.Overdue)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Bu ay gelir (KDV hariç)</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.MonthSales)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Bu ay gider ve alış</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.MonthCosts)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Portföy çek/senet</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.ChequesIn)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Verilen çek/senet</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.ChequesOut)</strong></div>
-  <div class="report-kpi"><span class="report-kpi__label">Kritik stok</span><strong class="report-kpi__value"><a href="/yonetim/muhasebe/urunler?kritik=true">@Model.CriticalStock ürün</a></strong></div>
+  <div class="report-kpi ac-kpi--info"><span class="report-kpi__label"><a href="/yonetim/muhasebe/kasa-banka">Kasa ve banka (TL)</a></span><strong class="report-kpi__value">@M(Model.CashTotal)</strong></div>
+  <div class="report-kpi ac-kpi--in"><span class="report-kpi__label"><a href="/yonetim/muhasebe/cek-senet?yon=Received">Portföydeki çek/senet</a></span><strong class="report-kpi__value">@M(Model.ChequesIn)</strong></div>
+  <div class="report-kpi ac-kpi--out"><span class="report-kpi__label"><a href="/yonetim/muhasebe/cek-senet?yon=Given">Verilen çek/senet</a></span><strong class="report-kpi__value">@M(Model.ChequesOut)</strong></div>
 </div>
-<div class="admin-panel" style="overflow-x:auto"><h2>Önümüzdeki 30 gün</h2><table class="admin-table"><thead><tr><th>Tarih</th><th>Tür</th><th>Belge</th><th>Cari</th><th>Giriş</th><th>Çıkış</th></tr></thead><tbody>
-@foreach (var x in Model.Upcoming) { <tr><td>@x.Date.ToString("dd.MM.yyyy")</td><td>@x.Type</td><td><a href="@x.Url">@x.Document</a></td><td>@x.Party</td><td>@(x.In > 0 ? TurkishNumbers.Money(x.In) : "")</td><td>@(x.Out > 0 ? TurkishNumbers.Money(x.Out) : "")</td></tr> }
-</tbody></table>@if (Model.Upcoming.Count == 0) { <p class="admin-muted">Yaklaşan vade yok.</p> }</div>
-<div class="admin-panel" style="overflow-x:auto"><h2>Hesaplar</h2><table class="admin-table"><tbody>
-@foreach (var x in Model.Accounts) { <tr><td><a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.Account.Id">@x.Account.Name</a></td><td>@AccountingLabels.Label(x.Account.Kind)</td><td><strong>@x.Balance.ToString("N2", TurkishNumbers.Culture) @x.Account.Currency</strong></td></tr> }
-</tbody></table></div>
+<p class="ac-kpi-group">Alacak ve borç</p>
+<div class="report-kpis">
+  <div class="report-kpi ac-kpi--in"><span class="report-kpi__label"><a href="/yonetim/muhasebe/cariler?bakiye=borclu">Toplam alacak (cariler)</a></span><strong class="report-kpi__value ac-in">@M(Model.Receivable)</strong></div>
+  <div class="report-kpi ac-kpi--out"><span class="report-kpi__label"><a href="/yonetim/muhasebe/cariler?bakiye=alacakli">Toplam borç (cariler)</a></span><strong class="report-kpi__value ac-out">@M(Model.Payable)</strong></div>
+  <div class="report-kpi ac-kpi--warn"><span class="report-kpi__label"><a href="/yonetim/muhasebe/raporlar/yaslandirma">Vadesi geçmiş alacak (@Model.OverdueCount)</a></span><strong class="report-kpi__value">@M(Model.Overdue)</strong></div>
+  <div class="report-kpi ac-kpi--out"><span class="report-kpi__label"><a href="/yonetim/muhasebe/vadeli?yon=odenecek">Vadeli ödenecek</a></span><strong class="report-kpi__value ac-out">@M(Model.DuePayable)</strong>@if (Model.EmployeeOwed > 0) { <span class="report-kpi__change">Personele: @M(Model.EmployeeOwed)</span> }</div>
+  <div class="report-kpi ac-kpi--in"><span class="report-kpi__label"><a href="/yonetim/muhasebe/vadeli?yon=tahsil">Vadeli tahsil edilecek</a></span><strong class="report-kpi__value ac-in">@M(Model.DueReceivable)</strong></div>
+  <div class="report-kpi ac-kpi--warn"><span class="report-kpi__label"><a href="/yonetim/muhasebe/vadeli?durum=geciken">Vadesi geçen vadeli kayıt (@Model.DueLateCount)</a></span><strong class="report-kpi__value">@M(Model.DueLate)</strong></div>
+</div>
+<p class="ac-kpi-group">Bu ay</p>
+<div class="report-kpis">
+  <div class="report-kpi ac-kpi--in"><span class="report-kpi__label">Gelir (KDV hariç)</span><strong class="report-kpi__value">@M(Model.MonthSales)</strong></div>
+  <div class="report-kpi ac-kpi--out"><span class="report-kpi__label">Gider, maaş ve alış</span><strong class="report-kpi__value">@M(Model.MonthCosts)</strong></div>
+  <div class="report-kpi @(monthResult >= 0 ? "ac-kpi--in" : "ac-kpi--out")"><span class="report-kpi__label"><a href="/yonetim/muhasebe/raporlar/kar-zarar">Fark</a></span><strong class="report-kpi__value @(monthResult >= 0 ? "ac-in" : "ac-out")">@M(monthResult)</strong></div>
+  <div class="report-kpi @(Model.CriticalStock > 0 ? "ac-kpi--warn" : "")"><span class="report-kpi__label">Kritik stok</span><strong class="report-kpi__value"><a href="/yonetim/muhasebe/urunler?kritik=true">@Model.CriticalStock ürün</a></strong></div>
+</div>
+
+<div class="ac-columns">
+  <div class="admin-panel"><div class="ac-panel-head"><h2>Önümüzdeki 30 gün</h2><a href="/yonetim/muhasebe/raporlar/nakit-akisi">Nakit akışı</a></div>
+  @if (Model.Upcoming.Count == 0) { <p class="admin-muted">Yaklaşan vade yok.</p> }
+  else
+  {
+    <table class="admin-table"><thead><tr><th>Tarih</th><th>Belge</th><th class="num">Giriş</th><th class="num">Çıkış</th></tr></thead><tbody>
+    @foreach (var x in Model.Upcoming)
+    {
+      <tr class="@(x.Date == today ? "ac-row--late" : "")"><td>@(x.Date == today ? "Bugün / geçmiş" : x.Date.ToString("dd.MM.yyyy"))</td><td><a href="@x.Url">@x.Document</a><span class="ac-sub">@x.Type@(string.IsNullOrEmpty(x.Party) ? "" : " · " + x.Party)</span></td><td class="num ac-in">@(x.In > 0 ? M(x.In) : "")</td><td class="num ac-out">@(x.Out > 0 ? M(x.Out) : "")</td></tr>
+    }
+    </tbody></table>
+  }
+  </div>
+  <div class="admin-panel"><div class="ac-panel-head"><h2>Hesaplar</h2><a href="/yonetim/muhasebe/kasa-banka">Tümü</a></div>
+    <ul class="ac-accounts">
+    @foreach (var x in Model.Accounts) { <li><span><a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.Account.Id">@x.Account.Name</a><span class="ac-sub">@AccountingLabels.Label(x.Account.Kind)</span></span><strong class="num @(x.Balance < 0 ? "ac-out" : "")">@x.Balance.ToString("N2", TurkishNumbers.Culture) @x.Account.Currency</strong></li> }
+    </ul>
+    @if (Model.Accounts.Count == 0) { <p class="admin-muted">Hesap yok. <a href="/yonetim/muhasebe/kasa-banka/hesap/ekle">Hesap ekleyin</a>.</p> }
+  </div>
+</div>

@@ -262,11 +262,14 @@ public sealed class AccountingService
         });
     }
 
-    public async Task<Expense> AddExpenseAsync(Expense input)
+    // deferred: ödenmedi, sonra ödenecek. Hesap ve tedarikçi seçilmezse vadeli kayıt açılır; tedarikçi seçilirse zaten veresiye (cariye borç) yazılır.
+    public async Task<Expense> AddExpenseAsync(Expense input, bool deferred = false)
     {
         if (input.Net <= 0) throw new AccountingException("Tutar sıfırdan büyük olmalıdır.");
         if (input.VatRate is < 0 or > 100) throw new AccountingException("KDV oranı geçersiz.");
-        if (input.AccountId is null && input.CustomerId is null) throw new AccountingException("Ödenen hesabı veya veresiye için tedarikçiyi seçin.");
+        if (deferred && input.AccountId is not null) throw new AccountingException("Vadeli giderde ödenen hesap seçilmez; ödeme vadesinde Vadeli işlemler ekranından yapılır.");
+        if (input.AccountId is null && input.CustomerId is null && !deferred) throw new AccountingException("Ödenen hesabı, veresiye için tedarikçiyi seçin veya \"Vadeli\" işaretleyin.");
+        if (input.DueDate < input.Date) throw new AccountingException("Vade, gider tarihinden önce olamaz.");
         if (!await _db.ExpenseCategories.AnyAsync(x => x.Id == input.CategoryId)) throw new AccountingException("Kategori seçin.");
         if (input.CustomerId is not null && !await _db.Customers.AnyAsync(x => x.Id == input.CustomerId)) throw new AccountingException("Cari bulunamadı.");
         if (input.ProjectId is not null && !await _db.CostProjects.AnyAsync(x => x.Id == input.ProjectId)) throw new AccountingException("Proje bulunamadı.");
@@ -285,6 +288,11 @@ public sealed class AccountingService
             _db.CashTransactions.Add(new CashTransaction { AccountId = account.Id, Date = input.Date, Kind = CashKind.Expense, IsIn = false, Amount = input.Total, AmountTry = input.Total, ExpenseId = input.Id, Description = input.Description });
             await _db.SaveChangesAsync();
         }
+        else if (input.CustomerId is null)
+        {
+            _db.Obligations.Add(new Obligation { Direction = ObligationDirection.Payable, Kind = ObligationKind.Expense, ExpenseId = input.Id, Date = input.Date, DueDate = input.DueDate, Amount = input.Total, Description = input.Description, DocumentNumber = input.DocumentNumber });
+            await _db.SaveChangesAsync();
+        }
         await _audit.RecordAsync("create", "Expense", input.Id.ToString(), $"{input.Description}; {input.Total} TL");
         });
         return input;
@@ -297,6 +305,11 @@ public sealed class AccountingService
         {
         var expense = await _db.Expenses.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Gider bulunamadı.");
         if (expense.IsCancelled) throw new AccountingException("Bu gider zaten iptal edilmiş.");
+        foreach (var due in await _db.Obligations.Where(x => x.ExpenseId == id && !x.IsCancelled).ToListAsync())
+        {
+            if (await _db.CashTransactions.AnyAsync(x => x.ObligationId == due.Id && !x.IsCancelled)) throw new AccountingException("Bu giderin vadeli ödemesi yapılmış; önce ödemeyi iptal edin.");
+            (due.IsCancelled, due.CancelReason) = (true, reason.Trim());
+        }
         expense.IsCancelled = true;
         expense.CancelReason = reason.Trim();
         foreach (var leg in await _db.CashTransactions.Where(x => x.ExpenseId == id).ToListAsync()) { leg.IsCancelled = true; leg.CancelReason = reason.Trim(); }
@@ -339,7 +352,13 @@ public sealed class AccountingService
         var legs = row.TransferGroup is null ? new List<CashTransaction> { row } : await _db.CashTransactions.Where(x => x.TransferGroup == row.TransferGroup).ToListAsync();
         foreach (var leg in legs)
             (leg.Date, leg.Amount, leg.ExchangeRate, leg.AmountTry, leg.Description) = (date, amount, rate, InvoiceRules.Money(amount * rate), description?.Trim());
-        if (row.Kind is CashKind.Collection or CashKind.Payment && row.CustomerId is int customerId)
+        if (row.ObligationId is int obligationId)
+        {
+            var due = await _db.Obligations.FirstAsync(x => x.Id == obligationId);
+            var others = await PaidAsync(obligationId, id);
+            if (row.AmountTry + others > due.Amount) throw new AccountingException($"Vadeli kaydın kalanı {due.Amount - others:N2} TL; ödeme bundan fazla olamaz.");
+        }
+        else if (row.Kind is CashKind.Collection or CashKind.Payment && row.CustomerId is int customerId)
         {
             var old = await _db.PaymentAllocations.Where(x => x.CashTransactionId == id).ToListAsync();
             var invoices = old.Select(x => x.InvoiceId).Distinct().ToList();
@@ -392,8 +411,117 @@ public sealed class AccountingService
         expense.Total = expense.Net + expense.Vat;
         foreach (var leg in await _db.CashTransactions.Where(x => x.ExpenseId == id).ToListAsync())
             (leg.Date, leg.Amount, leg.AmountTry, leg.Description) = (expense.Date, expense.Total, expense.Total, expense.Description);
+        if (expense.DueDate < expense.Date) throw new AccountingException("Vade, gider tarihinden önce olamaz.");
+        foreach (var due in await _db.Obligations.Where(x => x.ExpenseId == id && !x.IsCancelled).ToListAsync())
+        {
+            var paid = await PaidAsync(due.Id, null);
+            if (expense.Total < paid) throw new AccountingException($"Bu giderin {paid:N2} TL'si ödenmiş; tutar bundan az olamaz.");
+            (due.Date, due.DueDate, due.Amount, due.Description, due.DocumentNumber) = (expense.Date, expense.DueDate, expense.Total, expense.Description, expense.DocumentNumber);
+        }
         await _db.SaveChangesAsync();
         await _audit.RecordAsync("update", "Expense", id.ToString(), $"{expense.Description}; {expense.Total} TL");
         });
+    }
+
+    // ---------- Vadeli kayıtlar ----------
+
+    private Task<decimal> PaidAsync(int obligationId, int? exceptCash) => _db.CashTransactions
+        .Where(x => x.ObligationId == obligationId && !x.IsCancelled && x.Id != exceptCash).SumAsync(x => x.AmountTry);
+
+    // Bir veya (tekrarlıysa) birkaç vadeli kayıt açar. Personel hakedişi her zaman ödenecektir.
+    public async Task<List<Obligation>> AddObligationsAsync(ObligationInputVm input)
+    {
+        var amount = InvoiceRules.Money(input.Amount);
+        if (amount <= 0 || amount > 1_000_000_000) throw new AccountingException("Tutar sıfırdan büyük olmalıdır.");
+        if (input.DueDate < input.Date) throw new AccountingException("Vade, kayıt tarihinden önce olamaz.");
+        var count = input.Repeat == Recurrence.None ? 1 : input.Count;
+        if (count is < 1 or > ObligationRules.MaxRepeat) throw new AccountingException($"Tekrar sayısı 1 ile {ObligationRules.MaxRepeat} arasında olmalıdır.");
+        string? partyName = null;
+        switch (input.Kind)
+        {
+            case ObligationKind.Employee:
+                partyName = await _db.Employees.Where(x => x.Id == input.EmployeeId).Select(x => x.Name).FirstOrDefaultAsync() ?? throw new AccountingException("Personel seçin.");
+                (input.Direction, input.CustomerId) = (ObligationDirection.Payable, null);
+                break;
+            case ObligationKind.Party:
+                partyName = await _db.Customers.Where(x => x.Id == input.CustomerId).Select(x => x.Name).FirstOrDefaultAsync() ?? throw new AccountingException("Cari seçin.");
+                input.EmployeeId = null;
+                break;
+            case ObligationKind.Other:
+                (input.EmployeeId, input.CustomerId) = (null, null);
+                break;
+            default: throw new AccountingException("Vadeli gider, Giderler ekranından \"Vadeli\" işaretlenerek girilir.");
+        }
+        var description = string.IsNullOrWhiteSpace(input.Description)
+            ? input.Kind == ObligationKind.Employee ? $"{partyName} hakedişi" : throw new AccountingException("Açıklama yazın.")
+            : input.Description.Trim();
+        var series = count > 1 ? Guid.NewGuid() : (Guid?)null;
+        var rows = Enumerable.Range(0, count).Select(i => new Obligation
+        {
+            Direction = input.Direction, Kind = input.Kind, EmployeeId = input.EmployeeId, CustomerId = input.CustomerId, Amount = amount, DocumentNumber = input.DocumentNumber?.Trim(),
+            Date = ObligationRules.Shift(input.Date, input.Repeat, i), DueDate = ObligationRules.Shift(input.DueDate, input.Repeat, i), SeriesId = series,
+            Description = count > 1 ? $"{description} ({i + 1}/{count})" : description
+        }).ToList();
+        _db.Obligations.AddRange(rows);
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("create", "Obligation", string.Join(",", rows.Select(x => x.Id)), $"{description}; {count} x {amount} TL");
+        return rows;
+    }
+
+    // Tarih, vade, tutar ve açıklama değişir. Taraf veya tür değişecekse kayıt silinip yeniden girilir.
+    public async Task UpdateObligationAsync(int id, ObligationInputVm input)
+    {
+        var amount = InvoiceRules.Money(input.Amount);
+        if (amount <= 0 || amount > 1_000_000_000) throw new AccountingException("Tutar sıfırdan büyük olmalıdır.");
+        if (input.DueDate < input.Date) throw new AccountingException("Vade, kayıt tarihinden önce olamaz.");
+        if (string.IsNullOrWhiteSpace(input.Description)) throw new AccountingException("Açıklama yazın.");
+        var row = await _db.Obligations.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Kayıt bulunamadı.");
+        if (row.IsCancelled) throw new AccountingException("İptal edilmiş kayıt düzenlenemez.");
+        if (row.Kind == ObligationKind.Expense) throw new AccountingException("Bu kayıt giderin kendisinden düzenlenir (Giderler).");
+        var paid = await PaidAsync(id, null);
+        if (amount < paid) throw new AccountingException($"Bu kaydın {paid:N2} TL'si ödenmiş; tutar bundan az olamaz.");
+        (row.Date, row.DueDate, row.Amount, row.Description, row.DocumentNumber) = (input.Date, input.DueDate, amount, input.Description.Trim(), input.DocumentNumber?.Trim());
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("update", "Obligation", id.ToString(), $"{row.Description}; {row.Amount} TL");
+    }
+
+    // Kalanın tamamı veya bir kısmı ödenir / tahsil edilir. Hareket seçilen hesaba yazılır ve kayda bağlanır.
+    public async Task<CashTransaction> PayObligationAsync(int id, int accountId, DateOnly date, decimal amount, decimal rate, string? description)
+    {
+        if (amount <= 0) throw new AccountingException("Tutar sıfırdan büyük olmalıdır.");
+        CashTransaction? result = null;
+        await InTransactionAsync(async () =>
+        {
+        var row = await _db.Obligations.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Kayıt bulunamadı.");
+        if (row.IsCancelled) throw new AccountingException("İptal edilmiş kayda ödeme yapılamaz.");
+        var account = await ActiveAccountAsync(accountId);
+        rate = CheckRate(account, rate);
+        var amountTry = InvoiceRules.Money(amount * rate);
+        var open = row.Amount - await PaidAsync(id, null);
+        if (open <= 0) throw new AccountingException("Bu kayıt zaten kapanmış.");
+        if (amountTry > open) throw new AccountingException($"Kalan tutar {open:N2} TL; ödeme bundan fazla olamaz.");
+        var (kind, isIn) = ObligationRules.CashKindFor(row);
+        result = new CashTransaction
+        {
+            AccountId = accountId, Date = date, Kind = kind, IsIn = isIn, Amount = amount, ExchangeRate = rate, AmountTry = amountTry, ObligationId = id,
+            EmployeeId = row.EmployeeId, CustomerId = row.CustomerId, Description = string.IsNullOrWhiteSpace(description) ? row.Description : description.Trim()
+        };
+        _db.CashTransactions.Add(result);
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync(isIn ? "collect" : "pay", "Obligation", id.ToString(), $"{amountTry} TL");
+        });
+        return result!;
+    }
+
+    public async Task CancelObligationAsync(int id, string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) throw new AccountingException("İptal gerekçesi yazın.");
+        var row = await _db.Obligations.FirstOrDefaultAsync(x => x.Id == id) ?? throw new AccountingException("Kayıt bulunamadı.");
+        if (row.IsCancelled) throw new AccountingException("Bu kayıt zaten iptal edilmiş.");
+        if (row.Kind == ObligationKind.Expense) throw new AccountingException("Bu kayıt giderin kendisinden iptal edilir (Giderler).");
+        if (await _db.CashTransactions.AnyAsync(x => x.ObligationId == id && !x.IsCancelled)) throw new AccountingException("Bu kayda ödeme yapılmış; önce ödemeyi iptal edin veya kalan tutarı düşürmek için kaydı düzenleyin.");
+        (row.IsCancelled, row.CancelReason) = (true, reason.Trim());
+        await _db.SaveChangesAsync();
+        await _audit.RecordAsync("cancel", "Obligation", id.ToString(), reason);
     }
 }

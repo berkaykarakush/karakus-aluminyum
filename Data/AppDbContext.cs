@@ -44,6 +44,7 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<Obligation> Obligations => Set<Obligation>();
     public DbSet<FixedCost> FixedCosts => Set<FixedCost>();
     public DbSet<CariAdjustment> CariAdjustments => Set<CariAdjustment>();
     public DbSet<CostProject> CostProjects => Set<CostProject>();
@@ -220,6 +221,12 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<CashTransaction>().HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<CashTransaction>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<CashTransaction>().HasIndex(x => new { x.AccountId, x.Date });
+        // Ödemesi olan vadeli kayıt tek başına silinmez: ödemeleri birlikte çöp kutusuna gider.
+        builder.Entity<CashTransaction>().HasOne(x => x.Obligation).WithMany(x => x.Payments).HasForeignKey(x => x.ObligationId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Obligation>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Obligation>().HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<Obligation>().HasOne(x => x.Expense).WithMany().HasForeignKey(x => x.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<Obligation>().HasIndex(x => new { x.IsCancelled, x.DueDate });
         builder.Entity<PaymentAllocation>().HasOne(x => x.Invoice).WithMany(x => x.Allocations).HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<PaymentAllocation>().HasOne(x => x.CashTransaction).WithMany().HasForeignKey(x => x.CashTransactionId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<PaymentAllocation>().HasOne(x => x.Cheque).WithMany().HasForeignKey(x => x.ChequeId).OnDelete(DeleteBehavior.Restrict);

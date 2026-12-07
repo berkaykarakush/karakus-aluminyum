@@ -1,0 +1,84 @@
+/* Ön muhasebe: durum etiketleri, renkli tutarlar, hızlı işlemler, iki sütunlu formlar */
+:root{--ac-in:#1f7a4a;--ac-in-soft:#e9f6ef;--ac-out:#a12b38;--ac-out-soft:#fbecee;--ac-warn:#9a5b00;--ac-warn-soft:#fff4e0}
+
+/* Sayılar sağa yaslı, para birimi aynı hizada */
+.admin-table th.num,.admin-table td.num{text-align:right;white-space:nowrap}
+.ac-in{color:var(--ac-in)}
+.ac-out{color:var(--ac-out)}
+.ac-strong{font-weight:700}
+.ac-sub{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.admin-table tr.ac-row--off td{opacity:.55;text-decoration:line-through}
+.admin-table tr.ac-row--late td:first-child{box-shadow:inset 3px 0 0 var(--ac-out)}
+
+/* Durum etiketleri */
+.ac-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;font-size:12px;font-weight:600;line-height:20px;white-space:nowrap;border-radius:999px;background:var(--canvas);color:var(--muted)}
+.ac-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ac-chip--open{color:var(--blue);background:var(--blue-soft)}
+.ac-chip--part{color:var(--ac-warn);background:var(--ac-warn-soft)}
+.ac-chip--late{color:var(--ac-out);background:var(--ac-out-soft)}
+.ac-chip--done{color:var(--ac-in);background:var(--ac-in-soft)}
+.ac-chip--off{color:var(--muted);background:var(--canvas)}
+
+/* Göstergeler: renkli şerit ile borç / alacak / uyarı */
+.report-kpi.ac-kpi--in{box-shadow:inset 3px 0 0 var(--ac-in),var(--shadow)}
+.report-kpi.ac-kpi--out{box-shadow:inset 3px 0 0 var(--ac-out),var(--shadow)}
+.report-kpi.ac-kpi--warn{box-shadow:inset 3px 0 0 #d38b14,var(--shadow)}
+.report-kpi.ac-kpi--info{box-shadow:inset 3px 0 0 var(--blue2),var(--shadow)}
+.report-kpi a{color:inherit;text-decoration:none}
+.report-kpi a:hover{color:var(--blue)}
+.ac-kpi-group{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+
+/* Hızlı işlemler */
+.ac-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:0 0 18px}
+.ac-quick a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;color:var(--ink);text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);transition:border-color .12s,background .12s}
+.ac-quick a:hover{border-color:var(--blue2);background:#fbfdfe}
+.ac-quick strong{font-size:14px}
+.ac-quick span{font-size:12px;color:var(--muted)}
+.ac-quick a.ac-quick--in strong{color:var(--ac-in)}
+.ac-quick a.ac-quick--out strong{color:var(--ac-out)}
+
+/* Sekme benzeri süzgeç bağlantıları */
+.ac-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:10px;width:max-content;max-width:100%}
+.ac-tabs a{padding:6px 12px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;border-radius:7px}
+.ac-tabs a:hover{color:var(--ink);background:var(--canvas)}
+.ac-tabs a.active{color:#fff;background:var(--blue)}
+.ac-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}
+.ac-toolbar .ac-tabs{margin:0}
+.ac-toolbar form{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.ac-toolbar input,.ac-toolbar select,.ac-inline input,.ac-inline select{min-height:36px;padding:6px 10px;font:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line-strong);border-radius:8px}
+
+/* Satır içi ödeme formu */
+.ac-inline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0}
+.ac-inline input[type=number]{width:120px}
+.ac-inline .price-round{display:inline-flex;width:auto}
+.ac-inline input[name=reason]{min-width:220px}
+.ac-inline input[type=date]{width:140px}
+details.ac-pay>summary{list-style:none;cursor:pointer}
+details.ac-pay>summary::-webkit-details-marker{display:none}
+details.ac-pay[open]>summary{margin-bottom:8px}
+
+/* İki sütunlu form ızgarası */
+.ac-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 18px}
+.ac-grid>div>label{margin-top:14px}
+.ac-choice{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.ac-choice label{display:flex!important;align-items:center;gap:8px;margin:0!important;padding:10px 14px;font-weight:600!important;background:#fff;border:1px solid var(--line-strong);border-radius:9px;cursor:pointer}
+.ac-choice label:has(input:checked){border-color:var(--blue2);background:var(--blue-soft);color:var(--blue)}
+.ac-note{padding:10px 14px;margin:12px 0 0;font-size:13px;color:#3d4a55;background:var(--blue-soft);border-radius:9px}
+
+/* Ödenen oranı */
+.ac-bar{position:relative;height:6px;margin-top:6px;overflow:hidden;background:var(--canvas);border-radius:3px;min-width:80px}
+.ac-bar>span{position:absolute;inset:0 auto 0 0;background:var(--ac-in);border-radius:3px}
+
+/* Genel bakış iki sütun */
+.ac-columns{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:14px}
+.ac-columns>.admin-panel{margin:0}
+@media (max-width:1000px){.ac-columns{grid-template-columns:1fr}}
+.ac-accounts{padding:0;margin:0;list-style:none}
+.ac-accounts li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #eceff1}
+.ac-accounts li:first-child{border-top:0}
+.ac-accounts a{color:var(--ink);font-weight:600;text-decoration:none}
+.ac-accounts a:hover{color:var(--blue)}
+.ac-panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+.ac-panel-head h2{margin:0}
+.ac-panel-head a{font-size:13px;font-weight:600;color:var(--blue);text-decoration:none}
+@media print{.ac-quick,.ac-toolbar,.ac-inline,details.ac-pay{display:none!important}}
