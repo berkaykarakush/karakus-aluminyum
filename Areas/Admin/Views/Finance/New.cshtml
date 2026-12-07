@@ -15,9 +15,19 @@
 <div class="admin-panel"><form class="admin-form" method="post" action="/yonetim/muhasebe/kasa-banka/yeni@(Model.OrderId is null ? "" : "?donus=siparis")">@Html.AntiForgeryToken()
   <input type="hidden" name="tur" value="@Model.Mode" />
   <div asp-validation-summary="All" class="wd-errors"></div>
+  @if (Model.Mode != "virman")
+  {
+    var isIn = Model.Mode is "tahsilat" or "giris";
+    <div class="ac-choice" data-when>
+      <label><input type="radio" name="vadeli" value="false" checked /> Şimdi @(isIn ? "tahsil edildi" : "ödendi") (kasaya/bankaya işlensin)</label>
+      <label><input type="radio" name="vadeli" value="true" /> Vadeli: sonra @(isIn ? "tahsil edilecek" : "ödenecek")</label>
+    </div>
+    <p class="ac-note" data-later hidden>Hesaba şimdi işlenmez. Tutar @(withCari ? "carinin bakiyesine" : "") @(isIn ? "alacak" : "borç") olarak yazılır ve vade gününde "Vadeli işlemler"de görünür; @(isIn ? "tahsil edildiğinde" : "ödendiğinde") oradan düşülür.</p>
+  }
   @if (withCari)
   {
     <label for="customerId">Cari</label><select id="customerId" name="customerId" required asp-items="(SelectList)ViewBag.Customers" onchange="location.href='/yonetim/muhasebe/kasa-banka/yeni?tur=@Model.Mode&cari='+this.value"><option value="">Seçin</option></select>
+    <div data-now>
     <label for="invoiceId">Kapatılacak fatura</label>
     <select id="invoiceId" name="invoiceId"><option value="">Otomatik: vadesi en eski açık faturalar</option>@foreach (var x in open.Where(x => wanted.Contains(x.Kind))) { <option value="@x.Id" selected="@(x.Id == Model.InvoiceId)">@x.Number · vade @x.DueDate.ToString("dd.MM.yyyy") · kalan @TurkishNumbers.Money(x.Open)</option> }</select>
     @if (Model.Mode == "tahsilat")
@@ -27,12 +37,27 @@
       <select id="orderId" name="orderId"><option value="">Siparişe bağlı değil</option>@foreach (var o in orders) { <option value="@o.Id" selected="@(o.Id == Model.OrderId)">@o.OrderNumber · @o.Title</option> }</select>
       <p class="admin-hint">Siparişe bağlanan tahsilat (kapora, ara ödeme) siparişin ödeme planında düşülür.</p>
     }
+    </div>
   }
-  <label for="accountId">@(Model.Mode == "virman" ? "Kaynak hesap" : "Hesap")</label><select id="accountId" name="accountId" required>@foreach (var a in accounts) { <option value="@a.Id">@a.Name (@a.Currency)</option> }</select>
+  <div data-now><label for="accountId">@(Model.Mode == "virman" ? "Kaynak hesap" : "Hesap")</label><select id="accountId" name="accountId" required>@foreach (var a in accounts) { <option value="@a.Id">@a.Name (@a.Currency)</option> }</select></div>
   @if (Model.Mode == "virman") { <label for="toAccountId">Hedef hesap</label><select id="toAccountId" name="toAccountId" required>@foreach (var a in accounts) { <option value="@a.Id">@a.Name (@a.Currency)</option> }</select> }
-  <label for="date">Tarih</label><input id="date" type="date" name="date" value="@today" required />
-  <label for="amount">Tutar (hesabın para biriminde)</label><input id="amount" type="number" name="amount" step="0.01" min="0.01" required value="@(Model.Amount?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
-  <label for="exchangeRate">Kur (TL hesapta 1)</label><input id="exchangeRate" type="number" name="exchangeRate" step="0.0001" min="0" value="1" />
+  <div class="ac-grid"><div><label for="date">Tarih</label><input id="date" type="date" name="date" value="@today" required /></div>
+  <div data-later hidden><label for="dueDate">Vade (ödeneceği gün)</label><input id="dueDate" type="date" name="dueDate" value="@today" /></div></div>
+  <label for="amount">Tutar <span data-now>(hesabın para biriminde)</span><span data-later hidden>(TL)</span></label><input id="amount" type="number" name="amount" step="0.01" min="0.01" required value="@(Model.Amount?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+  <div data-now><label for="exchangeRate">Kur (TL hesapta 1)</label><input id="exchangeRate" type="number" name="exchangeRate" step="0.0001" min="0" value="1" /></div>
   <label for="description">Açıklama</label><input id="description" name="description" maxlength="500" />
   <div class="admin-actions"><button class="admin-btn">Kaydet</button></div>
 </form></div>
+<script>
+(() => {
+  const radios = document.querySelectorAll('[data-when] input');
+  if (!radios.length) return;
+  const apply = () => {
+    const later = [...radios].find(r => r.checked)?.value === 'true';
+    document.querySelectorAll('[data-now]').forEach(el => { el.hidden = later; el.querySelectorAll('select,input').forEach(i => i.disabled = later); });
+    document.querySelectorAll('[data-later]').forEach(el => el.hidden = !later);
+  };
+  radios.forEach(r => r.addEventListener('change', apply));
+  apply();
+})();
+</script>

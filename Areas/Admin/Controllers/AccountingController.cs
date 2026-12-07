@@ -13,7 +13,8 @@ using Microsoft.EntityFrameworkCore;
 namespace KarakusAluminyum.Web.Areas.Admin.Controllers;
 
 public sealed record CariRow(Customer Customer, decimal Balance);
-public sealed record AccountingDashboardVm(decimal CashTotal, decimal Receivable, decimal Payable, decimal Overdue, int OverdueCount, decimal MonthSales, decimal MonthCosts, decimal ChequesIn, decimal ChequesOut, int CriticalStock, IReadOnlyList<AccountBalance> Accounts, IReadOnlyList<CashFlowRow> Upcoming);
+public sealed record AccountingDashboardVm(decimal CashTotal, decimal Receivable, decimal Payable, decimal Overdue, int OverdueCount, decimal MonthSales, decimal MonthCosts, decimal ChequesIn, decimal ChequesOut, int CriticalStock, IReadOnlyList<AccountBalance> Accounts, IReadOnlyList<CashFlowRow> Upcoming,
+    decimal DuePayable = 0, decimal DueReceivable = 0, decimal DueLate = 0, int DueLateCount = 0, decimal EmployeeOwed = 0);
 
 [Area("Admin"), Authorize(Roles = "Admin,Accountant"), Route("yonetim/muhasebe")]
 public sealed class AccountingController : Controller
@@ -36,12 +37,16 @@ public sealed class AccountingController : Controller
         var profit = await _queries.ProfitAsync(new DateOnly(today.Year, today.Month, 1), today);
         var cheques = await _db.Cheques.AsNoTracking().Where(x => x.Status == ChequeStatus.Portfolio || x.Status == ChequeStatus.Deposited).Select(x => new { x.Direction, x.Amount }).ToListAsync();
         var stock = await _queries.StockAsync();
+        var dues = (await _queries.ObligationsAsync(q => q.Where(x => !x.IsCancelled))).Where(x => x.Open > 0).ToList();
+        var lateDues = dues.Where(x => x.Row.DueDate < today).ToList();
         return View(new AccountingDashboardVm(
             accounts.Where(x => x.Account.Currency == "TRY" && x.Account.IsActive).Sum(x => x.Balance), balances.Values.Where(x => x > 0).Sum(), -balances.Values.Where(x => x < 0).Sum(),
             overdue.Sum(x => x.Open), overdue.Count, profit.Revenue, profit.Costs,
             cheques.Where(x => x.Direction == ChequeDirection.Received).Sum(x => x.Amount), cheques.Where(x => x.Direction == ChequeDirection.Given).Sum(x => x.Amount),
             stock.Count(x => x.Product.Kind == ProductKind.Stock && x.Product.IsActive && x.Quantity <= x.Product.CriticalStock),
-            accounts.Where(x => x.Account.IsActive).ToList(), (await _queries.CashFlowAsync(today, today.AddDays(30))).Take(12).ToList()));
+            accounts.Where(x => x.Account.IsActive).ToList(), (await _queries.CashFlowAsync(today, today.AddDays(30))).Take(15).ToList(),
+            dues.Where(x => x.Row.Direction == ObligationDirection.Payable).Sum(x => x.Open), dues.Where(x => x.Row.Direction == ObligationDirection.Receivable).Sum(x => x.Open),
+            lateDues.Sum(x => x.Open), lateDues.Count, dues.Where(x => x.Row.Kind == ObligationKind.Employee).Sum(x => x.Open)));
     }
 
     [HttpGet("cariler")]

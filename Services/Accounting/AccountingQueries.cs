@@ -87,6 +87,9 @@ public sealed class AccountingQueries
             Add(x.CustomerId!.Value, -x.Total);
         foreach (var x in await _db.CariAdjustments.AsNoTracking().Select(x => new { x.CustomerId, x.Amount }).ToListAsync())
             Add(x.CustomerId, x.Amount);
+        // Cariye yazılan vadeli borç/alacak; ödemesi tahsilat/ödeme hareketi olarak zaten yukarıda düşülür.
+        foreach (var x in await _db.Obligations.AsNoTracking().Where(x => !x.IsCancelled && x.CustomerId != null && x.Kind == ObligationKind.Party).Select(x => new { x.CustomerId, x.Direction, x.Amount }).ToListAsync())
+            Add(x.CustomerId!.Value, x.Direction == ObligationDirection.Receivable ? x.Amount : -x.Amount);
         return balances;
     }
 
@@ -138,6 +141,14 @@ public sealed class AccountingQueries
         if (customerId is not null) expenses = expenses.Where(x => x.CustomerId == customerId);
         foreach (var x in await expenses.ToListAsync())
             rows.Add(new(x.CustomerId!.Value, x.Date, 2, "Gider", x.DocumentNumber ?? "", x.Description, 0, x.Total, null));
+
+        var dues = _db.Obligations.AsNoTracking().Where(x => x.CustomerId != null && !x.IsCancelled && x.Kind == ObligationKind.Party);
+        if (customerId is not null) dues = dues.Where(x => x.CustomerId == customerId);
+        foreach (var x in await dues.ToListAsync())
+        {
+            var receivable = x.Direction == ObligationDirection.Receivable;
+            rows.Add(new(x.CustomerId!.Value, x.Date, 1, receivable ? "Vadeli alacak" : "Vadeli borç", x.DocumentNumber ?? $"vade {x.DueDate:dd.MM.yyyy}", x.Description, receivable ? x.Amount : 0, receivable ? 0 : x.Amount, $"/yonetim/muhasebe/vadeli/detay/{x.Id}"));
+        }
         return rows;
     }
 
@@ -168,6 +179,19 @@ public sealed class AccountingQueries
             .OrderByDescending(x => Math.Abs(x.Closing)).ThenBy(x => x.Name).ToList();
     }
 
+    // Vadeli kayıtlar ve ödenen kısımları (iptal edilmiş ödemeler sayılmaz).
+    public async Task<List<ObligationRow>> ObligationsAsync(Func<IQueryable<Obligation>, IQueryable<Obligation>>? filter = null)
+    {
+        var query = _db.Obligations.AsNoTracking().Include(x => x.Employee).Include(x => x.Customer).Include(x => x.Expense).ThenInclude(x => x!.Category).AsQueryable();
+        if (filter is not null) query = filter(query);
+        var rows = await query.Select(x => new { Row = x, Paid = x.Payments.Where(p => !p.IsCancelled).Sum(p => p.AmountTry) }).ToListAsync();
+        return rows.Select(x => new ObligationRow(x.Row, x.Paid)).OrderBy(x => x.Row.DueDate).ThenBy(x => x.Row.Id).ToList();
+    }
+
+    // Personelin açık hakedişleri: biz borçluyuz.
+    public async Task<Dictionary<int, decimal>> EmployeeDuesAsync()
+        => (await ObligationsAsync(q => q.Where(x => x.EmployeeId != null && !x.IsCancelled))).GroupBy(x => x.Row.EmployeeId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.Open));
+
     public async Task<List<OpenInvoice>> OpenInvoicesAsync(int? customerId = null)
     {
         var query = _db.Invoices.AsNoTracking().Where(x => x.Status == InvoiceStatus.Approved);
@@ -195,10 +219,15 @@ public sealed class AccountingQueries
             .Select(p => new StockRow(p, quantities.GetValueOrDefault(p.Id), InvoiceRules.Money(Math.Max(quantities.GetValueOrDefault(p.Id), 0) * p.PurchasePrice))).ToList();
     }
 
+    // Açık faturalar ve cariye yazılmış açık vadeli kayıtlar.
     public async Task<List<AgingRow>> AgingAsync(bool receivable, DateOnly today)
     {
         var kinds = receivable ? new[] { InvoiceKind.Sale, InvoiceKind.PurchaseReturn } : new[] { InvoiceKind.Purchase, InvoiceKind.SaleReturn };
-        return (await OpenInvoicesAsync()).Where(x => kinds.Contains(x.Kind)).GroupBy(x => (x.CustomerId, x.CustomerName)).Select(g =>
+        var direction = receivable ? ObligationDirection.Receivable : ObligationDirection.Payable;
+        var items = (await OpenInvoicesAsync()).Where(x => kinds.Contains(x.Kind)).Select(x => (x.CustomerId, x.CustomerName, x.DueDate, x.Open))
+            .Concat((await ObligationsAsync()).Where(x => x.Row.Kind == ObligationKind.Party && x.Row.Direction == direction && x.Open > 0).Select(x => (x.Row.CustomerId!.Value, x.Row.Customer!.Name, x.Row.DueDate, x.Open)))
+            .Select(x => new { CustomerId = x.Item1, CustomerName = x.Item2, DueDate = x.Item3, Open = x.Item4 });
+        return items.GroupBy(x => (x.CustomerId, x.CustomerName)).Select(g =>
         {
             decimal Band(Func<int, bool> match) => g.Where(x => match(today.DayNumber - x.DueDate.DayNumber)).Sum(x => x.Open);
             return new AgingRow(g.Key.CustomerId, g.Key.CustomerName, Band(d => d <= 0), Band(d => d is > 0 and <= 30), Band(d => d is > 30 and <= 60), Band(d => d is > 60 and <= 90), Band(d => d > 90));
@@ -322,6 +351,11 @@ public sealed class AccountingQueries
         {
             var isIn = AccountingLabels.CariSign(x.Kind) > 0;
             rows.Add(new CashFlowRow(x.DueDate < today ? today : x.DueDate, AccountingLabels.Label(x.Kind), x.Number ?? "", x.CustomerName, isIn ? x.Open : 0, isIn ? 0 : x.Open, $"/yonetim/muhasebe/faturalar/detay/{x.Id}"));
+        }
+        foreach (var x in (await ObligationsAsync()).Where(x => x.Open > 0 && x.Row.DueDate <= until))
+        {
+            var isIn = x.Row.Direction == ObligationDirection.Receivable;
+            rows.Add(new CashFlowRow(x.Row.DueDate < today ? today : x.Row.DueDate, "Vadeli " + AccountingLabels.Label(x.Row.Kind).ToLowerInvariant(), x.Row.Description, x.PartyName ?? "", isIn ? x.Open : 0, isIn ? 0 : x.Open, $"/yonetim/muhasebe/vadeli/detay/{x.Row.Id}"));
         }
         var cheques = await _db.Cheques.AsNoTracking().Include(x => x.Customer).Where(x => x.DueDate <= until && (x.Status == ChequeStatus.Portfolio || x.Status == ChequeStatus.Deposited)).ToListAsync();
         foreach (var x in cheques)

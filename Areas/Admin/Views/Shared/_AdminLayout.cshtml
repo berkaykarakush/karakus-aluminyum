@@ -35,12 +35,14 @@
     if (await Db.SiteSettingRecords.AnyAsync(x => x.Key == "BlogEnabled" && x.Value == "true")) groups.First(x => x.Key == "content").Links.Add(("Blog yazıları", "/yonetim/yazilar", "/yazilar", 0));
     if (isAdmin) groups.Add(("admin", "Yönetim", new() { ("Site ayarları", "/yonetim/ayarlar", "/ayarlar", 0), ("Bildirimler", "/yonetim/bildirimler", "/bildirimler", 0), ("Belge şablonları", "/yonetim/sablonlar", "/sablonlar", 0), ("Kullanıcılar", "/yonetim/kullanicilar", "/kullanicilar", 0), ("Denetim kaydı", "/yonetim/denetim-kaydi", "/denetim-kaydi", 0) }));
     var seesAccounting = isAdmin || User.IsInRole("Accountant");
+    // Vadesi geçmiş, kapanmamış vadeli kayıtlar (personel hakedişi, cari, gider, vergi...).
+    var lateDues = seesAccounting ? await Db.Obligations.CountAsync(x => !x.IsCancelled && x.DueDate < followUpDay && x.Amount > x.Payments.Where(p => !p.IsCancelled).Sum(p => p.AmountTry)) : 0;
     var accountantOnly = User.IsInRole("Accountant") && !isAdmin && !User.IsInRole("Editor");
     if (accountantOnly) groups.Clear();
     if (seesAccounting) groups.Insert(accountantOnly ? 0 : 1, ("accounting", "Ön muhasebe", new()
     {
         ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
-        ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),
+        ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),
         ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("Raporlar", "/yonetim/muhasebe/raporlar/kar-zarar", "/muhasebe/raporlar", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
     }));
     if (accountantOnly) groups[0].Links.Insert(1, ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount));
@@ -58,6 +60,7 @@
 <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/units.css" asp-append-version="true"/>
+<link rel="stylesheet" href="~/css/accounting.css" asp-append-version="true"/>
 <script src="~/js/units.js" asp-append-version="true"></script>
 <script src="~/js/price-round.js" asp-append-version="true"></script>
 </head>

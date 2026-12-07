@@ -1,0 +1,54 @@
+@model KarakusAluminyum.Web.Areas.Admin.Controllers.ObligationListVm
+@using KarakusAluminyum.Web.Models.Accounting
+@using KarakusAluminyum.Web.Services.Accounting
+@using KarakusAluminyum.Web.Services.Documents
+@{
+    ViewData["Title"] = "Vadeli işlemler";
+    string Url(string? yon = null, string? durum = null) => $"/yonetim/muhasebe/vadeli?yon={yon ?? Model.Direction}&durum={durum ?? Model.State}{(Model.Kind is null ? "" : "&tur=" + Model.Kind)}{(string.IsNullOrWhiteSpace(Model.Query) ? "" : "&q=" + Uri.EscapeDataString(Model.Query))}";
+    string Active(bool on) => on ? "active" : "";
+    var back = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="admin-actions"><h1>Vadeli işlemler</h1>
+  <a class="admin-btn" href="/yonetim/muhasebe/vadeli/ekle?tur=Employee">+ Personel hakedişi</a>
+  <a class="admin-btn" href="/yonetim/muhasebe/vadeli/ekle?tur=Party">+ Cari borç / alacak</a>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/giderler/ekle?vadeli=true">+ Vadeli gider</a>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/vadeli/ekle?tur=Other">+ Diğer (vergi, SGK, kredi)</a>
+</div>
+<p class="admin-muted">Bugün yazılıp sonra ödenen veya tahsil edilen tutarlar. Kayıt açılınca borç/alacak olarak görünür; ödendikçe (kısmen de olabilir) kalan düşer, tamamı ödenince kapanır.</p>
+
+<div class="report-kpis">
+  <div class="report-kpi ac-kpi--out"><span class="report-kpi__label">Ödenecek (kalan)</span><strong class="report-kpi__value ac-out">@TurkishNumbers.Money(Model.PayableOpen)</strong></div>
+  <div class="report-kpi ac-kpi--in"><span class="report-kpi__label">Tahsil edilecek (kalan)</span><strong class="report-kpi__value ac-in">@TurkishNumbers.Money(Model.ReceivableOpen)</strong></div>
+  <div class="report-kpi ac-kpi--warn"><span class="report-kpi__label"><a href="@Url(durum: "geciken")">Vadesi geçen (@Model.LateCount)</a></span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.LateOpen)</strong></div>
+</div>
+
+<div class="ac-toolbar">
+  <nav class="ac-tabs" aria-label="Yön"><a class="@Active(Model.Direction == "tumu")" href="@Url(yon: "tumu")">Tümü</a><a class="@Active(Model.Direction == "odenecek")" href="@Url(yon: "odenecek")">Ödenecek</a><a class="@Active(Model.Direction == "tahsil")" href="@Url(yon: "tahsil")">Tahsil edilecek</a></nav>
+  <nav class="ac-tabs" aria-label="Durum"><a class="@Active(Model.State == "acik")" href="@Url(durum: "acik")">Açık</a><a class="@Active(Model.State == "geciken")" href="@Url(durum: "geciken")">Vadesi geçen</a><a class="@Active(Model.State == "kapanan")" href="@Url(durum: "kapanan")">Kapanan</a><a class="@Active(Model.State == "iptal")" href="@Url(durum: "iptal")">İptal</a><a class="@Active(Model.State == "tumu")" href="@Url(durum: "tumu")">Tümü</a></nav>
+  <form method="get"><input type="hidden" name="yon" value="@Model.Direction" /><input type="hidden" name="durum" value="@Model.State" />
+    <select name="tur" aria-label="Tür"><option value="">Tüm türler</option>@foreach (var k in Enum.GetValues<ObligationKind>()) { <option value="@k" selected="@(k == Model.Kind)">@AccountingLabels.Label(k)</option> }</select>
+    <input type="search" name="q" value="@Model.Query" placeholder="Açıklama veya kişi" aria-label="Ara" /><button class="admin-btn admin-btn--secondary">Süz</button></form>
+</div>
+
+<div class="admin-panel">
+@if (Model.Rows.Count == 0) { <p class="admin-muted">Bu süzgeçte kayıt yok.</p> }
+else
+{
+  <table class="admin-table"><thead><tr><th>Vade</th><th>Açıklama</th><th>Durum</th><th class="num">Tutar</th><th class="num">Ödenen</th><th class="num">Kalan</th><th></th></tr></thead><tbody>
+  @foreach (var x in Model.Rows)
+  {
+    var state = x.StateOn(Model.Today);
+    var isIn = x.Row.Direction == ObligationDirection.Receivable;
+    <tr class="@(state == ObligationState.Cancelled ? "ac-row--off" : state == ObligationState.Late ? "ac-row--late" : "")">
+      <td>@x.Row.DueDate.ToString("dd.MM.yyyy")@if (state == ObligationState.Late) { <span class="ac-sub ac-out">@(Model.Today.DayNumber - x.Row.DueDate.DayNumber) gün geçti</span> }</td>
+      <td><a href="/yonetim/muhasebe/vadeli/detay/@x.Row.Id">@x.Row.Description</a><span class="ac-sub">@AccountingLabels.Label(x.Row.Kind) · @AccountingLabels.Label(x.Row.Direction)@if (x.PartyName is not null) { <text> · @x.PartyName</text> }</span></td>
+      <td><span class="@ObligationRules.StateClass(state)">@AccountingLabels.Label(state)</span></td>
+      <td class="num">@TurkishNumbers.Money(x.Row.Amount)</td>
+      <td class="num">@(x.Paid > 0 ? TurkishNumbers.Money(x.Paid) : "")</td>
+      <td class="num ac-strong @(x.Open > 0 ? isIn ? "ac-in" : "ac-out" : "")">@TurkishNumbers.Money(x.Open)</td>
+      <td>@if (x.Open > 0) { <details class="ac-pay"><summary class="admin-btn admin-btn--secondary">@(isIn ? "Tahsil et" : "Öde")</summary><partial name="_PayForm" model="(x, (string?)back)" /></details> }</td>
+    </tr>
+  }
+  </tbody><tfoot><tr><th colspan="3">Toplam (@Model.Rows.Count kayıt)</th><th class="num">@TurkishNumbers.Money(Model.Rows.Sum(x => x.Row.IsCancelled ? 0 : x.Row.Amount))</th><th class="num">@TurkishNumbers.Money(Model.Rows.Sum(x => x.Paid))</th><th class="num">@TurkishNumbers.Money(Model.Rows.Sum(x => x.Open))</th><th></th></tr></tfoot></table>
+}
+</div>

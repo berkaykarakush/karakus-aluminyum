@@ -11,7 +11,12 @@ public enum InvoiceKind { Sale = 0, Purchase = 1, SaleReturn = 2, PurchaseReturn
 public enum InvoiceStatus { Draft = 0, Approved = 1, Cancelled = 2 }
 public enum StockMovementKind { Opening = 0, Invoice = 1, InvoiceCancel = 2, Adjustment = 3, Production = 4, ProductionReturn = 5, ServiceUse = 6, ServiceReturn = 7 }
 public enum FinanceAccountKind { Cash = 0, Bank = 1, Pos = 2, CreditCard = 3 }
-public enum CashKind { Collection = 0, Payment = 1, Expense = 2, Salary = 3, Transfer = 4, ChequeCollected = 5, ChequePaid = 6, OtherIn = 7, OtherOut = 8 }
+public enum CashKind { Collection = 0, Payment = 1, Expense = 2, Salary = 3, Transfer = 4, ChequeCollected = 5, ChequePaid = 6, OtherIn = 7, OtherOut = 8, DuePayment = 9, DueCollection = 10 }
+// Vadeli kayıt: şimdi yazılıp sonra ödenen / tahsil edilen borç veya alacak (personel hakedişi, cari borcu, gider, vergi/SGK, kredi taksiti...).
+public enum ObligationDirection { Payable = 0, Receivable = 1 }
+public enum ObligationKind { Employee = 0, Party = 1, Expense = 2, Other = 3 }
+public enum ObligationState { Open = 0, Partial = 1, Late = 2, Paid = 3, Cancelled = 4 }
+public enum Recurrence { None = 0, Weekly = 1, Monthly = 2 }
 public enum ChequeKind { Cheque = 0, PromissoryNote = 1 }
 public enum ChequeDirection { Received = 0, Given = 1 }
 public enum ChequeStatus { Portfolio = 0, Deposited = 1, Collected = 2, Endorsed = 3, Bounced = 4, Paid = 5, Cancelled = 6 }
@@ -146,6 +151,8 @@ public sealed class CashTransaction
     public Employee? Employee { get; set; }
     public Guid? TransferGroup { get; set; }
     public int? ProductionOrderId { get; set; } // tahsilatın ait olduğu sipariş: ödeme planında düşülür (README 7.19)
+    public int? ObligationId { get; set; } // kapattığı vadeli kayıt (kısmi ödemeler aynı kayda bağlanır)
+    public Obligation? Obligation { get; set; }
     [StringLength(500)] public string? Description { get; set; }
     public bool IsCancelled { get; set; }
     [StringLength(500)] public string? CancelReason { get; set; }
@@ -297,6 +304,48 @@ public sealed class ProjectCostItem
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 }
 
+// Vadeli kayıt. Tutar TL'dir. Kalan tutar saklanmaz: bağlı, iptal edilmemiş ödemelerden hesaplanır.
+// Personel: hakediş (biz borçluyuz), ödemesi maaş/avans hareketi olur. Cari: cari bakiyesine borç/alacak yazar, ödemesi tahsilat/ödeme olur.
+// Gider: vadeli giderin ödeme takibidir (gider kâr-zarara gider kaydından girer). Diğer: vergi, SGK, kredi taksiti gibi.
+public sealed class Obligation
+{
+    public int Id { get; set; }
+    public ObligationDirection Direction { get; set; }
+    public ObligationKind Kind { get; set; }
+    public int? EmployeeId { get; set; }
+    public Employee? Employee { get; set; }
+    public int? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public int? ExpenseId { get; set; }
+    public Expense? Expense { get; set; }
+    public DateOnly Date { get; set; }
+    public DateOnly DueDate { get; set; }
+    [Column(TypeName = "numeric(18,2)")] public decimal Amount { get; set; }
+    [Required(ErrorMessage = "Açıklama yazın."), StringLength(300)] public string Description { get; set; } = "";
+    [StringLength(60)] public string? DocumentNumber { get; set; }
+    public Guid? SeriesId { get; set; } // tekrarlı girilen kayıtlar (ör. 4 haftalık hakediş)
+    public bool IsCancelled { get; set; }
+    [StringLength(500)] public string? CancelReason { get; set; }
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+    public List<CashTransaction> Payments { get; set; } = new();
+}
+
+public sealed class ObligationInputVm
+{
+    public int Id { get; set; }
+    public ObligationDirection Direction { get; set; }
+    public ObligationKind Kind { get; set; } = ObligationKind.Employee;
+    public int? EmployeeId { get; set; }
+    public int? CustomerId { get; set; }
+    public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+    public DateOnly DueDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+    public decimal Amount { get; set; }
+    [StringLength(300)] public string? Description { get; set; }
+    [StringLength(60)] public string? DocumentNumber { get; set; }
+    public Recurrence Repeat { get; set; }
+    public int Count { get; set; } = 1;
+}
+
 public sealed class AccountingSequence
 {
     [Key, StringLength(40)] public string Key { get; set; } = "";
@@ -343,8 +392,16 @@ public static class AccountingLabels
     public static string Label(CashKind kind) => kind switch
     {
         CashKind.Collection => "Tahsilat", CashKind.Payment => "Ödeme", CashKind.Expense => "Gider", CashKind.Salary => "Maaş / avans", CashKind.Transfer => "Virman",
-        CashKind.ChequeCollected => "Çek/senet tahsili", CashKind.ChequePaid => "Çek/senet ödemesi", CashKind.OtherIn => "Diğer giriş", _ => "Diğer çıkış"
+        CashKind.ChequeCollected => "Çek/senet tahsili", CashKind.ChequePaid => "Çek/senet ödemesi", CashKind.OtherIn => "Diğer giriş", CashKind.OtherOut => "Diğer çıkış",
+        CashKind.DuePayment => "Vadeli ödeme", _ => "Vadeli tahsilat"
     };
+    public static string Label(ObligationKind kind) => kind switch { ObligationKind.Employee => "Personel", ObligationKind.Party => "Cari", ObligationKind.Expense => "Gider", _ => "Diğer" };
+    public static string Label(ObligationDirection direction) => direction == ObligationDirection.Payable ? "Ödenecek" : "Tahsil edilecek";
+    public static string Label(ObligationState state) => state switch
+    {
+        ObligationState.Open => "Bekliyor", ObligationState.Partial => "Kısmen ödendi", ObligationState.Late => "Vadesi geçti", ObligationState.Paid => "Kapandı", _ => "İptal"
+    };
+    public static string Label(Recurrence repeat) => repeat switch { Recurrence.None => "Tek sefer", Recurrence.Weekly => "Her hafta", _ => "Her ay" };
     public static string Label(ChequeKind kind) => kind == ChequeKind.Cheque ? "Çek" : "Senet";
     public static string Label(ChequeStatus status) => status switch
     {

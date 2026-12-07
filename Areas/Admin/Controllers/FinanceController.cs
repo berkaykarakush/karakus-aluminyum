@@ -83,10 +83,24 @@ public sealed class FinanceController : Controller
     }
 
     [HttpPost("yeni"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> New(string tur, int accountId, int? toAccountId, int? customerId, int? invoiceId, DateOnly date, decimal amount, decimal exchangeRate = 1m, string? description = null, int? orderId = null)
+    public async Task<IActionResult> New(string tur, int accountId, int? toAccountId, int? customerId, int? invoiceId, DateOnly date, decimal amount, decimal exchangeRate = 1m, string? description = null, int? orderId = null, bool vadeli = false, DateOnly? dueDate = null)
     {
         try
         {
+            // Vadeli: kasaya/bankaya şimdi işlenmez; borç veya alacak olarak yazılır, vade gününde Vadeli işlemlerden ödenir.
+            if (vadeli && tur is "tahsilat" or "odeme" or "giris" or "cikis")
+            {
+                var party = tur is "tahsilat" or "odeme";
+                if (party && customerId is null) throw new AccountingException("Cari seçin.");
+                var rows = await _accounting.AddObligationsAsync(new ObligationInputVm
+                {
+                    Kind = party ? ObligationKind.Party : ObligationKind.Other, Direction = tur is "tahsilat" or "giris" ? ObligationDirection.Receivable : ObligationDirection.Payable,
+                    CustomerId = party ? customerId : null, Date = date, DueDate = dueDate ?? date, Amount = amount,
+                    Description = string.IsNullOrWhiteSpace(description) && party ? (tur == "tahsilat" ? "Vadeli tahsilat" : "Vadeli ödeme") : description
+                });
+                TempData["Notice"] = "Vadeli kayıt açıldı; vade gününde ödeyip düşebilirsiniz.";
+                return Redirect($"/yonetim/muhasebe/vadeli/detay/{rows[0].Id}");
+            }
             switch (tur)
             {
                 case "tahsilat" or "odeme":
@@ -303,25 +317,35 @@ public sealed class ExpensesController : Controller
         ViewBag.CategoryId = kategori;
         ViewBag.Categories = await _db.ExpenseCategories.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
         ViewBag.Projects = await _queries.ProjectOptionsAsync();
-        return View(await query.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).Take(500).ToListAsync());
+        var rows = await query.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).Take(500).ToListAsync();
+        var ids = rows.Select(x => x.Id).ToList();
+        ViewBag.Dues = (await _queries.ObligationsAsync(q => q.Where(x => x.ExpenseId != null && ids.Contains(x.ExpenseId.Value)))).GroupBy(x => x.Row.ExpenseId!.Value).ToDictionary(g => g.Key, g => g.First());
+        return View(rows);
     }
 
     [HttpGet("ekle")]
-    public async Task<IActionResult> Create(int? proje = null)
+    public async Task<IActionResult> Create(int? proje = null, bool vadeli = false)
     {
         await LoadOptions(proje);
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
-        return View(new Expense { Date = today, DueDate = today, VatRate = 20m, ProjectId = proje });
+        ViewBag.Mode = vadeli ? "vadeli" : "pesin";
+        return View(new Expense { Date = today, DueDate = vadeli ? today.AddDays(30) : today, VatRate = 20m, ProjectId = proje });
     }
 
+    // odeme: pesin (hesaptan çıktı), veresiye (tedarikçi carisine borç), vadeli (sonra ödenecek; Vadeli işlemlerde takip edilir).
     [HttpPost("ekle"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Expense input)
+    public async Task<IActionResult> Create(Expense input, string? odeme = null)
     {
+        if (odeme == "vadeli") (input.AccountId, input.CustomerId) = (null, null);
+        if (odeme == "veresiye") input.AccountId = null;
+        if (odeme == "pesin" && input.AccountId is null) ModelState.AddModelError(nameof(input.AccountId), "Ödenen hesabı seçin.");
+        if (odeme == "veresiye" && input.CustomerId is null) ModelState.AddModelError(nameof(input.CustomerId), "Veresiye için tedarikçiyi seçin.");
+        ViewBag.Mode = odeme ?? "pesin";
         if (ModelState.IsValid)
         {
             try
             {
-                await _accounting.AddExpenseAsync(input);
+                await _accounting.AddExpenseAsync(input, odeme == "vadeli");
                 TempData["Notice"] = "Gider kaydedildi.";
                 return input.ProjectId is { } project ? Redirect($"/yonetim/muhasebe/projeler/detay/{project}") : RedirectToAction(nameof(Index));
             }
@@ -366,7 +390,8 @@ public sealed class ExpensesController : Controller
     {
         var row = await _db.Expenses.FirstOrDefaultAsync(x => x.Id == id);
         if (row is null) return NotFound();
-        var cash = await _db.CashTransactions.Where(x => x.ExpenseId == id).ToListAsync();
+        // Peşin giderin kasa hareketi ve vadeli giderin sonradan yapılan ödemeleri.
+        var cash = await _db.CashTransactions.Where(x => x.ExpenseId == id || (x.Obligation != null && x.Obligation.ExpenseId == id)).ToListAsync();
         await this.TrashAsync(row, "Gider", $"{row.Date:dd.MM.yyyy} · {row.Description} · {row.Total:N2} TL", "/yonetim/muhasebe/giderler/duzenle/{id}", "Admin,Accountant", new TrashOptions(cash, new[] { typeof(PaymentAllocation) }));
         TempData["Notice"] = "Gider çöp kutusuna taşındı; 30 gün içinde geri yüklenebilir.";
         return RedirectToAction(nameof(Index));
@@ -425,13 +450,16 @@ public sealed class EmployeesController : Controller
     private readonly AppDbContext _db;
     private readonly AccountingService _accounting;
     private readonly IAuditService _audit;
-    public EmployeesController(AppDbContext db, AccountingService accounting, IAuditService audit) { _db = db; _accounting = accounting; _audit = audit; }
+    private readonly AccountingQueries _queries;
+    public EmployeesController(AppDbContext db, AccountingService accounting, IAuditService audit, AccountingQueries queries) { _db = db; _accounting = accounting; _audit = audit; _queries = queries; }
 
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
         ViewBag.Accounts = new SelectList(await _db.FinanceAccounts.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Kind).ThenBy(x => x.Name).Select(x => new { x.Id, x.Name }).ToListAsync(), "Id", "Name");
         ViewBag.Payments = await _db.CashTransactions.AsNoTracking().Include(x => x.Employee).Include(x => x.Account).Where(x => x.Kind == CashKind.Salary).OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).Take(100).ToListAsync();
+        ViewBag.AccountList = await _db.FinanceAccounts.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Kind).ThenBy(x => x.Name).ToListAsync();
+        ViewBag.Dues = (await _queries.ObligationsAsync(q => q.Where(x => x.EmployeeId != null && !x.IsCancelled))).Where(x => x.Open > 0).ToList();
         return View(await _db.Employees.AsNoTracking().OrderByDescending(x => x.IsActive).ThenBy(x => x.Name).ToListAsync());
     }
 

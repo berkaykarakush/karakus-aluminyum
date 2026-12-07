@@ -2,22 +2,61 @@
 @using KarakusAluminyum.Web.Models.Accounting
 @using KarakusAluminyum.Web.Services.Accounting
 @using KarakusAluminyum.Web.Services.Documents
-@{ ViewData["Title"] = "Personel"; var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)).ToString("yyyy-MM-dd"); var active = Model.Where(x => x.IsActive).ToList(); }
-<div class="admin-actions"><h1>Personel</h1><a class="admin-btn" href="/yonetim/muhasebe/personel/ekle">+ Personel</a></div>
-<div class="admin-panel" style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Ad</th><th>Görev</th><th>Telefon</th><th>IBAN</th><th>Net maaş</th><th>Durum</th><th></th></tr></thead><tbody>
-@foreach (var x in Model) { <tr><td>@x.Name</td><td>@x.Position</td><td>@x.Phone</td><td>@x.Iban</td><td>@TurkishNumbers.Money(x.NetSalary)</td><td>@(x.IsActive ? "Aktif" : "Pasif")</td><td><a class="admin-btn" href="/yonetim/muhasebe/personel/duzenle/@x.Id">Düzenle</a></td></tr> }
-</tbody></table></div>
+@{
+    ViewData["Title"] = "Personel";
+    var today = PrintDates.Today;
+    var active = Model.Where(x => x.IsActive).ToList();
+    var dues = (List<ObligationRow>)ViewBag.Dues;
+    var owed = dues.GroupBy(x => x.Row.EmployeeId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.Open));
+    ViewBag.Accounts = (List<FinanceAccount>)ViewBag.AccountList;
+    string? back = "/yonetim/muhasebe/personel";
+}
+<div class="admin-actions"><h1>Personel</h1><a class="admin-btn" href="/yonetim/muhasebe/vadeli/ekle?tur=Employee">+ Hakediş yaz</a><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/personel/ekle">+ Personel</a></div>
+<p class="admin-muted">Hakediş (haftalık/aylık ücret) yazıldığında personelin bakiyesinde borcumuz olarak durur; ödendikçe düşer. Doğrudan yapılan maaş/avans ödemesi hakedişe bağlanmaz.</p>
+
+<div class="report-kpis">
+  <div class="report-kpi ac-kpi--out"><span class="report-kpi__label">Personele borcumuz</span><strong class="report-kpi__value ac-out">@TurkishNumbers.Money(dues.Sum(x => x.Open))</strong></div>
+  <div class="report-kpi ac-kpi--warn"><span class="report-kpi__label">Vadesi geçen hakediş (@dues.Count(x => x.StateOn(today) == ObligationState.Late))</span><strong class="report-kpi__value">@TurkishNumbers.Money(dues.Where(x => x.StateOn(today) == ObligationState.Late).Sum(x => x.Open))</strong></div>
+  <div class="report-kpi ac-kpi--info"><span class="report-kpi__label">Aktif personel</span><strong class="report-kpi__value">@active.Count</strong></div>
+</div>
+
+<div class="admin-panel"><table class="admin-table"><thead><tr><th>Ad</th><th>Görev</th><th>Telefon</th><th class="num">Net maaş</th><th class="num">Bakiye (borcumuz)</th><th>Durum</th><th></th></tr></thead><tbody>
+@foreach (var x in Model)
+{
+  var balance = owed.GetValueOrDefault(x.Id);
+  <tr class="@(x.IsActive ? "" : "ac-row--off")"><td><strong>@x.Name</strong>@if (!string.IsNullOrWhiteSpace(x.Iban)) { <span class="ac-sub">@x.Iban</span> }</td><td>@x.Position</td><td>@x.Phone</td><td class="num">@TurkishNumbers.Money(x.NetSalary)</td>
+    <td class="num ac-strong @(balance > 0 ? "ac-out" : "")">@TurkishNumbers.Money(balance)</td><td>@(x.IsActive ? "Aktif" : "Pasif")</td>
+    <td><div class="admin-actions">@if (x.IsActive) { <a class="admin-btn" href="/yonetim/muhasebe/vadeli/ekle?tur=Employee&personel=@x.Id">Hakediş yaz</a> }<a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/personel/duzenle/@x.Id">Düzenle</a></div></td></tr>
+}
+</tbody></table>@if (Model.Count == 0) { <p class="admin-muted">Personel yok.</p> }</div>
+
+<div class="admin-panel"><div class="ac-panel-head"><h2>Ödenecek hakedişler</h2><a href="/yonetim/muhasebe/vadeli?tur=Employee">Tümünü gör</a></div>
+@if (dues.Count == 0) { <p class="admin-muted">Açık hakediş yok.</p> }
+else
+{
+  <table class="admin-table"><thead><tr><th>Vade</th><th>Personel</th><th>Açıklama</th><th>Durum</th><th class="num">Kalan</th><th></th></tr></thead><tbody>
+  @foreach (var d in dues)
+  {
+    var st = d.StateOn(today);
+    <tr class="@(st == ObligationState.Late ? "ac-row--late" : "")"><td>@d.Row.DueDate.ToString("dd.MM.yyyy")</td><td>@d.PartyName</td><td><a href="/yonetim/muhasebe/vadeli/detay/@d.Row.Id">@d.Row.Description</a></td><td><span class="@ObligationRules.StateClass(st)">@AccountingLabels.Label(st)</span></td><td class="num ac-strong ac-out">@TurkishNumbers.Money(d.Open)</td>
+      <td><details class="ac-pay"><summary class="admin-btn admin-btn--secondary">Öde</summary><partial name="~/Areas/Admin/Views/Obligations/_PayForm.cshtml" model="(d, back)" /></details></td></tr>
+  }
+  </tbody></table>
+}
+</div>
+
 @if (active.Count > 0)
 {
-  <div class="admin-panel"><h2>Maaş / avans öde</h2><form class="admin-actions" method="post" action="/yonetim/muhasebe/personel/odeme">@Html.AntiForgeryToken()
+  <div class="admin-panel"><h2>Doğrudan maaş / avans öde</h2><p class="admin-hint" style="margin:-6px 0 10px">Hakedişi yazılmamış ödemeler için (avans, prim). Hakedişi olan ödemeyi yukarıdaki listeden yapın ki bakiyeden düşsün.</p>
+  <form class="ac-inline" method="post" action="/yonetim/muhasebe/personel/odeme">@Html.AntiForgeryToken()
     <select name="employeeId" aria-label="Personel">@foreach (var x in active) { <option value="@x.Id">@x.Name</option> }</select>
-    <select name="accountId" aria-label="Hesap" asp-items="(SelectList)ViewBag.Accounts"></select>
-    <input type="date" name="date" value="@today" aria-label="Tarih" required />
-    <input type="number" name="amount" step="0.01" min="0.01" placeholder="Tutar" aria-label="Tutar" required />
-    <input name="description" placeholder="Açıklama (ör. Ekim maaşı)" aria-label="Açıklama" />
+    <select name="accountId" aria-label="Hesap">@foreach (var a in (List<FinanceAccount>)ViewBag.AccountList) { <option value="@a.Id">@a.Name</option> }</select>
+    <input type="date" name="date" value="@today.ToString("yyyy-MM-dd")" aria-label="Tarih" required />
+    <input type="number" name="amount" step="0.01" min="0.01" placeholder="Tutar" aria-label="Tutar" data-no-round required />
+    <input name="description" placeholder="Açıklama (ör. avans)" aria-label="Açıklama" />
     <button class="admin-btn">Öde</button>
   </form></div>
 }
-<div class="admin-panel" style="overflow-x:auto"><h2>Son ödemeler</h2><table class="admin-table"><thead><tr><th>Tarih</th><th>Personel</th><th>Hesap</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>
-@foreach (var x in (List<CashTransaction>)ViewBag.Payments) { <tr style="@(x.IsCancelled ? "opacity:.55;text-decoration:line-through" : "")"><td>@x.Date.ToString("dd.MM.yyyy")</td><td>@x.Employee?.Name</td><td><a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.AccountId">@x.Account?.Name</a></td><td>@x.Description</td><td>@TurkishNumbers.Money(x.AmountTry)</td></tr> }
+<div class="admin-panel"><h2>Son ödemeler</h2><table class="admin-table"><thead><tr><th>Tarih</th><th>Personel</th><th>Hesap</th><th>Açıklama</th><th>Bağlı hakediş</th><th class="num">Tutar</th></tr></thead><tbody>
+@foreach (var x in (List<CashTransaction>)ViewBag.Payments) { <tr class="@(x.IsCancelled ? "ac-row--off" : "")"><td>@x.Date.ToString("dd.MM.yyyy")</td><td>@x.Employee?.Name</td><td><a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.AccountId">@x.Account?.Name</a></td><td>@x.Description</td><td>@if (x.ObligationId is int o) { <a href="/yonetim/muhasebe/vadeli/detay/@o">Hakediş</a> } else { <span class="admin-muted">Doğrudan</span> }</td><td class="num">@TurkishNumbers.Money(x.AmountTry)</td></tr> }
 </tbody></table></div>

@@ -1,19 +1,61 @@
 @model KarakusAluminyum.Web.Models.Accounting.Expense
 @using KarakusAluminyum.Web.Models.Accounting
-@{ var editing = Model.Id > 0; ViewData["Title"] = editing ? "Gideri düzenle" : "Yeni gider"; }
+@{
+    var editing = Model.Id > 0;
+    ViewData["Title"] = editing ? "Gideri düzenle" : "Yeni gider";
+    var mode = editing ? Model.AccountId is not null ? "pesin" : Model.CustomerId is not null ? "veresiye" : "vadeli" : (string?)ViewBag.Mode ?? "pesin";
+    string Inv(decimal v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
 <div class="admin-actions"><h1>@ViewData["Title"]</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/giderler">Giderler</a></div>
 <div class="admin-panel"><form class="admin-form" method="post" action="@(editing ? $"/yonetim/muhasebe/giderler/duzenle/{Model.Id}" : "/yonetim/muhasebe/giderler/ekle")">@Html.AntiForgeryToken()
   <div asp-validation-summary="All" class="wd-errors"></div>
-  <label asp-for="CategoryId">Kategori</label><select asp-for="CategoryId" asp-items="(SelectList)ViewBag.Categories" required></select>
+  <h2>Gider</h2>
+  <div class="ac-grid">
+    <div><label asp-for="CategoryId">Kategori</label><select asp-for="CategoryId" asp-items="(SelectList)ViewBag.Categories" required></select></div>
+    <div><label asp-for="DocumentNumber">Belge numarası</label><input asp-for="DocumentNumber" /></div>
+  </div>
   <label asp-for="Description">Açıklama</label><input asp-for="Description" required />
-  <label asp-for="DocumentNumber">Belge numarası</label><input asp-for="DocumentNumber" />
-  <label for="Date">Tarih</label><input id="Date" type="date" name="Date" value="@Model.Date.ToString("yyyy-MM-dd")" required />
-  <label for="DueDate">Vade</label><input id="DueDate" type="date" name="DueDate" value="@Model.DueDate.ToString("yyyy-MM-dd")" required />
-  <label asp-for="Net">KDV hariç tutar (TL)</label><input asp-for="Net" type="number" step="0.01" min="0.01" required />
-  <label asp-for="VatRate">KDV %</label><select asp-for="VatRate">@foreach (var v in AccountingLabels.VatRates) { <option value="@v">%@v.ToString("0")</option> }</select>
-  <label asp-for="AccountId">Ödenen hesap (peşin)</label><select asp-for="AccountId" asp-items="(SelectList)ViewBag.Accounts" disabled="@editing"><option value="">Ödenmedi</option></select>
-  <label asp-for="CustomerId">Tedarikçi (veresiye veya bilgi)</label><select asp-for="CustomerId" asp-items="(SelectList)ViewBag.Customers" disabled="@editing"><option value="">-</option></select>
-  @if (editing) { <p class="admin-muted">Ödeme şekli (hesap / veresiye cari) değiştirilemez; gerekirse gideri silip yeniden girin. Tutar değişirse kasa hareketi de güncellenir.</p> }
-  <label asp-for="ProjectId">Proje</label><select asp-for="ProjectId" asp-items="(SelectList)ViewBag.Projects"><option value="">Projesiz</option></select>
+  <div class="ac-grid">
+    <div><label asp-for="Net">KDV hariç tutar (TL)</label><input asp-for="Net" type="number" step="0.01" min="0.01" value="@(Model.Net > 0 ? Inv(Model.Net) : "")" required /></div>
+    <div><label asp-for="VatRate">KDV %</label><select asp-for="VatRate">@foreach (var v in AccountingLabels.VatRates) { <option value="@v">%@v.ToString("0")</option> }</select></div>
+    <div><label for="Date">Tarih</label><input id="Date" type="date" name="Date" value="@Model.Date.ToString("yyyy-MM-dd")" required /></div>
+    <div><label for="DueDate">Vade (ödeneceği gün)</label><input id="DueDate" type="date" name="DueDate" value="@Model.DueDate.ToString("yyyy-MM-dd")" required /></div>
+  </div>
+
+  <h2>Ödeme</h2>
+  @if (editing)
+  {
+    <p class="admin-muted">Ödeme şekli: <strong>@(mode switch { "pesin" => "Peşin ödendi", "veresiye" => "Veresiye (tedarikçi carisine borç)", _ => "Vadeli (sonra ödenecek)" })</strong>. Ödeme şekli değiştirilemez; gerekirse gideri silip yeniden girin. Tutar değişirse kasa hareketi veya vadeli kaydı da güncellenir.</p>
+  }
+  else
+  {
+    <div class="ac-choice" data-expense-mode>
+      <label><input type="radio" name="odeme" value="pesin" checked="@(mode == "pesin")" /> Peşin ödendi</label>
+      <label><input type="radio" name="odeme" value="veresiye" checked="@(mode == "veresiye")" /> Veresiye (tedarikçi carisine)</label>
+      <label><input type="radio" name="odeme" value="vadeli" checked="@(mode == "vadeli")" /> Vadeli (sonra ödenecek)</label>
+    </div>
+    <p class="ac-note" data-mode-note="vadeli" hidden>Gider bugün yazılır (kâr-zarar ve KDV'ye girer), ödenecek tutar vade gününde "Vadeli işlemler"de borç olarak görünür. Ödendiğinde oradan "Öde" ile düşün; kısmi ödeme de yapılabilir.</p>
+    <p class="ac-note" data-mode-note="veresiye" hidden>Tutar tedarikçinin carisine borç yazılır; ödemesi cari ekranından "Ödeme" ile yapılır.</p>
+  }
+  <div class="ac-grid">
+    <div data-mode-field="pesin"><label asp-for="AccountId">Ödenen hesap</label><select asp-for="AccountId" asp-items="(SelectList)ViewBag.Accounts" disabled="@editing"><option value="">Seçin</option></select></div>
+    <div data-mode-field="pesin veresiye"><label asp-for="CustomerId">Tedarikçi <span class="admin-muted">(peşinde isteğe bağlı)</span></label><select asp-for="CustomerId" asp-items="(SelectList)ViewBag.Customers" disabled="@editing"><option value="">-</option></select></div>
+    <div><label asp-for="ProjectId">Proje</label><select asp-for="ProjectId" asp-items="(SelectList)ViewBag.Projects"><option value="">Projesiz</option></select></div>
+  </div>
   <div class="admin-actions"><button class="admin-btn">Kaydet</button></div>
 </form></div>
+@if (!editing)
+{
+<script>
+(() => {
+  const radios = document.querySelectorAll('[data-expense-mode] input');
+  const apply = () => {
+    const mode = [...radios].find(r => r.checked)?.value ?? 'pesin';
+    document.querySelectorAll('[data-mode-field]').forEach(el => el.hidden = !el.dataset.modeField.split(' ').includes(mode));
+    document.querySelectorAll('[data-mode-note]').forEach(el => el.hidden = el.dataset.modeNote !== mode);
+  };
+  radios.forEach(r => r.addEventListener('change', apply));
+  apply();
+})();
+</script>
+}
