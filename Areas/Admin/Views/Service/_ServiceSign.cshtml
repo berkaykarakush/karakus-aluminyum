@@ -1,4 +1,22 @@
+@model object
+@using KarakusAluminyum.Web.Models.Production
+@{
+    // Servis formunda müşteri ekrana imza attıysa imza ve tarihi basılır; yoksa elle imza alanı kalır.
+    var visit = Model as ServiceVisit;
+    var signature = visit?.CustomerSignature;
+}
 <table class="pf-sign"><tbody><tr>
-  <td><strong>Servis teknisyeni</strong><div class="pf-sign__field">Ad Soyad:</div><div class="pf-sign__line">İmza</div></td>
-  <td><strong>Müşteri</strong><div>Yapılan işlemi kontrol ettim, ürünü çalışır durumda teslim aldım.</div><div class="pf-sign__field">Ad Soyad:</div><div class="pf-sign__line">İmza</div></td>
+  <td><strong>Servis teknisyeni</strong><div class="pf-sign__field">Ad Soyad:@(visit?.Technicians is { } tech ? " " + tech : "")</div><div class="pf-sign__line">İmza</div></td>
+  <td><strong>Müşteri</strong><div>Yapılan işlemi kontrol ettim, ürünü çalışır durumda teslim aldım.</div>
+    @if (signature is not null)
+    {
+      <div class="pf-sign__field">Ad Soyad: @visit!.SignedBy</div>
+      <img class="pf-sign__image" src="@KarakusAluminyum.Web.Services.Production.ServiceMedia.DataUrl(signature)" alt="Müşteri imzası" />
+      <div class="pf-sign__note">Ekrandan imzalandı · @visit.SignedUtc?.AddHours(3).ToString("dd.MM.yyyy HH:mm")</div>
+    }
+    else
+    {
+      <div class="pf-sign__field">Ad Soyad:</div><div class="pf-sign__line">İmza</div>
+    }
+  </td>
 </tr></tbody></table>

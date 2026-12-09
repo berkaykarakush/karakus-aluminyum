@@ -14,6 +14,8 @@
     var vat = KarakusAluminyum.Web.Services.Accounting.InvoiceRules.Money(net * 0.20m);
     string M(decimal v) => v.ToString("#,0.00", culture) + " ₺";
     string T(TimeOnly? t) => t?.ToString("HH:mm") ?? "-";
+    var photos = (List<KarakusAluminyum.Web.Areas.Admin.Controllers.ServiceController.PhotoItem>)ViewBag.Photos;
+    var showPhotos = Context.Request.Query["foto"] != "0";
 }
 <!doctype html>
 <html lang="tr">
@@ -25,7 +27,7 @@
 </head>
 <body class="doc doc--proforma">
   <partial name="~/Areas/Admin/Views/Shared/_BrandLayer.cshtml" />
-  <div class="doc-toolbar"><a class="doc-toolbar__link" href="/yonetim/servis/detay/@request.Id">Talebe dön</a><partial name="~/Areas/Admin/Views/Shared/_PrintDate.cshtml" model='new PrintDateVm(printed, Model.Date, "Ziyaret tarihi")' /><button type="button" onclick="window.print()">Yazdır / PDF kaydet</button></div>
+  <div class="doc-toolbar"><a class="doc-toolbar__link" href="/yonetim/servis/detay/@request.Id">Talebe dön</a><partial name="~/Areas/Admin/Views/Shared/_PrintDate.cshtml" model='new PrintDateVm(printed, Model.Date, "Ziyaret tarihi")' />@if (photos.Count > 0) { <a class="doc-toolbar__link" href="?foto=@(showPhotos ? "0" : "1")">@(showPhotos ? "Fotoğrafsız yazdır" : "Fotoğrafları göster")</a> }<button type="button" onclick="window.print()">Yazdır / PDF kaydet</button></div>
   <table class="doc-sheet">
     <thead><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandHead.cshtml" model="head" /></td></tr></thead>
     <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
@@ -61,10 +63,19 @@
         }
       }
       @if (request.Warranty == ServiceWarranty.InWarranty) { <p><strong>Garanti kapsamında yapılmıştır.</strong>@(net > 0 ? " Garanti dışı kalemler yukarıda fiyatlandırılmıştır." : " Ücret alınmamıştır.")</p> }
+      @if (showPhotos && photos.Count > 0)
+      {
+        @foreach (var group in photos.GroupBy(p => p.Stage))
+        {
+          <div class="sv-section"><h3>Fotoğraflar · @ServiceLabels.Label(group.Key)</h3>
+            <div class="sv-photo-grid">@foreach (var (ph, i) in group.Select((p, i) => (p, i + 1))) { <figure><img src="/yonetim/servis/foto/@ph.Id" alt="@ServiceLabels.Label(group.Key) @i" /><figcaption>@ServiceLabels.Label(group.Key) @i</figcaption></figure> }</div>
+          </div>
+        }
+      }
       <p><strong>Sonuç:</strong> @ServiceLabels.Label(Model.Result)</p>
       @if (!string.IsNullOrWhiteSpace(Model.CustomerNote)) { <p><strong>Müşteri görüşü:</strong> @Model.CustomerNote</p> }
       <p class="pf-legal">Bu form yapılan servis işleminin kaydıdır; fatura yerine geçmez.</p>
-      <partial name="_ServiceSign" />
+      <partial name="_ServiceSign" model="Model" />
     </td></tr></tbody>
   </table>
   <div class="doc-print-foot"><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></div>

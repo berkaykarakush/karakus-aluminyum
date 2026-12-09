@@ -63,6 +63,7 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
     public DbSet<ServiceVisit> ServiceVisits => Set<ServiceVisit>();
     public DbSet<ServicePart> ServiceParts => Set<ServicePart>();
+    public DbSet<ServiceVisitPhoto> ServiceVisitPhotos => Set<ServiceVisitPhoto>();
     public DbSet<PunchItem> PunchItems => Set<PunchItem>();
     public DbSet<SiteSurvey> SiteSurveys => Set<SiteSurvey>();
     public DbSet<OrderInstallment> OrderInstallments => Set<OrderInstallment>();
@@ -196,6 +197,8 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<ServiceVisit>().HasOne<KarakusAluminyum.Web.Models.Accounting.Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.SetNull);
         builder.Entity<ServicePart>().HasOne<KarakusAluminyum.Web.Models.Accounting.Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.SetNull);
         builder.Entity<ServicePart>().HasOne(x => x.ServiceVisit).WithMany(x => x.Parts).HasForeignKey(x => x.ServiceVisitId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ServiceVisitPhoto>().HasOne(x => x.ServiceVisit).WithMany(x => x.Photos).HasForeignKey(x => x.ServiceVisitId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<ServiceVisitPhoto>().HasIndex(x => x.ServiceVisitId);
         builder.Entity<ProductionOrder>().HasIndex(x => x.TrackingToken).IsUnique();
         builder.Entity<OrderInstallment>().HasOne(x => x.ProductionOrder).WithMany().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<OrderInstallment>().HasIndex(x => new { x.ProductionOrderId, x.SortOrder });

@@ -7,6 +7,7 @@
     var culture = KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture;
     string D(DateOnly? d) => d?.ToString("dd.MM.yyyy") ?? "-";
     var open = ServiceLabels.IsOpen(Model.Status);
+    var photoCounts = (Dictionary<int, int>)ViewBag.PhotoCounts;
 }
 <link rel="stylesheet" href="~/css/orders.css" asp-append-version="true" />
 <div class="or-page">
@@ -62,11 +63,11 @@
 
 <div class="admin-panel" style="overflow-x:auto">
   <h3 style="margin-top:0">Servis formları (@Model.Visits.Count)</h3>
-  @if (Model.Visits.Count == 0) { <p class="admin-muted">Henüz ziyaret yok. Sahada doldurmak için talep formunu veya boş servis formunu yazdırabilirsiniz.</p> }
+  @if (Model.Visits.Count == 0) { <p class="admin-muted">Henüz ziyaret yok. Sahada telefondan "Servis formu gir" ile fotoğraf ve müşteri imzası alarak doldurabilir ya da talep formunu veya boş servis formunu yazdırabilirsiniz.</p> }
   else
   {
     <table class="admin-table">
-      <thead><tr><th>Form no</th><th>Tarih</th><th>Ekip</th><th>Yapılan işlem</th><th>Sonuç</th><th style="text-align:right">Tutar (KDV hariç)</th><th></th></tr></thead>
+      <thead><tr><th>Form no</th><th>Tarih</th><th>Ekip</th><th>Yapılan işlem</th><th>Sonuç</th><th>Fotoğraf / imza</th><th style="text-align:right">Tutar (KDV hariç)</th><th></th></tr></thead>
       <tbody>
       @foreach (var v in Model.Visits.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id))
       {
@@ -77,6 +78,7 @@
           <td>@v.Technicians</td>
           <td>@(v.WorkDone.Length > 100 ? v.WorkDone[..100] + "…" : v.WorkDone)</td>
           <td>@ServiceLabels.Label(v.Result)</td>
+          <td>@(photoCounts.GetValueOrDefault(v.Id) is var n and > 0 ? $"{n} fotoğraf" : "-")@(v.CustomerSignature is null ? "" : " · İmzalı")</td>
           <td style="text-align:right">@total.ToString("#,0.00", culture) ₺</td>
           <td class="admin-actions">
             @if (v.InvoiceId is int invoiceId) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/faturalar/detay/@invoiceId">Fatura</a> }

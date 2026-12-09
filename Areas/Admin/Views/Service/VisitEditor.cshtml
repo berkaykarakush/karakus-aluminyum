@@ -7,12 +7,14 @@
     string F(decimal v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     var products = (List<KarakusAluminyum.Web.Models.Accounting.Product>)ViewBag.Products;
     var visit = ViewBag.Visit as ServiceVisit;
+    var photos = ViewBag.Photos as List<KarakusAluminyum.Web.Areas.Admin.Controllers.ServiceController.PhotoItem> ?? new();
 }
+<link rel="stylesheet" href="~/css/service-visit.css" asp-append-version="true" />
 <h1>Servis formu · @(visit is null ? request.Number : $"{visit.Number} düzenle")</h1>
 <p class="admin-muted">@request.Customer?.Name · @request.Category · @ServiceLabels.Label(request.Warranty)</p>
 <div class="admin-panel">
   <p style="white-space:pre-wrap"><strong>Bildirilen sorun:</strong> @request.Complaint</p>
-  <form class="admin-form" method="post" action="@(visit is null ? $"/yonetim/servis/ziyaret/ekle/{request.Id}" : $"/yonetim/servis/ziyaret/duzenle/{visit.Id}")">
+  <form class="admin-form sv-form" method="post" enctype="multipart/form-data" data-visit-form action="@(visit is null ? $"/yonetim/servis/ziyaret/ekle/{request.Id}" : $"/yonetim/servis/ziyaret/duzenle/{visit.Id}")">
     @Html.AntiForgeryToken()
     <div asp-validation-summary="All"></div>
     <div class="admin-grid">
@@ -23,7 +25,35 @@
     </div>
     <label asp-for="Findings">Tespit</label><textarea asp-for="Findings" rows="3"></textarea>
     <label asp-for="WorkDone">Yapılan işlem</label><textarea asp-for="WorkDone" rows="3" required></textarea>
+    <h2>Fotoğraflar</h2>
+    <p class="admin-muted">Telefonda "Fotoğraf çek" kamerayı açar; galeriden de seçebilirsiniz. Fotoğraflar yüklenmeden önce küçültülür. En fazla @KarakusAluminyum.Web.Services.Production.ServiceMedia.MaxPhotos fotoğraf.</p>
+    @if (photos.Count > 0)
+    {
+      <div class="sv-photos">
+        @foreach (var ph in photos)
+        {
+          <label class="sv-photo"><a href="/yonetim/servis/foto/@ph.Id" target="_blank" rel="noopener"><img src="/yonetim/servis/foto/@ph.Id" alt="@ServiceLabels.Label(ph.Stage)" loading="lazy" /></a>
+            <span>@ServiceLabels.Label(ph.Stage)</span><span><input type="checkbox" name="RemovePhotoIds" value="@ph.Id" checked="@Model.RemovePhotoIds.Contains(ph.Id)" /> Sil</span></label>
+        }
+      </div>
+    }
+    <div class="sv-upload">
+      @foreach (var (name, title) in new[] { ("BeforePhotos", "İşlem öncesi"), ("AfterPhotos", "İşlem sonrası") })
+      {
+        <div class="sv-upload__box">
+          <strong>@title</strong>
+          <div class="admin-actions">
+            <label class="admin-btn admin-btn--secondary">Fotoğraf çek<input type="file" accept="image/*" capture="environment" data-photo-input="@name" hidden /></label>
+            <label class="admin-btn admin-btn--secondary">Galeriden seç<input type="file" accept="image/*" multiple data-photo-input="@name" hidden /></label>
+          </div>
+          <input type="file" name="@name" multiple hidden data-photo-store="@name" />
+          <div class="sv-photos sv-photos--new" data-photo-preview="@name"></div>
+        </div>
+      }
+    </div>
+
     <h2>Kullanılan parçalar</h2>
+    <div class="sv-scroll">
     <table class="admin-table">
       <thead><tr><th style="width:240px">Stok kartı</th><th>Açıklama</th><th style="width:110px">Miktar</th><th style="width:110px">Birim</th><th style="width:150px">Birim fiyat (₺, KDV hariç)</th></tr></thead>
       <tbody>
@@ -40,15 +70,34 @@
       }
       </tbody>
     </table>
+    </div>
     <div class="admin-grid">
       <div><label asp-for="LaborCharge">İşçilik ücreti (₺, KDV hariç)</label><input asp-for="LaborCharge" type="number" step="0.01" min="0" /></div>
       <div><label asp-for="Result">Sonuç</label><select asp-for="Result">@foreach (var r in Enum.GetValues<ServiceResult>()) { <option value="@r">@ServiceLabels.Label(r)</option> }</select></div>
     </div>
     @if (request.Warranty == ServiceWarranty.InWarranty) { <p class="admin-muted">Talep garanti kapsamında; ücret girmeyin.</p> }
     <label asp-for="CustomerNote">Müşteri görüşü</label><textarea asp-for="CustomerNote" rows="2"></textarea>
+
+    <h2>Müşteri imzası</h2>
+    @if (visit?.CustomerSignature is { } signed)
+    {
+      <div class="sv-signed">
+        <img src="@KarakusAluminyum.Web.Services.Production.ServiceMedia.DataUrl(signed)" alt="Müşteri imzası" />
+        <div>@visit.SignedBy · @visit.SignedUtc?.AddHours(3).ToString("dd.MM.yyyy HH:mm")<br /><label><input asp-for="ClearSignature" /> İmzayı kaldır</label></div>
+      </div>
+      <p class="admin-muted">Yeni imza atılırsa eskisinin yerine geçer.</p>
+    }
+    <p class="admin-muted">Müşteri yapılan işlemi kontrol edip parmağıyla veya kalemle aşağıya imza atar.</p>
+    <label asp-for="SignedBy">İmzalayan ad soyad</label><input asp-for="SignedBy" placeholder="@request.ContactName" autocomplete="off" />
+    <div class="sv-pad">
+      <canvas data-signature-pad aria-label="İmza alanı"></canvas>
+      <button type="button" class="admin-btn admin-btn--secondary" data-signature-clear>Temizle</button>
+    </div>
+    <input type="hidden" asp-for="Signature" data-signature-value />
+    <span asp-validation-for="Signature"></span>
     <p class="admin-muted">Stok kartından seçilen parçalar kaydedince stoktan düşer; servis formu silinirse stoğa geri yazılır.</p>
     <p class="admin-muted">"Sorun giderildi" seçilirse talep tamamlanır; diğer sonuçlarda talep yeni ziyaret için açık kalır.</p>
-    <div class="admin-actions"><button class="admin-btn">Kaydet</button><a href="/yonetim/servis/detay/@request.Id">İptal</a></div>
+    <div class="admin-actions"><button class="admin-btn" data-visit-save>Kaydet</button><a href="/yonetim/servis/detay/@request.Id">İptal</a></div>
   </form>
 </div>
 <script>
@@ -63,3 +112,4 @@
     if (!price.value || price.value === '0') price.value = option.dataset.price;
   }));
 </script>
+<script src="~/js/service-visit.js" asp-append-version="true"></script>

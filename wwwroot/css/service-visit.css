@@ -1,0 +1,21 @@
+/* Telefonda servis formu: fotoğraflar ve ekrandan müşteri imzası */
+.sv-scroll{overflow-x:auto}
+.sv-scroll .admin-table{min-width:760px}
+.sv-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:8px 0}
+.sv-photo{display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+.sv-photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#f3f4f6}
+.sv-photo span{display:flex;align-items:center;gap:4px}
+.sv-upload{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.sv-upload__box{border:1px dashed var(--line);border-radius:10px;padding:10px 12px}
+.sv-upload__box .admin-actions{margin:6px 0}
+.sv-upload label.admin-btn{cursor:pointer}
+.sv-pad{position:relative;max-width:640px}
+.sv-pad canvas{display:block;width:100%;height:200px;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;cursor:crosshair}
+.sv-pad button{position:absolute;top:8px;right:8px}
+.sv-signed{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.sv-signed img{height:90px;border:1px solid var(--line);border-radius:8px;background:#fff}
+@media(max-width:560px){
+  .sv-form .admin-actions .admin-btn{flex:1 1 auto;text-align:center}
+  .sv-form input,.sv-form select,.sv-form textarea{font-size:16px} /* iOS'ta alana dokununca sayfa yakınlaşmasın */
+  .sv-pad canvas{height:180px}
+}
