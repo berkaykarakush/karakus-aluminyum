@@ -41,7 +41,8 @@
        - Yapıldı (PR #22): yıldönümünde bakım + garanti bitmeden 30 gün önce hatırlatma; bağlantı takip sayfasında bakım talebini hazır açar.
      - ✅ 7.20 *(yeni)* Teslimden birkaç gün sonra Google yorum isteği (e-posta / WhatsApp); açık eksik veya servis talebi olan işe gönderilmesin.
        - Yapıldı (PR #22): Site ayarları > Müşteri bildirimleri > Google yorum bağlantısı yazılınca çalışır.
-     - 7.10 Telefonda servis formu: fotoğraf ekleme ve ekranda müşteri imzası (kâğıtsız servis).
+     - ✅ 7.10 Telefonda servis formu: fotoğraf ekleme ve ekranda müşteri imzası (kâğıtsız servis).
+       - Yapıldı: servis formunda işlem öncesi/sonrası fotoğraf (telefonda kamera veya galeri, yüklemeden önce küçültülür, en fazla 20) ve ekrana müşteri imzası; fotoğraflar yalnızca panelden açılır, servis formu çıktısına fotoğraflar ve imza basılır ("Fotoğrafsız yazdır" seçeneği).
      - 7.21 *(yeni)* Bitmiş işin önce/sonra fotoğraflarını müşteri izniyle galeriye ve sosyal medya modülüne tek tıkla aktarma.
 
      **C: yasal ve altyapı**

@@ -115,6 +115,7 @@ public sealed class ServiceController : Controller
         ViewBag.Pozlar = (await _desk.OrderPozlarAsync(request.ProductionOrderId)).Where(x => ServiceDesk.ParsePozIds(request.PozIds).Contains(x.Id)).ToList();
         ViewBag.WarrantyEnds = ServiceDesk.WarrantyEnds(request.ProductionOrder?.DeliveredOn, await _desk.WarrantyYearsAsync(request.ProductionOrder));
         ViewBag.Notices = await _db.NotificationJobs.AsNoTracking().Where(x => x.ServiceRequestId == id).OrderByDescending(x => x.Id).Take(50).ToListAsync();
+        ViewBag.PhotoCounts = await _db.ServiceVisitPhotos.Where(x => x.ServiceVisit!.ServiceRequestId == id).GroupBy(x => x.ServiceVisitId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
         return View(request);
     }
 
@@ -159,17 +160,19 @@ public sealed class ServiceController : Controller
         return View("VisitEditor", new ServiceVisitInputVm { Date = request.PlannedOn ?? KarakusAluminyum.Web.Services.Documents.PrintDates.Today, Technicians = request.Installer?.Name });
     }
 
-    [HttpPost("ziyaret/ekle/{requestId:int}"), ValidateAntiForgeryToken]
+    [HttpPost("ziyaret/ekle/{requestId:int}"), ValidateAntiForgeryToken, RequestSizeLimit(ServiceMedia.MaxRequestBytes), RequestFormLimits(MultipartBodyLengthLimit = ServiceMedia.MaxRequestBytes)]
     public async Task<IActionResult> CreateVisit(int requestId, ServiceVisitInputVm input)
     {
         var request = await _db.ServiceRequests.FirstOrDefaultAsync(x => x.Id == requestId);
         if (request is null) return NotFound();
         if (request.Status == ServiceStatus.Cancelled) ModelState.AddModelError(string.Empty, "İptal edilen talebe servis formu eklenemez.");
         var products = await ValidateVisitAsync(input);
+        var media = await ReadMediaAsync(input, 0);
         if (!ModelState.IsValid) { ViewBag.Request = await LoadAsync(requestId); await LoadParts(); return View("VisitEditor", input); }
 
         var visit = new ServiceVisit { Number = await _desk.NextVisitNumberAsync(input.Date), ServiceRequestId = requestId };
         ApplyVisitInput(visit, input, products);
+        ApplyMedia(visit, input, media, request, 0);
         _db.ServiceVisits.Add(visit);
         ServiceDesk.ApplyVisit(request, visit);
         await _desk.RecordOnOrderAsync(request.ProductionOrderId, $"Servis formu {visit.Number} ({request.Number}): {ServiceLabels.Label(visit.Result)}.", UserName);
@@ -187,26 +190,32 @@ public sealed class ServiceController : Controller
         if (visit is null) return NotFound();
         ViewBag.Request = await LoadAsync(visit.ServiceRequestId);
         ViewBag.Visit = visit;
+        ViewBag.Photos = await PhotoListAsync(id);
         await LoadParts();
         return View("VisitEditor", new ServiceVisitInputVm
         {
             Date = visit.Date, ArrivedAt = visit.ArrivedAt, LeftAt = visit.LeftAt, Technicians = visit.Technicians, Findings = visit.Findings, WorkDone = visit.WorkDone,
-            Result = visit.Result, LaborCharge = visit.LaborCharge, CustomerNote = visit.CustomerNote,
+            Result = visit.Result, LaborCharge = visit.LaborCharge, CustomerNote = visit.CustomerNote, SignedBy = visit.SignedBy,
             Parts = visit.Parts.OrderBy(p => p.SortOrder).Select(p => new ServicePartInput { ProductId = p.ProductId, Description = p.Description, Quantity = p.Quantity, Unit = p.Unit, UnitPrice = p.UnitPrice }).ToList()
         });
     }
 
     // Parçalar değişince formun stok hareketleri yeniden yazılır; talebin durumu son forma göre güncellenir.
-    [HttpPost("ziyaret/duzenle/{id:int}"), ValidateAntiForgeryToken]
+    [HttpPost("ziyaret/duzenle/{id:int}"), ValidateAntiForgeryToken, RequestSizeLimit(ServiceMedia.MaxRequestBytes), RequestFormLimits(MultipartBodyLengthLimit = ServiceMedia.MaxRequestBytes)]
     public async Task<IActionResult> EditVisit(int id, ServiceVisitInputVm input)
     {
         var visit = await _db.ServiceVisits.Include(x => x.Parts).Include(x => x.ServiceRequest).ThenInclude(x => x!.Visits).FirstOrDefaultAsync(x => x.Id == id);
         if (visit is null) return NotFound();
         var products = await ValidateVisitAsync(input);
-        if (!ModelState.IsValid) { ViewBag.Request = await LoadAsync(visit.ServiceRequestId); ViewBag.Visit = visit; await LoadParts(); return View("VisitEditor", input); }
+        var photos = await PhotoListAsync(id);
+        input.RemovePhotoIds = input.RemovePhotoIds.Where(x => photos.Any(p => p.Id == x)).Distinct().ToList();
+        var media = await ReadMediaAsync(input, photos.Count - input.RemovePhotoIds.Count);
+        if (!ModelState.IsValid) { ViewBag.Request = await LoadAsync(visit.ServiceRequestId); ViewBag.Visit = visit; ViewBag.Photos = photos; await LoadParts(); return View("VisitEditor", input); }
 
         _db.ServiceParts.RemoveRange(visit.Parts);
         ApplyVisitInput(visit, input, products);
+        foreach (var removed in input.RemovePhotoIds) _db.ServiceVisitPhotos.Remove(new ServiceVisitPhoto { Id = removed, ServiceVisitId = id });
+        ApplyMedia(visit, input, media, visit.ServiceRequest!, photos.Where(p => !input.RemovePhotoIds.Contains(p.Id)).Select(p => p.SortOrder + 1).DefaultIfEmpty(0).Max());
         _db.StockMovements.RemoveRange(await _db.StockMovements.Where(x => x.ServiceVisitId == id).ToListAsync());
         AddStockUse(visit, products);
         var request = visit.ServiceRequest!;
@@ -246,6 +255,50 @@ public sealed class ServiceController : Controller
         if (!Enum.IsDefined(input.Result)) ModelState.AddModelError(nameof(input.Result), "Geçersiz sonuç.");
         input.Parts = parts;
         return products;
+    }
+
+    private sealed record MediaInput(List<ServiceVisitPhoto> Photos, byte[]? Signature);
+
+    // Fotoğraflar ve imza: hatalar forma yazılır. Yüklenen dosyalar hata sonrası tarayıcıda yeniden seçilmelidir; imza formda korunur.
+    private async Task<MediaInput> ReadMediaAsync(ServiceVisitInputVm input, int existingPhotos)
+    {
+        var photos = new List<ServiceVisitPhoto>();
+        var files = input.BeforePhotos.Select(f => (f, ServicePhotoStage.Before)).Concat(input.AfterPhotos.Select(f => (f, ServicePhotoStage.After))).Where(x => x.f.Length > 0).ToList();
+        if (existingPhotos + files.Count > ServiceMedia.MaxPhotos) ModelState.AddModelError(string.Empty, $"Bir servis formuna en fazla {ServiceMedia.MaxPhotos} fotoğraf eklenebilir.");
+        else
+            foreach (var (file, stage) in files)
+                try { photos.Add(await ServiceMedia.ReadPhotoAsync(file, stage, HttpContext.RequestAborted)); }
+                catch (InvalidOperationException ex) { ModelState.AddModelError(string.Empty, ex.Message); }
+        if (photos.Count > 0 && !ModelState.IsValid) ModelState.AddModelError(string.Empty, "Fotoğraflar kaydedilmedi; düzeltip yeniden seçin.");
+
+        byte[]? signature = null;
+        if (!input.ClearSignature && !string.IsNullOrWhiteSpace(input.Signature))
+            try { signature = ServiceMedia.ParseSignature(input.Signature.Trim()); }
+            catch (InvalidOperationException ex) { ModelState.AddModelError(nameof(input.Signature), ex.Message); input.Signature = null; }
+        return new MediaInput(photos, signature);
+    }
+
+    private static void ApplyMedia(ServiceVisit visit, ServiceVisitInputVm input, MediaInput media, ServiceRequest request, int nextSort)
+    {
+        foreach (var (photo, i) in media.Photos.Select((p, i) => (p, i))) { photo.SortOrder = nextSort + i; visit.Photos.Add(photo); }
+        if (input.ClearSignature) (visit.CustomerSignature, visit.SignedBy, visit.SignedUtc) = (null, null, null);
+        else if (media.Signature is not null) (visit.CustomerSignature, visit.SignedUtc) = (media.Signature, DateTime.UtcNow);
+        if (visit.CustomerSignature is not null) visit.SignedBy = string.IsNullOrWhiteSpace(input.SignedBy) ? request.ContactName ?? visit.SignedBy : input.SignedBy.Trim();
+    }
+
+    public sealed record PhotoItem(int Id, ServicePhotoStage Stage, int SortOrder, int Width, int Height);
+
+    private Task<List<PhotoItem>> PhotoListAsync(int visitId) => _db.ServiceVisitPhotos.AsNoTracking().Where(x => x.ServiceVisitId == visitId)
+        .OrderBy(x => x.Stage).ThenBy(x => x.SortOrder).Select(x => new PhotoItem(x.Id, x.Stage, x.SortOrder, x.Width, x.Height)).ToListAsync();
+
+    // Fotoğraflar yalnızca panelden görülür (müşterinin evi); tarayıcı kendi önbelleğinde tutabilir.
+    [HttpGet("foto/{id:int}")]
+    public async Task<IActionResult> Photo(int id)
+    {
+        var photo = await _db.ServiceVisitPhotos.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Data, x.ContentType }).FirstOrDefaultAsync();
+        if (photo is null) return NotFound();
+        Response.Headers.CacheControl = "private, max-age=86400";
+        return File(photo.Data, photo.ContentType);
     }
 
     private static void ApplyVisitInput(ServiceVisit visit, ServiceVisitInputVm input, Dictionary<int, Product> products)
@@ -331,6 +384,7 @@ public sealed class ServiceController : Controller
         var request = await LoadAsync(visit.ServiceRequestId);
         await LoadPrint(request!);
         ViewBag.Request = request;
+        ViewBag.Photos = await PhotoListAsync(visitId);
         return View("VisitPrint", visit);
     }
 

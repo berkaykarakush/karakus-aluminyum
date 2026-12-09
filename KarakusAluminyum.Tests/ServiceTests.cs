@@ -97,6 +97,97 @@ public sealed class ServiceTests(PostgresFixture postgres)
         Assert.Contains("İptal edilen talebe servis formu eklenemez", WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync()));
     }
 
+    // README 7.10: telefonda servis formu; fotoğraflar veritabanına küçültülerek yazılır, imza ekrandan alınır ve çıktıya basılır.
+    [Fact]
+    public async Task Visit_PhotosAndScreenSignature_AreStoredPrinted_AndSurviveTrash()
+    {
+        await using var app = postgres.CreateApp("service_media");
+        var (client, token) = await QuoteDocumentTests.AdminAsync(app);
+        var customer = await QuoteDocumentTests.NewCustomerAsync(app);
+        var today = PrintDatesToday().ToString("yyyy-MM-dd");
+        await client.PostFormAsync("/yonetim/servis/ekle", token, ("CustomerId", customer.ToString()), ("ReceivedOn", today), ("Complaint", "Kol gevşek."), ("Warranty", "Paid"), ("ContactName", "Mehmet Bey"));
+        var requestId = await app.WithDbAsync(db => db.ServiceRequests.Where(r => r.CustomerId == customer).Select(r => r.Id).SingleAsync());
+
+        MultipartFormDataContent Form(params (string Name, object Value)[] fields)
+        {
+            var form = new MultipartFormDataContent { { new StringContent(token), "__RequestVerificationToken" } };
+            foreach (var (name, value) in fields)
+                if (value is byte[] bytes) form.Add(new ByteArrayContent(bytes), name, name + ".jpg");
+                else form.Add(new StringContent((string)value), name);
+            return form;
+        }
+        string Html(HttpResponseMessage r) => WebUtility.HtmlDecode(r.Content.ReadAsStringAsync().Result);
+
+        // Boş imza ve okunamayan fotoğraf reddedilir, form kaydedilmez
+        var blank = await client.PostAsync($"/yonetim/servis/ziyaret/ekle/{requestId}", Form(("Date", today), ("WorkDone", "Kol sıkıldı."), ("Result", "Resolved"), ("Signature", SignaturePng(false))));
+        Assert.Contains("İmza alanı boş", Html(blank));
+        var broken = await client.PostAsync($"/yonetim/servis/ziyaret/ekle/{requestId}", Form(("Date", today), ("WorkDone", "Kol sıkıldı."), ("Result", "Resolved"), ("BeforePhotos", new byte[] { 1, 2, 3, 4 })));
+        Assert.Contains("okunamadı", Html(broken));
+        Assert.Equal(0, await app.WithDbAsync(db => db.ServiceVisits.CountAsync(v => v.ServiceRequestId == requestId)));
+
+        var created = await client.PostAsync($"/yonetim/servis/ziyaret/ekle/{requestId}", Form(("Date", today), ("WorkDone", "Kol sıkıldı."), ("Result", "Resolved"),
+            ("BeforePhotos", TestImages.JpegWithExif(3000, 2000)), ("AfterPhotos", TestImages.Jpeg(800, 600)), ("AfterPhotos", TestImages.Png(400, 300)), ("Signature", SignaturePng(true))));
+        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        var visit = await app.WithDbAsync(db => db.ServiceVisits.AsNoTracking().Include(v => v.Photos).SingleAsync(v => v.ServiceRequestId == requestId));
+        Assert.Equal("Mehmet Bey", visit.SignedBy); // ad yazılmazsa talepteki ilgili kişi
+        Assert.NotNull(visit.CustomerSignature);
+        Assert.NotNull(visit.SignedUtc);
+        Assert.Equal(new[] { ServicePhotoStage.Before, ServicePhotoStage.After, ServicePhotoStage.After }, visit.Photos.OrderBy(p => p.SortOrder).Select(p => p.Stage));
+        var big = visit.Photos.Single(p => p.Stage == ServicePhotoStage.Before);
+        Assert.Equal((1067, ServiceMedia.PhotoEdge), (big.Width, big.Height)); // EXIF yönüyle döndürülür, uzun kenar küçültülür
+
+        // Fotoğraf yalnızca panelden açılır
+        var photo = await client.GetAsync($"/yonetim/servis/foto/{big.Id}");
+        Assert.Equal(("image/webp", HttpStatusCode.OK), (photo.Content.Headers.ContentType?.MediaType, photo.StatusCode));
+        var anonymous = await app.NewClient().GetAsync($"/yonetim/servis/foto/{big.Id}");
+        Assert.NotEqual(HttpStatusCode.OK, anonymous.StatusCode);
+        Assert.False(anonymous.Content.Headers.ContentType?.MediaType?.StartsWith("image/") ?? false);
+
+        // Çıktı: fotoğraflar ve ekrandan imza; istenirse fotoğrafsız
+        var print = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/servis/form/{visit.Id}"));
+        foreach (var text in new[] { $"/yonetim/servis/foto/{big.Id}", "İşlem öncesi 1", "İşlem sonrası 2", "data:image/png;base64,", "Ekrandan imzalandı", "Mehmet Bey" }) Assert.Contains(text, print);
+        Assert.DoesNotContain("/yonetim/servis/foto/", WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/servis/form/{visit.Id}?foto=0")));
+        Assert.Contains("3 fotoğraf · İmzalı", WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/servis/detay/{requestId}")));
+        var editor = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/servis/ziyaret/duzenle/{visit.Id}"));
+        Assert.Contains("enctype=\"multipart/form-data\"", editor);
+        Assert.Contains("İmzayı kaldır", editor);
+
+        // Düzenlemede fotoğraf silinir/eklenir, imzalayan adı değişir; imza kaldırılabilir
+        var removed = visit.Photos.Single(p => p.SortOrder == 2).Id;
+        await client.PostAsync($"/yonetim/servis/ziyaret/duzenle/{visit.Id}", Form(("Date", today), ("WorkDone", "Kol değiştirildi."), ("Result", "Resolved"), ("RemovePhotoIds", removed.ToString()),
+            ("AfterPhotos", TestImages.Jpeg(640, 480)), ("SignedBy", "Ayşe Hanım")));
+        var edited = await app.WithDbAsync(db => db.ServiceVisits.AsNoTracking().Include(v => v.Photos).SingleAsync(v => v.Id == visit.Id));
+        Assert.Equal(("Kol değiştirildi.", "Ayşe Hanım", 3), (edited.WorkDone, edited.SignedBy, edited.Photos.Count));
+        Assert.DoesNotContain(edited.Photos, p => p.Id == removed);
+        Assert.Equal(visit.CustomerSignature, edited.CustomerSignature); // imza yeniden atılmadıkça korunur
+        Assert.Equal(new[] { 0, 1, 2 }, edited.Photos.Select(p => p.SortOrder).OrderBy(x => x)); // yeni fotoğraf kalanların arkasına eklenir
+
+        // Çöp kutusu: fotoğraflar ve imza birlikte gider, geri yüklenince döner
+        await client.PostFormAsync($"/yonetim/servis/ziyaret/sil/{visit.Id}", token);
+        Assert.Equal(0, await app.WithDbAsync(db => db.ServiceVisitPhotos.CountAsync(p => p.ServiceVisitId == visit.Id)));
+        var trash = await app.WithDbAsync(db => db.TrashItems.SingleAsync(x => x.Kind == "Servis formu" && x.EntityId == visit.Id));
+        await client.PostFormAsync($"/yonetim/cop-kutusu/geri-yukle/{trash.Id}", token);
+        var restored = await app.WithDbAsync(db => db.ServiceVisits.AsNoTracking().Include(v => v.Photos).SingleAsync(v => v.Id == visit.Id));
+        Assert.Equal((3, visit.CustomerSignature!.Length), (restored.Photos.Count, restored.CustomerSignature!.Length));
+
+        await client.PostAsync($"/yonetim/servis/ziyaret/duzenle/{visit.Id}", Form(("Date", today), ("WorkDone", "Kol değiştirildi."), ("Result", "Resolved"), ("ClearSignature", "true")));
+        var cleared = await app.WithDbAsync(db => db.ServiceVisits.AsNoTracking().SingleAsync(v => v.Id == visit.Id));
+        Assert.Equal((null, null, (DateTime?)null), (cleared.CustomerSignature, cleared.SignedBy, cleared.SignedUtc));
+        Assert.DoesNotContain("Ekrandan imzalandı", WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/servis/form/{visit.Id}")));
+    }
+
+    private static string SignaturePng(bool drawn)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(600, 200, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Premul);
+        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
+        {
+            canvas.Clear(SkiaSharp.SKColors.Transparent);
+            if (drawn) canvas.DrawLine(20, 150, 560, 40, new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.Black, StrokeWidth = 4, IsAntialias = true });
+        }
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        return "data:image/png;base64," + Convert.ToBase64String(image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray());
+    }
+
     private static DateOnly PrintDatesToday() => KarakusAluminyum.Web.Services.Documents.PrintDates.Today;
     private static Task<ServiceStatus> Status(AppFactory app, int id) => app.WithDbAsync(db => db.ServiceRequests.Where(r => r.Id == id).Select(r => r.Status).SingleAsync());
 }

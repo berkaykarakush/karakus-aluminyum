@@ -7,6 +7,7 @@ namespace KarakusAluminyum.Web.Models.Production;
 public enum ServiceStatus { Open = 0, Scheduled = 1, Completed = 2, Cancelled = 3 }
 public enum ServiceWarranty { Unknown = 0, InWarranty = 1, Paid = 2 }
 public enum ServiceResult { Resolved = 0, NeedsRevisit = 1, NeedsPart = 2 }
+public enum ServicePhotoStage { Before = 0, After = 1 }
 
 public static class ServiceLabels
 {
@@ -34,6 +35,8 @@ public static class ServiceLabels
         ServiceResult.NeedsPart => "Parça bekleniyor",
         _ => "Sorun giderildi"
     };
+
+    public static string Label(ServicePhotoStage stage) => stage == ServicePhotoStage.After ? "İşlem sonrası" : "İşlem öncesi";
 
     public static bool IsOpen(ServiceStatus status) => status is ServiceStatus.Open or ServiceStatus.Scheduled;
 }
@@ -86,8 +89,28 @@ public sealed class ServiceVisit
     [Column(TypeName = "numeric(18,2)"), Range(0, 10_000_000)] public decimal LaborCharge { get; set; } // KDV hariç işçilik ücreti; garantide 0
     [StringLength(1000)] public string? CustomerNote { get; set; }
     public int? InvoiceId { get; set; } // ücretli servisten açılan satış faturası
+    // Kâğıtsız servis: müşteri telefonda/tablette ekrana imza atar (PNG). İmzadan sonra form düzenlenirse imza tarihi aynı kalır.
+    public byte[]? CustomerSignature { get; set; }
+    [StringLength(120)] public string? SignedBy { get; set; }
+    public DateTime? SignedUtc { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public List<ServicePart> Parts { get; set; } = new();
+    public List<ServiceVisitPhoto> Photos { get; set; } = new();
+}
+
+// Servis fotoğrafı: müşterinin evi olduğu için herkese açık klasöre değil veritabanına yazılır, yalnızca panelden açılır.
+public sealed class ServiceVisitPhoto
+{
+    public int Id { get; set; }
+    public int ServiceVisitId { get; set; }
+    public ServiceVisit? ServiceVisit { get; set; }
+    public ServicePhotoStage Stage { get; set; }
+    public int SortOrder { get; set; }
+    [StringLength(40)] public string ContentType { get; set; } = "image/webp";
+    public byte[] Data { get; set; } = Array.Empty<byte>();
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class ServicePart
@@ -136,6 +159,12 @@ public sealed class ServiceVisitInputVm
     [Range(0, 10_000_000, ErrorMessage = "Ücret 0 veya daha büyük olmalıdır.")] public decimal LaborCharge { get; set; }
     [StringLength(1000)] public string? CustomerNote { get; set; }
     public List<ServicePartInput> Parts { get; set; } = new();
+    public List<IFormFile> BeforePhotos { get; set; } = new();
+    public List<IFormFile> AfterPhotos { get; set; } = new();
+    public List<int> RemovePhotoIds { get; set; } = new();
+    public string? Signature { get; set; } // ekrandan gelen imza: data:image/png;base64,...
+    [StringLength(120)] public string? SignedBy { get; set; }
+    public bool ClearSignature { get; set; }
 }
 
 public sealed class ServicePartInput
