@@ -19,7 +19,7 @@
 <p class="admin-muted">Cam kırığı, eksik kol veya aksesuar gibi kayıtlar siparişin sayfasından ("Eksikler ve kusurlar" bölümü) eklenir; burada tüm işlerdeki kayıtlar birlikte izlenir.</p>
 <div class="ui-toolbar">
   <nav class="ui-segment" aria-label="Durum">
-  <a class="@(status is null && !all ? "active" : "")" href="/yonetim/eksikler">Açık <b>@(counts.GetValueOrDefault(PunchStatus.Open) + counts.GetValueOrDefault(PunchStatus.Waiting))</b></a>
+  <a class="@(status is null && !all ? "active" : "")" href="/yonetim/eksikler" title="Açık ve parça bekleyen kayıtlar">Giderilmemiş <b>@(counts.GetValueOrDefault(PunchStatus.Open) + counts.GetValueOrDefault(PunchStatus.Waiting))</b></a>
   @foreach (var s in Enum.GetValues<PunchStatus>())
   {
     <a class="@(status == s ? "active" : "")" href="/yonetim/eksikler?durum=@s">@PunchLabels.Label(s) <b>@counts.GetValueOrDefault(s)</b></a>
@@ -35,8 +35,8 @@
   <input name="q" value="@ViewBag.Query" placeholder="Sipariş, müşteri veya açıklama" aria-label="Ara" style="max-width:280px" />
   <button class="admin-btn admin-btn--secondary">Süz</button>
 </form>
-<div class="admin-panel" style="overflow-x:auto">
-  @if (Model.Count == 0) { <p class="admin-muted">Kayıt yok.</p> }
+<div class="admin-panel u-scroll">
+  @if (Model.Count == 0) { <div class="ui-empty">Kayıt yok.</div> }
   else
   {
     <table class="admin-table">
@@ -48,7 +48,7 @@
           <td><a href="/yonetim/siparisler/detay/@x.ProductionOrderId#eksikler">@x.ProductionOrder?.OrderNumber</a><div class="admin-muted">@x.ProductionOrder?.Customer?.Name</div></td>
           <td>@PunchController.Where(x, positions)</td>
           <td>@x.Kind<div class="admin-muted">@x.Stage</div></td>
-          <td style="white-space:pre-wrap">@x.Description@if (!string.IsNullOrWhiteSpace(x.Resolution)) { <div class="admin-muted">İşlem: @x.Resolution</div> }</td>
+          <td class="u-pre">@x.Description@if (!string.IsNullOrWhiteSpace(x.Resolution)) { <div class="admin-muted">İşlem: @x.Resolution</div> }</td>
           <td>@x.Quantity</td>
           <td>@x.Responsible</td>
           <td>@D(x.ReportedOn)</td>

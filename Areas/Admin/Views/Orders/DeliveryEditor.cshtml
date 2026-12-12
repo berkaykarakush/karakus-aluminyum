@@ -18,7 +18,7 @@
     <div><label asp-for="Driver">Teslim eden / şoför</label><input asp-for="Driver" /></div>
   </div>
   <label asp-for="Address">Sevk adresi</label><textarea asp-for="Address" rows="2"></textarea>
-  <table class="admin-table" style="margin-top:12px">
+  <table class="admin-table u-mt">
     <thead><tr><th>Poz</th><th>Kalan</th><th>Sevk adedi</th><th>Birim</th></tr></thead>
     <tbody>
     @for (var i = 0; i < Model.Lines.Count; i++)

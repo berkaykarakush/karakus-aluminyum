@@ -38,7 +38,7 @@
           <div class="admin-panel" data-item style="margin:8px 0;padding:12px">
             <input name="items[@i].Title" value="@items[i].Title" placeholder="Madde başlığı" maxlength="80" aria-label="Madde başlığı" />
             <textarea name="items[@i].Text" rows="2" placeholder="Kısa açıklama" maxlength="300" aria-label="Madde açıklaması" style="margin-top:6px;min-height:56px">@items[i].Text</textarea>
-            <button type="button" class="admin-btn admin-btn--danger" data-remove style="margin-top:6px">Maddeyi kaldır</button>
+            <button type="button" class="admin-btn admin-btn--danger u-mt-sm" data-remove>Maddeyi kaldır</button>
           </div>
         }
       </div>
@@ -47,12 +47,12 @@
         <div class="admin-panel" data-item style="margin:8px 0;padding:12px">
           <input data-field="Title" placeholder="Madde başlığı" maxlength="80" aria-label="Madde başlığı" />
           <textarea data-field="Text" rows="2" placeholder="Kısa açıklama" maxlength="300" aria-label="Madde açıklaması" style="margin-top:6px;min-height:56px"></textarea>
-          <button type="button" class="admin-btn admin-btn--danger" data-remove style="margin-top:6px">Maddeyi kaldır</button>
+          <button type="button" class="admin-btn admin-btn--danger u-mt-sm" data-remove>Maddeyi kaldır</button>
         </div>
       </template>
     }
 
-    <p style="margin-top:18px"><label><input asp-for="IsActive" /> Sunumda göster</label></p>
+    <p class="u-mt"><label><input asp-for="IsActive" /> Sunumda göster</label></p>
     <div class="admin-actions"><button class="admin-btn" type="submit">Kaydet</button><a href="/yonetim/sunum">İptal</a></div>
   </form>
 </div>

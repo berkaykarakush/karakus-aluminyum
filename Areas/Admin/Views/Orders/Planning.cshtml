@@ -32,9 +32,9 @@
 <div class="admin-panel">
   <form class="admin-actions" method="post" action="/yonetim/siparisler/planlama/kapasite">
     @Html.AntiForgeryToken()
-    <label for="capacity" style="margin:0">Haftalık üretim kapasitesi (m²)</label>
+    <label class="u-m0" for="capacity">Haftalık üretim kapasitesi (m²)</label>
     <input id="capacity" name="capacity" type="number" min="0" step="0.1" value="@capacity.ToString(System.Globalization.CultureInfo.InvariantCulture)" style="max-width:140px" />
-    <label for="unit-capacity" style="margin:0">ve (adet)</label>
+    <label class="u-m0" for="unit-capacity">ve (adet)</label>
     <input id="unit-capacity" name="unitCapacity" type="number" min="0" step="1" value="@unitCapacity.ToString(System.Globalization.CultureInfo.InvariantCulture)" style="max-width:120px" />
     <button class="admin-btn admin-btn--secondary">Kaydet</button>
     <span class="admin-muted">@(capacity > 0 || unitCapacity > 0 ? "Haftalık kalan iş bu değerlerle karşılaştırılır; aşan hafta kırmızı görünür. Barkodla paketlenen adetler yükten düşülür." : "Kapasite girilirse haftalık yük doluluk oranıyla gösterilir.")</span>
@@ -44,13 +44,13 @@
 @if (late.Count > 0)
 {
   <div class="admin-panel">
-    <h2 class="or-late" style="margin-top:0">Sevk tarihi geçen siparişler (@late.Count)</h2>
+    <h2 class="or-late u-mt0">Sevk tarihi geçen siparişler (@late.Count)</h2>
     <partial name="_PlanRows" model="late" view-data='new ViewDataDictionary(ViewData) { ["Loads"] = loads }' />
   </div>
 }
 
 <div class="admin-panel">
-  <h2 style="margin-top:0">Haftalık üretim yükü (sevk tarihine göre)</h2>
+  <h2 class="u-mt0">Haftalık üretim yükü (sevk tarihine göre)</h2>
   @foreach (var start in weeks)
   {
     var orders = producing.Where(o => o.PlannedShipDate is DateOnly d && d >= start && d < start.AddDays(7)).OrderBy(o => o.PlannedShipDate).ToList();
@@ -73,8 +73,8 @@
 @{ var inProduction = Model.Where(o => o.Status == OrderStatus.InProduction).OrderBy(o => o.PlannedShipDate).ToList(); }
 @if (inProduction.Count > 0)
 {
-  <div class="admin-panel" style="overflow-x:auto">
-    <h2 style="margin-top:0">Üretimdeki siparişler: istasyon ilerlemesi</h2>
+  <div class="admin-panel u-scroll">
+    <h2 class="u-mt0">Üretimdeki siparişler: istasyon ilerlemesi</h2>
     <table class="admin-table">
       <thead><tr><th>Sipariş</th><th>Sevk</th>@foreach (var st in ProductionStations.All) { <th>@ProductionStations.Label(st)</th> }</tr></thead>
       <tbody>
@@ -95,15 +95,15 @@
 @if (undated.Count > 0)
 {
   <div class="admin-panel">
-    <h2 style="margin-top:0">Sevk tarihi girilmemiş (@undated.Count)</h2>
+    <h2 class="u-mt0">Sevk tarihi girilmemiş (@undated.Count)</h2>
     <partial name="_PlanRows" model="undated" view-data='new ViewDataDictionary(ViewData) { ["Loads"] = loads }' />
   </div>
 }
 
 <div class="or-grid">
   <div class="admin-panel">
-    <h2 style="margin-top:0">Montaj takvimi (14 gün)</h2>
-    @if (installs.Count == 0) { <p class="admin-muted">Önümüzdeki 14 günde planlı montaj yok.</p> }
+    <h2 class="u-mt0">Montaj takvimi (14 gün)</h2>
+    @if (installs.Count == 0) { <div class="ui-empty ui-empty--sm">Önümüzdeki 14 günde planlı montaj yok.</div> }
     else
     {
       <table class="admin-table">
@@ -118,8 +118,8 @@
     }
   </div>
   <div class="admin-panel">
-    <h2 style="margin-top:0">Beklenen camlar</h2>
-    @if (glass.Count == 0) { <p class="admin-muted">Gelmesi beklenen cam siparişi yok.</p> }
+    <h2 class="u-mt0">Beklenen camlar</h2>
+    @if (glass.Count == 0) { <div class="ui-empty ui-empty--sm">Gelmesi beklenen cam siparişi yok.</div> }
     else
     {
       <table class="admin-table">

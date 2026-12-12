@@ -23,7 +23,7 @@
     var data = JsonSerializer.Serialize(new { labels = Model.Labels, money = Model.Money, series = Model.Series.Select(s => new { name = s.Name, values = s.Values }), x = Enumerable.Range(0, count).Select(X), left = Left, right = W - Right, top = Top, bottom = H - Bottom, width = W, height = H });
     var used = new List<double>();
 }
-@if (!hasData) { <p class="admin-muted">Bu aralıkta veri yok.</p> }
+@if (!hasData) { <p class="report-empty">Bu aralıkta veri yok.</p> }
 else
 {
   <div class="report-chart" data-report-chart="@data">

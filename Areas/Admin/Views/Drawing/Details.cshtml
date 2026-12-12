@@ -56,8 +56,8 @@
   {
     <section class="wd-page-notes">
       <h2>Notlar</h2>
-      @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p style="white-space:pre-wrap">@Model.Notes</p> }
-      @foreach (var item in itemNotes) { <p style="white-space:pre-wrap"><strong>@item.Name:</strong> @item.Notes</p> }
+      @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="u-pre">@Model.Notes</p> }
+      @foreach (var item in itemNotes) { <p class="u-pre"><strong>@item.Name:</strong> @item.Notes</p> }
     </section>
   }
   @if (ViewData["Qr"] is KarakusAluminyum.Web.Services.Documents.DocumentQr qr)
@@ -85,7 +85,7 @@
     <a class="admin-btn" href="/yonetim/crm/teklifler/ekle?liste=@Model.Id">Teklif hazırla</a>
     @if (quotes.Count > 0)
     {
-      <table class="admin-table wd-table" style="margin-top:12px">
+      <table class="admin-table wd-table u-mt">
         <thead><tr><th>Teklif</th><th>Durum</th><th>Genel toplam</th></tr></thead>
         <tbody>
         @foreach (var q in quotes)

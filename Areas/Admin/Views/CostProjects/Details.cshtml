@@ -71,7 +71,7 @@
     <button class="admin-btn">Ekle</button>
   </form>
 </div>
-<div class="admin-panel" style="overflow-x:auto">
+<div class="admin-panel u-scroll">
   <h2>Maliyet kalemleri</h2>
   <table class="admin-table"><thead><tr><th>Tarih</th><th>Kaynak</th><th>Grup</th><th>Belge</th><th>Cari</th><th>Açıklama</th><th>Tutar</th><th></th></tr></thead><tbody>
   @foreach (var x in Model.Costs)
@@ -79,16 +79,16 @@
     <tr><td>@x.Date.ToString("dd.MM.yyyy")</td><td>@if (x.Url is not null) { <a href="@x.Url">@x.Source</a> } else { @x.Source }</td><td>@x.Group</td><td>@x.Document</td><td>@x.Party</td><td>@x.Description</td><td>@TurkishNumbers.Money(x.Amount)</td>
     <td>@if (x.ItemId is not null) { <form method="post" action="/yonetim/muhasebe/projeler/kalem-sil/@project.Id/@x.ItemId" onsubmit="return confirm('Kalem silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form> }</td></tr>
   }
-  </tbody></table>@if (Model.Costs.Count == 0) { <p class="admin-muted">Henüz maliyet yok.</p> }
+  </tbody></table>@if (Model.Costs.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz maliyet yok.</div> }
 </div>
-<div class="admin-panel" style="overflow-x:auto">
+<div class="admin-panel u-scroll">
   <h2>Gelirler</h2>
   <table class="admin-table"><thead><tr><th>Tarih</th><th>Kaynak</th><th>Belge</th><th>Cari</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>
   @foreach (var x in Model.Revenues)
   {
     <tr><td>@x.Date.ToString("dd.MM.yyyy")</td><td><a href="@x.Url">@x.Source</a></td><td>@x.Document</td><td>@x.Party</td><td>@x.Description</td><td>@TurkishNumbers.Money(x.Amount)</td></tr>
   }
-  </tbody></table>@if (Model.Revenues.Count == 0) { <p class="admin-muted">Bu projeye bağlı onaylı satış faturası yok.</p> }
+  </tbody></table>@if (Model.Revenues.Count == 0) { <div class="ui-empty ui-empty--sm">Bu projeye bağlı onaylı satış faturası yok.</div> }
 </div>
 @if (Model.Costs.Count == 0 && Model.Revenues.Count == 0 && Model.DraftInvoices == 0)
 {

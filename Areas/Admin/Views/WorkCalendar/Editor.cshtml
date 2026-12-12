@@ -13,15 +13,15 @@
     @Html.AntiForgeryToken()
     <div asp-validation-summary="All"></div>
     <label>Personel</label>
-    @if (employees.Count == 0) { <p class="admin-muted">Aktif personel yok. Muhasebe › Personel bölümünden ekleyin.</p> }
+    @if (employees.Count == 0) { <div class="ui-empty ui-empty--sm">Aktif personel yok. Muhasebe › Personel bölümünden ekleyin.</div> }
     <div class="admin-grid">
-      @foreach (var e in employees) { <label style="font-weight:400"><input type="checkbox" name="EmployeeIds" value="@e.Id" checked="@Model.EmployeeIds.Contains(e.Id)" style="width:auto" /> @e.Name@(string.IsNullOrWhiteSpace(e.Position) ? "" : $" ({e.Position})")</label> }
+      @foreach (var e in employees) { <label class="u-normal"><input class="u-wauto" type="checkbox" name="EmployeeIds" value="@e.Id" checked="@Model.EmployeeIds.Contains(e.Id)" /> @e.Name@(string.IsNullOrWhiteSpace(e.Position) ? "" : $" ({e.Position})")</label> }
     </div>
     @if (teams.Count > 0)
     {
       <label>Montaj ekipleri</label>
       <div class="admin-grid">
-        @foreach (var t in teams) { <label style="font-weight:400"><input type="checkbox" name="InstallerIds" value="@t.Id" checked="@Model.InstallerIds.Contains(t.Id)" /> @t.Name (@t.TeamSize kişi@(t.IsSubcontractor ? ", taşeron" : ""))</label> }
+        @foreach (var t in teams) { <label class="u-normal"><input type="checkbox" name="InstallerIds" value="@t.Id" checked="@Model.InstallerIds.Contains(t.Id)" /> @t.Name (@t.TeamSize kişi@(t.IsSubcontractor ? ", taşeron" : ""))</label> }
       </div>
       <p class="admin-hint">Ekip kaydı ekipteki kişi sayısı kadar adam-gün sayılır.</p>
     }
@@ -29,7 +29,7 @@
       <div><label asp-for="From">Tarih (başlangıç)</label><input asp-for="From" type="date" required /></div>
       <div><label asp-for="To">Bitiş (birden çok gün için)</label><input asp-for="To" type="date" /></div>
     </div>
-    <p><label><input asp-for="SkipSundays" type="checkbox" style="width:auto" /> Pazar günlerini atla</label></p>
+    <p><label><input class="u-wauto" asp-for="SkipSundays" type="checkbox" /> Pazar günlerini atla</label></p>
     <div class="admin-grid">
       <div><label asp-for="ProductionOrderId">İş / sipariş</label><select asp-for="ProductionOrderId"><option value="">Seçilmedi</option>@foreach (var o in orders) { <option value="@o.Id" selected="@(Model.ProductionOrderId == o.Id)">@o.Text</option> }</select></div>
       <div><label asp-for="ProjectTaskId">İş (iş panosu)</label><select asp-for="ProjectTaskId" id="work-task"><option value="">Seçilmedi</option>@foreach (var t in (List<KarakusAluminyum.Web.Areas.Admin.Controllers.TaskOption>)ViewBag.Tasks) { <option value="@t.Id" data-order="@t.OrderId" data-activity="@t.Activity" selected="@(Model.ProjectTaskId == t.Id)">@t.Title</option> }</select></div>

@@ -32,7 +32,7 @@
       <tfoot><tr><td colspan="3"><strong>Toplam</strong></td><td><strong>@Model.Items.Sum(i => i.Quantity)</strong></td><td><strong>@Model.Items.Sum(GlassListsController.RowArea).ToString("N3", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture)</strong></td><td><strong>@GlassListsController.ListTotal(Model).ToString("N2", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture) ₺</strong></td><td></td></tr></tfoot>
     </table>
     @if (Model.Items.Any(i => i.GlassType?.PricePerM2 == 0)) { <p class="wd-warnings" style="list-style:none">Bazı cam tiplerinin fiyatı girilmemiş.</p> }
-    @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p style="white-space:pre-wrap">@Model.Notes</p> }
+    @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="u-pre">@Model.Notes</p> }
   </div>
   <div class="admin-panel">
     <h2>Cam çizimleri</h2>

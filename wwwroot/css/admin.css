@@ -6,7 +6,7 @@
   --primary:#066fd1;--primary-hover:#0560b6;--primary-lt:#e7f1fb;--primary-line:#b9d6f2;
   --blue:var(--primary);--blue2:#3a8fe0;--blue-soft:var(--primary-lt);
   --navy:#182433;--navy2:#1f2d3f;
-  --ink:#182433;--muted:#667382;--faint:#9ba9be;
+  --ink:#182433;--muted:#5b6878;--faint:#7d8a9c;
   --line:#e6e9ee;--line-strong:#dadfe5;--canvas:#f6f8fb;--surface-2:#f9fafc;--white:#fff;
   --green:#2fb344;--green-ink:#1d7a2d;--green-lt:#eaf7ec;
   --red:#d63939;--red-ink:#b42525;--red-lt:#fbebeb;
@@ -43,10 +43,10 @@ body.admin{margin:0;background:var(--canvas);color:var(--ink);font-family:"Manro
 .nav-group__badge{padding:0 6px;font-size:11px;font-weight:700;line-height:18px;color:#fff;background:var(--red);border-radius:9px}
 .nav-group[open] .nav-group__badge{display:none}
 .admin-nav{display:flex;flex-direction:column;gap:1px;padding:2px 0 8px}
-.admin-nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 6px 38px;font-size:13px;color:rgba(255,255,255,.62);text-decoration:none;border-radius:var(--radius-sm);transition:background .12s,color .12s}
+.admin-nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 6px 38px;font-size:13px;color:rgba(255,255,255,.72);text-decoration:none;border-radius:var(--radius-sm);transition:background .12s,color .12s}
 .admin-nav a:hover{color:#fff;background:rgba(255,255,255,.05)}
 .admin-nav a.active{font-weight:600;color:#fff;background:rgba(255,255,255,.08);box-shadow:inset 2px 0 0 var(--blue2)}
-.admin-nav-label{padding:10px 10px 3px 38px;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:rgba(255,255,255,.38);text-transform:uppercase}
+.admin-nav-label{padding:10px 10px 3px 38px;font-size:11px;font-weight:700;letter-spacing:.06em;color:rgba(255,255,255,.58);text-transform:uppercase}
 .admin-nav-count{min-width:20px;padding:0 6px;font-size:11px;font-weight:700;line-height:18px;text-align:center;color:#fff;background:var(--red);border-radius:9px}
 .admin-sidebar-bottom{display:flex;flex-direction:column;gap:1px;margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
 .admin-sidebar-bottom a{display:flex;align-items:center;gap:10px;padding:7px 10px;font-size:13px;color:rgba(255,255,255,.6);text-decoration:none;border-radius:var(--radius-sm)}
@@ -165,11 +165,16 @@ body.admin{margin:0;background:var(--canvas);color:var(--ink);font-family:"Manro
 .admin-footer{padding:8px 28px 18px;font-size:12px;color:var(--faint)}
 
 /* Ortak bileşenler (Tabler): rozet, segmentli sekme, açılır menü, boş durum, durum çubuğu, dosya bırakma alanı */
-.ui-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap;color:var(--muted);background:var(--canvas);border-radius:4px}
-.ui-badge--blue{color:var(--primary);background:var(--primary-lt)}
-.ui-badge--green{color:var(--green-ink);background:var(--green-lt)}
-.ui-badge--red{color:var(--red-ink);background:var(--red-lt)}
-.ui-badge--orange{color:var(--orange-ink);background:var(--orange-lt)}
+/* Rozet: bütün durum etiketleri tek görünümde (ui-badge, muhasebe ac-chip, sipariş or-status) */
+.ui-badge,.ac-chip,.or-status{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap;color:var(--muted);background:var(--canvas);border-radius:4px}
+.ui-badge::before,.ac-chip::before,.or-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.ui-badge--blue,.ac-chip--open,.or-status--2{color:var(--primary);background:var(--primary-lt)}
+.ui-badge--green,.ac-chip--done,.or-status--5,.or-status--6{color:var(--green-ink);background:var(--green-lt)}
+.ui-badge--red,.ac-chip--late,.or-status--7{color:var(--red-ink);background:var(--red-lt)}
+.ui-badge--orange,.ac-chip--part,.or-status--0,.or-status--1{color:var(--orange-ink);background:var(--orange-lt)}
+.ui-badge--purple,.or-status--3{color:#6b3fc4;background:#f2ecfc}
+.ui-badge--teal,.or-status--4{color:#0b7268;background:#e3f6f3}
+.ui-badge--gray,.ac-chip--off{color:var(--muted);background:var(--canvas)}
 .ui-segment,.ac-tabs,.or-tabs,.sm-tabs,.wd-tabs,.report-filter nav{display:inline-flex!important;flex-wrap:wrap;gap:2px!important;padding:3px!important;margin:0 0 14px;width:auto!important;max-width:100%;background:#eef1f5!important;border:0!important;border-radius:var(--radius)!important}
 .ui-segment a,.ac-tabs a,.or-tabs a,.sm-tabs a,.wd-tabs a,.report-filter nav a{display:inline-flex!important;align-items:center;gap:6px;padding:6px 12px!important;font-size:13px!important;font-weight:600!important;color:var(--muted)!important;text-decoration:none;background:transparent!important;border:0!important;border-radius:var(--radius-sm)!important;box-shadow:none}
 .ui-segment a:hover,.wd-tabs a:hover,.ac-tabs a:hover,.or-tabs a:hover,.sm-tabs a:hover,.report-filter nav a:hover{color:var(--ink)!important}
@@ -190,7 +195,7 @@ body.admin{margin:0;background:var(--canvas);color:var(--ink);font-family:"Manro
 .ui-menu__list a strong{font-size:13px;font-weight:600}
 .ui-menu__list a span{font-size:12px;color:var(--muted)}
 .ui-menu__list hr{width:100%;margin:4px 0;border:0;border-top:1px solid var(--line)}
-.ui-menu__head{padding:6px 10px 2px;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase}
+.ui-menu__head{padding:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--faint);text-transform:uppercase}
 .ui-empty{padding:36px 20px;text-align:center;color:var(--muted)}
 .ui-empty strong{display:block;margin-bottom:4px;font-size:15px;color:var(--ink)}
 .ui-empty .admin-btn{margin-top:12px}
@@ -286,7 +291,8 @@ body.admin{margin:0;background:var(--canvas);color:var(--ink);font-family:"Manro
   .admin-topbar{gap:10px;padding:0 12px}
   .admin-content{padding:16px 14px}
   .ui-menu__list{right:auto;left:0}
-  .admin-user__name{display:none}
+  .ui-segment,.ac-tabs,.or-tabs,.sm-tabs,.wd-tabs{max-width:100%;overflow-x:auto;flex-wrap:nowrap!important;scrollbar-width:none}
+  .ui-segment>*,.or-tabs>*{flex:0 0 auto}
   .admin-user{padding:0;border:0}
   .admin-columns{grid-template-columns:minmax(0,1fr)}
 }
@@ -318,3 +324,58 @@ body.admin{margin:0;background:var(--canvas);color:var(--ink);font-family:"Manro
 .price-round-menu__item{display:flex;justify-content:space-between;gap:16px;width:100%;padding:6px 8px;font:inherit;font-size:13px;color:var(--ink);text-align:left;background:none;border:0;border-radius:6px;cursor:pointer}
 .price-round-menu__item:hover,.price-round-menu__item:focus-visible{background:var(--blue-soft);outline:none}
 .price-round-menu__item strong{font-variant-numeric:tabular-nums}
+
+/* Üst çubuk: yardım, bekleyen işler (zil), kullanıcı */
+.admin-help-link{gap:6px;width:auto;padding:0 10px;font-size:13px;font-weight:600;position:relative;cursor:pointer;list-style:none}
+.admin-help-link.active{color:var(--primary)}
+.admin-alerts>summary::after{display:none}
+.admin-alerts__dot{position:absolute;top:2px;right:2px;min-width:18px;padding:0 5px;font-size:10px;font-weight:700;line-height:16px;text-align:center;color:#fff;background:var(--red);border:2px solid #fff;border-radius:9px}
+.admin-alerts .ui-menu__list{min-width:280px}
+.admin-user__text{display:flex;flex-direction:column;line-height:1.2}
+.admin-user__role{font-size:11px;color:var(--muted)}
+.admin-logout{display:inline-flex;align-items:center;gap:6px}
+
+/* Başlık altındaki uzun açıklama: tek satır, "Devamı" ile açılır */
+.page-intro{font-size:13.5px!important;line-height:1.5;color:var(--muted);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:2px!important}
+.page-intro.is-open{display:block}
+.page-intro__more{margin:0 0 16px;padding:0;font:inherit;font-size:12px;font-weight:600;color:var(--primary);background:none;border:0;cursor:pointer}
+
+/* Kompakt süzgeç: etiketler ekran okuyucuya kalır, alanlar tek satıra dizilir */
+form.ui-filter .admin-grid{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+form.ui-filter .admin-grid>div{flex:0 1 190px;min-width:140px}
+form.ui-filter .admin-grid>div:first-child:has(>input){flex:2 1 240px}
+form.ui-filter .admin-grid>div:last-child:has(>.admin-btn){flex:0 0 auto;min-width:0;align-self:center!important}
+form.ui-filter label{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.admin-panel:has(>form.ui-filter:only-child){padding:12px 14px}
+
+/* Verisi olmayan grafik kartı tek satıra iner */
+.admin-panel:has(>.report-empty){display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:14px 20px}
+.admin-panel:has(>.report-empty)>h3{margin:0;font-size:13px}
+.admin-panel:has(>.report-empty)>.dash-note{display:none}
+.report-empty{margin:0;font-size:13px;color:var(--faint)}
+
+/* Menüdeki form düğmeleri (Diğer menüsüne taşınan işlemler) */
+.ui-menu__list form{display:block!important;margin:0}
+.ui-menu__btn{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:8px 10px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:var(--radius-sm);cursor:pointer}
+.ui-menu__btn:hover{background:var(--canvas)}
+.ui-menu__btn strong{font-size:13px;font-weight:600}
+.ui-menu__btn span{font-size:12px;color:var(--muted)}
+.ui-menu__btn.ac-out strong{color:var(--red-ink)}
+.ui-empty--sm{padding:18px 16px;font-size:13px}
+td.ui-empty{text-align:center}
+
+/* Küçük yardımcı sınıflar (satır içi stil yerine) */
+.u-scroll{overflow-x:auto}.u-mt0{margin-top:0!important}.u-m0{margin:0!important}.u-mt{margin-top:14px}.u-mt-sm{margin-top:8px}
+.u-wauto{width:auto!important}.u-pre{white-space:pre-wrap}.u-normal{font-weight:400}.u-nowrap{white-space:nowrap}.u-nowrap-flex{flex-wrap:nowrap!important}
+.u-minh0{min-height:0}.u-start{align-items:start}.u-break{word-break:break-all}
+td.num,th.num,.admin-table .num{text-align:right;font-variant-numeric:tabular-nums}
+/* Dar sütundaki form: alan tam genişlik, düğmeler altında yan yana */
+form.ui-stackform{flex-wrap:wrap}
+form.ui-stackform>select,form.ui-stackform>input{flex:1 1 100%!important;max-width:none}
+
+/* Telefon: üst çubuk sade; başlıktaki menü sağa, bekleyen işler tam genişlik açılır */
+@media(max-width:900px){
+  .admin-user__text,.admin-help-link>span,.admin-logout>span{display:none}
+  .admin-content .admin-actions>.ui-menu>.ui-menu__list{right:0;left:auto}
+  .admin-alerts .ui-menu__list{position:fixed;top:56px;left:12px;right:12px;min-width:0}
+}

@@ -15,8 +15,8 @@
 
 @foreach (var (title, rows, showRequests) in new[] { ("Sektörler", Model.Sectors, true), ("İlçeler", Model.Districts, false) })
 {
-  <div class="admin-panel" style="overflow-x:auto">
-    <h2 style="margin-top:0">@title</h2>
+  <div class="admin-panel u-scroll">
+    <h2 class="u-mt0">@title</h2>
     <table class="admin-table">
       <thead><tr><th>@(showRequests ? "Sektör" : "İlçe")</th><th>Firma</th><th>Telefonlu</th><th>Temas</th><th>Görüşme</th><th>Teklif</th><th>Kazanılan</th><th>Kazanma oranı</th><th>Elenen</th><th>Ciro</th>@if (showRequests) { <th>Google isteği</th><th>İstek / kazanılan</th> }</tr></thead>
       <tbody>

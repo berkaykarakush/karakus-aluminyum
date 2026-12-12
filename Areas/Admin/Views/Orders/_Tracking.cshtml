@@ -7,11 +7,11 @@
     var wa = (phone is null ? "https://wa.me/" : $"https://wa.me/{phone}") + "?text=" + Uri.EscapeDataString(share);
 }
 <div class="admin-panel" id="takip">
-  <div class="admin-actions"><h3 style="margin:0">Müşteri takip sayfası</h3></div>
+  <div class="admin-actions"><h3 class="u-m0">Müşteri takip sayfası</h3></div>
   <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">
     <div style="width:110px;flex:none" aria-label="Takip sayfası QR kodu">@Html.Raw(qr.Svg)</div>
     <div style="flex:1;min-width:240px">
-      <p class="admin-muted" style="margin-top:0">Müşteri bu bağlantıdan sipariş durumunu, tarihleri ve pozları görür; ürünler teslim edildikten sonra doğrudan servis talebi açar. Fiyat ve iç notlar görünmez. Bağlantı müşteri e-postalarında ve teslim tutanağındaki QR kodunda yer alır.</p>
+      <p class="admin-muted u-mt0">Müşteri bu bağlantıdan sipariş durumunu, tarihleri ve pozları görür; ürünler teslim edildikten sonra doğrudan servis talebi açar. Fiyat ve iç notlar görünmez. Bağlantı müşteri e-postalarında ve teslim tutanağındaki QR kodunda yer alır.</p>
       <input readonly value="@qr.Url" aria-label="Takip bağlantısı" onclick="this.select()" style="margin-bottom:8px" id="tracking-url" />
       <div class="admin-actions">
         <button type="button" class="admin-btn admin-btn--secondary" onclick="navigator.clipboard.writeText(document.getElementById('tracking-url').value).then(()=>{this.textContent='Kopyalandı'})">Bağlantıyı kopyala</button>

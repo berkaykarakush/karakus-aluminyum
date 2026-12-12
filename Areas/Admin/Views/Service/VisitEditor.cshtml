@@ -13,7 +13,7 @@
 <h1>Servis formu · @(visit is null ? request.Number : $"{visit.Number} düzenle")</h1>
 <p class="admin-muted">@request.Customer?.Name · @request.Category · @ServiceLabels.Label(request.Warranty)</p>
 <div class="admin-panel">
-  <p style="white-space:pre-wrap"><strong>Bildirilen sorun:</strong> @request.Complaint</p>
+  <p class="u-pre"><strong>Bildirilen sorun:</strong> @request.Complaint</p>
   <form class="admin-form sv-form" method="post" enctype="multipart/form-data" data-visit-form action="@(visit is null ? $"/yonetim/servis/ziyaret/ekle/{request.Id}" : $"/yonetim/servis/ziyaret/duzenle/{visit.Id}")">
     @Html.AntiForgeryToken()
     <div asp-validation-summary="All"></div>

@@ -31,7 +31,7 @@
 </div>
 
 <div class="admin-panel">
-@if (Model.Rows.Count == 0) { <p class="admin-muted">Bu süzgeçte kayıt yok.</p> }
+@if (Model.Rows.Count == 0) { <div class="ui-empty">Bu süzgeçte kayıt yok.</div> }
 else
 {
   <table class="admin-table"><thead><tr><th>Vade</th><th>Açıklama</th><th>Durum</th><th class="num">Tutar</th><th class="num">Ödenen</th><th class="num">Kalan</th><th></th></tr></thead><tbody>

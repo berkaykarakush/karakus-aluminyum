@@ -19,12 +19,12 @@
   <a class="admin-btn admin-btn--secondary" href="/yonetim/isler/turler">İş türleri</a>
 </div>
 <p class="admin-muted">Kartı sürükleyip başka sütuna bırakın (telefonda ◀ ▶ düğmeleri). <strong>Devam ediyor</strong>'a geçen işin başlangıç günü, <strong>Bitti</strong>'ye geçenin bitiş günü yazılır; biten işin ileri tarihli plan kayıtları takvimden kaldırılır. Plan (gün ve personel/ekip) iş kartından verilir ve personel takvimine yazılır.</p>
-<form method="get" class="admin-panel admin-form">
+<form method="get" class="admin-panel admin-form ui-filter">
   <div class="admin-grid">
     <div><label for="siparis">Sipariş (proje)</label><select id="siparis" name="siparis"><option value="">Tüm siparişler</option>@foreach (var o in orders) { <option value="@o.Id" selected="@(f.Order == o.Id)">@o.Text</option> }</select></div>
     <div><label for="tur">İş türü</label><select id="tur" name="tur"><option value="">Tüm işler</option>@foreach (var t in types) { <option value="@t.Id" selected="@(f.Type == t.Id)">@t.Name</option> }</select></div>
     <div><label for="kisi">Personel / ekip</label><select id="kisi" name="kisi"><option value="">Herkes</option>@foreach (var e in employees) { <option value="e@(e.Id)" selected="@(f.Worker == "e" + e.Id)">@e.Name</option> }@foreach (var t in teams) { <option value="t@(t.Id)" selected="@(f.Worker == "t" + t.Id)">@t.Name (ekip)</option> }</select></div>
-    <div style="align-self:end"><button class="admin-btn">Filtrele</button></div>
+    <div><button class="admin-btn admin-btn--secondary">Uygula</button></div>
   </div>
 </form>
 <partial name="_Board" model="Model" view-data="ViewData" />

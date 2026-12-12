@@ -18,7 +18,7 @@
       <div>
         <input type="file" name="logoFile" accept="image/jpeg,image/png,image/webp,image/gif" data-image-preview="logoPreview" aria-label="Logo yükle" />
         <div class="admin-image-hint">Şeffaf arka planlı PNG veya WEBP önerilir. En fazla 8 MB.</div>
-        <p><label><input type="checkbox" name="removeLogo" value="true" style="width:auto" /> Logoyu kaldır (yerine firma adı yazılır)</label></p>
+        <p><label><input class="u-wauto" type="checkbox" name="removeLogo" value="true" /> Logoyu kaldır (yerine firma adı yazılır)</label></p>
       </div>
     </div>
     <div class="admin-grid">
@@ -43,16 +43,16 @@
   </div>
   <div class="admin-panel">
     <h2>Üst ve alt bilgi</h2>
-    <label><input asp-for="HeaderContact" style="width:auto" /> Üst bilgide logonun yanında telefon, e-posta ve web sitesi yazsın</label>
+    <label><input class="u-wauto" asp-for="HeaderContact" /> Üst bilgide logonun yanında telefon, e-posta ve web sitesi yazsın</label>
     <p class="admin-muted" style="margin:10px 0 4px">Alt bilgide gösterilecekler (firma adı her zaman yazar):</p>
     <div class="admin-grid">
-      <label><input asp-for="FooterAddress" style="width:auto" /> Adres</label>
-      <label><input asp-for="FooterPhone" style="width:auto" /> Telefon ve WhatsApp</label>
-      <label><input asp-for="FooterEmail" style="width:auto" /> E-posta</label>
-      <label><input asp-for="FooterWebsite" style="width:auto" /> Web sitesi</label>
-      <label><input asp-for="FooterSocial" style="width:auto" /> Instagram</label>
-      <label><input asp-for="FooterTaxInfo" style="width:auto" /> Vergi bilgisi</label>
-      <label><input asp-for="PageNumbers" style="width:auto" /> Sayfa numarası (Sayfa 1 / 3)</label>
+      <label><input class="u-wauto" asp-for="FooterAddress" /> Adres</label>
+      <label><input class="u-wauto" asp-for="FooterPhone" /> Telefon ve WhatsApp</label>
+      <label><input class="u-wauto" asp-for="FooterEmail" /> E-posta</label>
+      <label><input class="u-wauto" asp-for="FooterWebsite" /> Web sitesi</label>
+      <label><input class="u-wauto" asp-for="FooterSocial" /> Instagram</label>
+      <label><input class="u-wauto" asp-for="FooterTaxInfo" /> Vergi bilgisi</label>
+      <label><input class="u-wauto" asp-for="PageNumbers" /> Sayfa numarası (Sayfa 1 / 3)</label>
     </div>
     <label asp-for="FooterNote">Alt bilgi notu (isteğe bağlı)</label><input asp-for="FooterNote" placeholder="Örn. TSE belgeli üretim · 2 yıl işçilik garantisi" />
   </div>
@@ -60,9 +60,9 @@
     <h2>Filigran</h2>
     <p class="admin-muted">Her basılan sayfanın ortasında çok soluk görünür; belgenin kopyalanmasını zorlaştırır, metnin okunmasını engellemez.</p>
     <div class="admin-grid">
-      <label><input type="radio" name="WatermarkMode" value="@WatermarkModes.None" checked="@(Model.WatermarkMode == WatermarkModes.None)" style="width:auto" /> Filigran yok</label>
-      <label><input type="radio" name="WatermarkMode" value="@WatermarkModes.Logo" checked="@(Model.WatermarkMode == WatermarkModes.Logo)" style="width:auto" /> Logo</label>
-      <label><input type="radio" name="WatermarkMode" value="@WatermarkModes.Text" checked="@(Model.WatermarkMode == WatermarkModes.Text)" style="width:auto" /> Yazı</label>
+      <label><input class="u-wauto" type="radio" name="WatermarkMode" value="@WatermarkModes.None" checked="@(Model.WatermarkMode == WatermarkModes.None)" /> Filigran yok</label>
+      <label><input class="u-wauto" type="radio" name="WatermarkMode" value="@WatermarkModes.Logo" checked="@(Model.WatermarkMode == WatermarkModes.Logo)" /> Logo</label>
+      <label><input class="u-wauto" type="radio" name="WatermarkMode" value="@WatermarkModes.Text" checked="@(Model.WatermarkMode == WatermarkModes.Text)" /> Yazı</label>
     </div>
     <div class="admin-grid">
       <div><label asp-for="WatermarkText">Filigran yazısı (boşsa firma adı)</label><input asp-for="WatermarkText" placeholder="Örn. KARAKUŞ ALÜMİNYUM" /></div>

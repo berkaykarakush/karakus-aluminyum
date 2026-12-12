@@ -12,7 +12,7 @@
 }
 <div class="admin-panel" id="eksikler">
   <div class="admin-actions">
-    <h3 style="margin:0">Eksikler ve kusurlar@(open > 0 ? $" ({open} açık)" : "")</h3>
+    <h3 class="u-m0">Eksikler ve kusurlar@(open > 0 ? $" ({open} açık)" : "")</h3>
     <a class="admin-btn admin-btn--secondary" href="/yonetim/eksikler/ekle/@Model.Id">Ayrıntılı ekle</a>
     @if (items.Count > 0) { <a class="admin-btn admin-btn--secondary" href="/yonetim/eksikler/yazdir/@Model.Id" target="_blank" rel="noopener">Eksik listesi yazdır</a> }
   </div>
@@ -30,10 +30,10 @@
     <div><label for="punch-party">Sorumlu</label><select id="punch-party" name="Responsible">@foreach (var r in PunchLabels.Parties) { <option selected="@(r == "Belirsiz")">@r</option> }</select></div>
     <div><button class="admin-btn">Ekle</button></div>
   </form>
-  @if (items.Count == 0) { <p class="admin-muted">Bu işte kayıtlı eksik veya kusur yok.</p> }
+  @if (items.Count == 0) { <div class="ui-empty ui-empty--sm">Bu işte kayıtlı eksik veya kusur yok.</div> }
   else
   {
-    <div style="overflow-x:auto">
+    <div class="u-scroll">
     <table class="admin-table">
       <thead><tr><th>Poz / yer</th><th>Tür</th><th>Eksik / kusur</th><th>Adet</th><th>Sorumlu</th><th>Bildirim</th><th>Durum</th><th></th></tr></thead>
       <tbody>
@@ -43,13 +43,13 @@
         <tr style="@(isOpen ? "" : "opacity:.65")">
           <td>@PunchController.Where(x, positions)</td>
           <td>@x.Kind<div class="admin-muted">@x.Stage</div></td>
-          <td style="white-space:pre-wrap">@x.Description@if (!string.IsNullOrWhiteSpace(x.Resolution)) { <div class="admin-muted">İşlem: @x.Resolution</div> }</td>
+          <td class="u-pre">@x.Description@if (!string.IsNullOrWhiteSpace(x.Resolution)) { <div class="admin-muted">İşlem: @x.Resolution</div> }</td>
           <td>@x.Quantity</td>
           <td>@x.Responsible</td>
           <td>@D(x.ReportedOn)@if (x.DueOn is not null) { <div class="@(PunchController.IsLate(x, today) ? "or-late" : "admin-muted")">hedef @D(x.DueOn)</div> }</td>
           <td>@PunchLabels.Label(x.Status)@if (x.ResolvedOn is not null) { <div class="admin-muted">@D(x.ResolvedOn)</div> }</td>
           <td>
-            <div class="admin-actions" style="flex-wrap:nowrap">
+            <div class="admin-actions u-nowrap-flex">
             @if (isOpen)
             {
               if (x.Status == PunchStatus.Open)

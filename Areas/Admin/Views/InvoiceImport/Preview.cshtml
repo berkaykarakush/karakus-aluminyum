@@ -41,7 +41,7 @@
         <span><strong>@(d.Number ?? "Numara okunamadı")</strong><small>@d.FileName</small></span>
         <span><strong>@(p.Customer?.Name ?? p.Party.Name ?? "-")</strong><small>@if (d.Error is not null) { @d.Error } else if (p.Customer is not null) { <text>Kayıtlı cari · @p.MatchedBy ile eşleşti</text> } else { <text>Yeni cari açılacak</text> }</small></span>
         <span class="imp-hide-sm"><strong>@(d.Date?.ToString("dd.MM.yyyy") ?? "-")</strong><small>@(d.Error is null ? AccountingLabels.Label(p.Kind) : d.Source)</small></span>
-        <span style="text-align:right">
+        <span class="num">
           @if (d.Error is null) { <strong class="num">@(d.Currency == "TRY" ? M(p.Payable) : p.Payable.ToString("N2", TurkishNumbers.Culture) + " " + d.Currency)</strong> }
           @if (d.Error is not null) { <span class="ui-badge ui-badge--red">Okunamadı</span> }
           else if (p.Duplicate is not null) { <span class="ui-badge">Zaten kayıtlı</span> }
@@ -67,7 +67,7 @@
             <div><label for="no@i">Fatura no</label><input id="no@i" name="items[@i].Number" value="@d.Number" maxlength="40" /></div>
             <div><label for="date@i">Tarih</label><input id="date@i" type="date" name="items[@i].Date" value="@d.Date?.ToString("yyyy-MM-dd")" /></div>
             <div><label for="due@i">Vade</label><input id="due@i" type="date" name="items[@i].DueDate" value="@((d.DueDate ?? d.Date)?.ToString("yyyy-MM-dd"))" /></div>
-            @if (d.Currency != "TRY") { <div><label for="rate@i">Kur (@d.Currency)</label><input id="rate@i" type="number" step="0.0001" min="0" name="items[@i].ExchangeRate" value="@d.ExchangeRate.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></div> }
+            @if (d.Currency != "TRY") { <div><label for="rate@i">Kur (@TurkishNumbers.Unit(d.Currency))</label><input id="rate@i" type="number" step="0.0001" min="0" name="items[@i].ExchangeRate" value="@d.ExchangeRate.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></div> }
           </div>
           <div class="imp-parties">
             @foreach (var (title, party) in new[] { ("Satıcı (faturayı kesen)", d.Supplier), ("Alıcı", d.Buyer) })

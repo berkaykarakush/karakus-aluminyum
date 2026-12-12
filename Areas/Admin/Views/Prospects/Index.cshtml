@@ -33,7 +33,7 @@
       <a class="@(f.Stage == s ? "active" : "")" href="@Url(stage: s, resetStage: true)">@ProspectLabels.Stage(s) <b>@Model.StageCounts.GetValueOrDefault(s)</b></a>
     }
   </nav>
-  <form method="get" class="admin-form" style="margin-top:12px">
+  <form method="get" class="admin-form ui-filter u-mt">
     <div class="admin-grid">
       <div><label for="q">Arama</label><input id="q" name="q" value="@f.Q" placeholder="Firma, telefon, e-posta, yetkili" /></div>
       <div><label for="sector">Sektör</label><select id="sector" name="sector"><option value="">Tüm sektörler</option>@foreach (var s in sectors) { <option value="@s.Value" selected="@(f.Sector?.ToString() == s.Value)">@s.Text</option> }</select></div>
@@ -43,12 +43,12 @@
         @foreach (var (value, text) in new[] { ("", "Hepsi"), ("acik", "Açık (sonuçlanmamış)"), ("takip", "Takibi gelenler"), ("telefon", "Telefonu olanlar"), ("eposta", "E-postası olanlar"), ("web", "Web sitesi olanlar"), ("iletisim-yok", "İletişim kurulmasın") })
         { <option value="@value" selected="@((f.Show ?? "") == value)">@text</option> }
       </select></div>
-      <div style="align-self:end"><button class="admin-btn">Filtrele</button></div>
+      <div><button class="admin-btn admin-btn--secondary">Ara</button></div>
     </div>
   </form>
 </div>
 
-<div class="admin-panel" style="overflow-x:auto">
+<div class="admin-panel u-scroll">
   <p class="admin-muted">@Model.Total firma@(pages > 1 ? $" · sayfa {f.Page}/{pages}" : "")</p>
   <table class="admin-table">
     <thead><tr><th>Firma</th><th>İlçe</th><th>İletişim</th><th>Bağlantılar</th><th>Puan</th><th>Aşama</th><th>Takip</th></tr></thead>
@@ -59,8 +59,8 @@
       <tr style="@(x.DoNotContact ? "opacity:.5" : null)">
         <td><a href="/yonetim/crm/firmalar/@x.Id"><strong>@x.Name</strong></a><br /><small class="admin-muted">@(x.Sector?.Name ?? "Sektör yok")@(x.CustomerId is null ? "" : " · müşteri")</small></td>
         <td>@x.District</td>
-        <td style="white-space:nowrap">@if (x.Phone is not null) { <a href="tel:@x.Phone">@x.Phone</a><br /> }@if (x.Email is not null) { <a href="mailto:@x.Email">@x.Email</a> }</td>
-        <td style="white-space:nowrap">
+        <td class="u-nowrap">@if (x.Phone is not null) { <a href="tel:@x.Phone">@x.Phone</a><br /> }@if (x.Email is not null) { <a href="mailto:@x.Email">@x.Email</a> }</td>
+        <td class="u-nowrap">
           @if (x.Website is not null) { <a href="@x.Website" target="_blank" rel="noopener noreferrer">Web</a> }
           @if (x.GoogleMapsUrl is not null) { <a href="@x.GoogleMapsUrl" target="_blank" rel="noopener noreferrer">Harita</a> }
           @if (x.Instagram is not null) { <a href="@x.Instagram" target="_blank" rel="noopener noreferrer">Instagram</a> }
@@ -73,12 +73,12 @@
         <td style="@(x.NextFollowUp <= today ? "color:#a52b2b;font-weight:700" : null)">@x.NextFollowUp?.ToString("dd.MM.yyyy")</td>
       </tr>
     }
-    @if (Model.Items.Count == 0) { <tr><td colspan="7">Kayıt yok. <a href="/yonetim/crm/firmalar/tarama">Sektör taraması başlatın</a> veya firma ekleyin.</td></tr> }
+    @if (Model.Items.Count == 0) { <tr><td colspan="7" class="ui-empty ui-empty--sm">Kayıt yok. <a href="/yonetim/crm/firmalar/tarama">Sektör taraması başlatın</a> veya firma ekleyin.</td></tr> }
     </tbody>
   </table>
   @if (pages > 1)
   {
-    <div class="admin-actions" style="margin-top:12px">
+    <div class="admin-actions u-mt">
       @if (f.Page > 1) { <a class="admin-btn admin-btn--secondary" href="@Url(page: f.Page - 1)">← Önceki</a> }
       @if (f.Page < pages) { <a class="admin-btn admin-btn--secondary" href="@Url(page: f.Page + 1)">Sonraki →</a> }
     </div>

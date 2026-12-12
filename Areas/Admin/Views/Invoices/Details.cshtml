@@ -32,6 +32,10 @@
       {
         <form method="post" action="/yonetim/muhasebe/faturalar/taslaga-al/@Model.Id" onsubmit="return confirm('Fatura düzenlemek için taslağa alınsın mı? Stok hareketleri ve tahsilat/ödeme eşleşmeleri kaldırılır; kaydedip yeniden onaylayınca numarası korunur.')">@Html.AntiForgeryToken()<button class="ui-menu__btn"><strong>Düzenle (taslağa al)</strong><span>Onaylı faturayı değiştirmek için</span></button></form>
       }
+      @if (Model.Status == InvoiceStatus.Approved && Model.Allocations.Count == 0)
+      {
+        <form method="post" action="/yonetim/muhasebe/faturalar/iptal/@Model.Id" onsubmit="const r=prompt('İptal gerekçesi');if(!r||!r.trim())return false;this.reason.value=r.trim();return true;">@Html.AntiForgeryToken()<input type="hidden" name="reason" /><button class="ui-menu__btn ac-out"><strong>Faturayı iptal et</strong><span>Gerekçe sorulur; kayıt silinmez</span></button></form>
+      }
       <form method="post" action="/yonetim/muhasebe/faturalar/sil/@Model.Id" onsubmit="return confirm('@(Model.Status == InvoiceStatus.Draft ? "Taslak" : "Fatura; stok hareketleri ve ödeme eşleşmeleriyle birlikte") çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.@(string.IsNullOrWhiteSpace(Model.EDocumentNumber) ? "" : " Entegratörde kesilen e-belge ayrıca iptal edilmelidir.")')">@Html.AntiForgeryToken()<button class="ui-menu__btn ac-out"><strong>Sil</strong><span>Çöp kutusuna taşınır</span></button></form>
     </div>
   </details>
@@ -43,12 +47,12 @@
     <div><span class="admin-muted">Cari</span><br /><a href="/yonetim/muhasebe/cariler/@Model.CustomerId">@Model.Customer?.Name</a></div>
     <div><span class="admin-muted">Tarih</span><br />@Model.Date.ToString("dd.MM.yyyy")</div>
     <div><span class="admin-muted">Vade</span><br />@Model.DueDate.ToString("dd.MM.yyyy")</div>
-    <div><span class="admin-muted">Para birimi</span><br />@Model.Currency@(Model.Currency == "TRY" ? "" : " · kur " + Model.ExchangeRate.ToString("0.####", TurkishNumbers.Culture))</div>
+    <div><span class="admin-muted">Para birimi</span><br />@TurkishNumbers.Unit(Model.Currency)@(Model.Currency == "TRY" ? "" : " · kur " + Model.ExchangeRate.ToString("0.####", TurkishNumbers.Culture))</div>
   </div>
-  @if (Model.Status == InvoiceStatus.Cancelled) { <p class="wd-errors" style="margin-top:12px">İptal gerekçesi: @Model.CancelReason</p> }
+  @if (Model.Status == InvoiceStatus.Cancelled) { <p class="wd-errors u-mt">İptal gerekçesi: @Model.CancelReason</p> }
   @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="admin-muted" style="white-space:pre-wrap;margin:12px 0 0">@Model.Notes</p> }
 </div>
-<div class="admin-panel" style="overflow-x:auto">
+<div class="admin-panel u-scroll">
   <table class="admin-table">
     <thead><tr><th>Açıklama</th><th>Miktar</th><th>Birim fiyat</th><th>İsk.</th><th>Net</th><th>KDV</th><th>Tevkifat</th></tr></thead>
     <tbody>
@@ -59,11 +63,11 @@
     </tbody>
   </table>
   <dl class="inv-totals">
-    <dt>İskonto</dt><dd>@Model.DiscountTotal.ToString("N2", TurkishNumbers.Culture) @Model.Currency</dd>
-    <dt>Matrah</dt><dd>@Model.Net.ToString("N2", TurkishNumbers.Culture) @Model.Currency</dd>
-    <dt>KDV</dt><dd>@Model.VatTotal.ToString("N2", TurkishNumbers.Culture) @Model.Currency</dd>
-    @if (Model.WithholdingTotal > 0) { <dt>Tevkifat</dt><dd>-@Model.WithholdingTotal.ToString("N2", TurkishNumbers.Culture) @Model.Currency</dd> }
-    <dt>Ödenecek</dt><dd><strong>@Model.Payable.ToString("N2", TurkishNumbers.Culture) @Model.Currency</strong></dd>
+    <dt>İskonto</dt><dd>@Model.DiscountTotal.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</dd>
+    <dt>Matrah</dt><dd>@Model.Net.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</dd>
+    <dt>KDV</dt><dd>@Model.VatTotal.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</dd>
+    @if (Model.WithholdingTotal > 0) { <dt>Tevkifat</dt><dd>-@Model.WithholdingTotal.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</dd> }
+    <dt>Ödenecek</dt><dd><strong>@Model.Payable.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</strong></dd>
     @if (Model.Currency != "TRY") { <dt>TL karşılığı</dt><dd>@TurkishNumbers.Money(Model.PayableTry)</dd> }
     @if (Model.Status == InvoiceStatus.Approved) { <dt>Kapanan</dt><dd>@TurkishNumbers.Money(paid)</dd><dt>Kalan</dt><dd><strong>@TurkishNumbers.Money(left)</strong></dd> }
   </dl>
@@ -100,7 +104,7 @@
   <div class="admin-panel">
     <h2>Proje</h2>
     <p class="admin-muted">Fatura seçilen projenin analizine yazılır. Tutarları ve resmi kaydı değiştirmez.</p>
-    <form class="admin-actions" method="post" action="/yonetim/muhasebe/faturalar/proje/@Model.Id">@Html.AntiForgeryToken()<select name="projectId" aria-label="Proje"><option value="">Projesiz</option>@foreach (var p in (List<CostProjectOption>)ViewBag.Projects) { <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Name</option> }</select><button class="admin-btn">Kaydet</button>@if (Model.ProjectId is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/projeler/detay/@Model.ProjectId">Proje analizi</a> }</form>
+    <form class="admin-actions ui-stackform" method="post" action="/yonetim/muhasebe/faturalar/proje/@Model.Id">@Html.AntiForgeryToken()<select name="projectId" aria-label="Proje"><option value="">Projesiz</option>@foreach (var p in (List<CostProjectOption>)ViewBag.Projects) { <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Name</option> }</select><button class="admin-btn">Kaydet</button>@if (Model.ProjectId is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/projeler/detay/@Model.ProjectId">Proje analizi</a> }</form>
   </div>
 }
 @if (Model.Status == InvoiceStatus.Approved)
@@ -108,12 +112,7 @@
   <div class="admin-panel">
     <h2>e-Belge</h2>
     <p class="admin-muted">Bu kayıt iç muhasebe içindir. Resmi e-Fatura veya e-Arşiv entegratörünüzde kesilir; numarasını buraya yazabilirsiniz.</p>
-    <form class="admin-actions" method="post" action="/yonetim/muhasebe/faturalar/e-belge/@Model.Id">@Html.AntiForgeryToken()<input name="number" value="@Model.EDocumentNumber" aria-label="e-Belge numarası" placeholder="e-Belge numarası" /><button class="admin-btn">Kaydet</button></form>
-  </div>
-  <div class="admin-panel">
-    <h2>İptal</h2>
-    @if (Model.Allocations.Count > 0) { <p class="admin-muted">Bağlı tahsilat veya ödeme varken iptal edilemez; önce onları iptal edin.</p> }
-    else { <form class="admin-actions" method="post" action="/yonetim/muhasebe/faturalar/iptal/@Model.Id" onsubmit="return confirm('Fatura iptal edilsin mi?')">@Html.AntiForgeryToken()<input name="reason" required placeholder="İptal gerekçesi" aria-label="İptal gerekçesi" /><button class="admin-btn admin-btn--danger">Faturayı iptal et</button></form> }
+    <form class="admin-actions ui-stackform" method="post" action="/yonetim/muhasebe/faturalar/e-belge/@Model.Id">@Html.AntiForgeryToken()<input name="number" value="@Model.EDocumentNumber" aria-label="e-Belge numarası" placeholder="e-Belge numarası" /><button class="admin-btn">Kaydet</button></form>
   </div>
 }
 </aside>

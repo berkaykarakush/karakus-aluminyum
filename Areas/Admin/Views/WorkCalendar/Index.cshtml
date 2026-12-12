@@ -36,14 +36,14 @@
 }
 else
 {
-  <div class="admin-panel" style="overflow-x:auto">
+  <div class="admin-panel u-scroll">
     <table class="wc-grid">
       <thead><tr><th class="wc-name">Personel / ekip</th>@foreach (var d in days) { <th class="@(d == today ? "is-today" : "") @(d.DayOfWeek == DayOfWeek.Sunday ? "is-sunday" : "")">@d.ToString("ddd dd.MM", culture)</th> }</tr></thead>
       <tbody>
       @foreach (var e in rows)
       {
         <tr>
-          <th class="wc-name" scope="row">@e.Name@if (!string.IsNullOrWhiteSpace(e.Sub)) { <div class="admin-muted" style="font-weight:400">@e.Sub</div> }</th>
+          <th class="wc-name" scope="row">@e.Name@if (!string.IsNullOrWhiteSpace(e.Sub)) { <div class="admin-muted u-normal">@e.Sub</div> }</th>
           @foreach (var d in days)
           {
             var cell = logs.Where(x => e.Match(x) && x.Date == d).ToList();
@@ -66,11 +66,11 @@ else
   </div>
   @if (week.Count > 0)
   {
-    <div class="admin-panel" style="overflow-x:auto">
-      <h3 style="margin-top:0">Bu haftanın özeti</h3>
+    <div class="admin-panel u-scroll">
+      <h3 class="u-mt0">Bu haftanın özeti</h3>
       <table class="admin-table">
-        <thead><tr><th>İş</th><th style="text-align:right">Gerçekleşen adam-gün</th><th style="text-align:right">Planlanan</th><th>Kişi</th><th>Gün</th></tr></thead>
-        <tbody>@foreach (var p in week) { <tr><td>@if (p.Url is not null) { <a href="@p.Url">@p.Label</a> } else { @p.Label }</td><td style="text-align:right">@p.ManDays.ToString("0.##", culture)</td><td style="text-align:right">@p.PlannedManDays.ToString("0.##", culture)</td><td>@p.People</td><td>@p.WorkDays</td></tr> }</tbody>
+        <thead><tr><th>İş</th><th class="num">Gerçekleşen adam-gün</th><th class="num">Planlanan</th><th>Kişi</th><th>Gün</th></tr></thead>
+        <tbody>@foreach (var p in week) { <tr><td>@if (p.Url is not null) { <a href="@p.Url">@p.Label</a> } else { @p.Label }</td><td class="num">@p.ManDays.ToString("0.##", culture)</td><td class="num">@p.PlannedManDays.ToString("0.##", culture)</td><td>@p.People</td><td>@p.WorkDays</td></tr> }</tbody>
       </table>
     </div>
   }

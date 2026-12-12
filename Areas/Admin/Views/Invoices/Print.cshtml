@@ -18,10 +18,10 @@
 @foreach (var x in Model.Lines.OrderBy(l => l.SortOrder)) { <tr><td>@x.Description</td><td class="num">@x.Quantity.ToString("0.###", TurkishNumbers.Culture) @x.Unit</td><td class="num">@x.UnitPrice.ToString("N2", TurkishNumbers.Culture)</td><td class="num">@x.DiscountRate.ToString("0.##")</td><td class="num">@x.VatRate.ToString("0.##")</td><td class="num">@x.Net.ToString("N2", TurkishNumbers.Culture)</td></tr> }
 </tbody></table>
 <table class="totals"><tbody>
-<tr><td>Matrah</td><td class="num">@Model.Net.ToString("N2", TurkishNumbers.Culture) @Model.Currency</td></tr>
-<tr><td>KDV</td><td class="num">@Model.VatTotal.ToString("N2", TurkishNumbers.Culture) @Model.Currency</td></tr>
-@if (Model.WithholdingTotal > 0) { <tr><td>Tevkifat</td><td class="num">-@Model.WithholdingTotal.ToString("N2", TurkishNumbers.Culture) @Model.Currency</td></tr> }
-<tr><td><strong>Ödenecek</strong></td><td class="num"><strong>@Model.Payable.ToString("N2", TurkishNumbers.Culture) @Model.Currency</strong></td></tr>
+<tr><td>Matrah</td><td class="num">@Model.Net.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</td></tr>
+<tr><td>KDV</td><td class="num">@Model.VatTotal.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</td></tr>
+@if (Model.WithholdingTotal > 0) { <tr><td>Tevkifat</td><td class="num">-@Model.WithholdingTotal.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</td></tr> }
+<tr><td><strong>Ödenecek</strong></td><td class="num"><strong>@Model.Payable.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(Model.Currency)</strong></td></tr>
 </tbody></table>
 <div class="note">Bu çıktı iç takip içindir, resmi fatura yerine geçmez.</div>
 </body></html>

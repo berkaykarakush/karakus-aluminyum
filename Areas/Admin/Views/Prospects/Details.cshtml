@@ -26,9 +26,9 @@
 
 @if (Model.DoNotContact) { <p class="notice" style="background:#fbecec;border-color:#a52b2b;color:#7a1f1f">Bu firma iletişim kurulmasını istemedi.</p> }
 
-<div class="admin-grid" style="align-items:start">
+<div class="admin-grid u-start">
   <div class="admin-panel">
-    <h2 style="margin-top:0">Görüşmeler</h2>
+    <h2 class="u-mt0">Görüşmeler</h2>
     <form class="admin-form" method="post" action="/yonetim/crm/firmalar/@Model.Id/gorusme">
       @Html.AntiForgeryToken()
       <div class="admin-grid">
@@ -36,9 +36,9 @@
         <div><label for="nextFollowUp">Sonraki takip</label><input id="nextFollowUp" name="nextFollowUp" type="date" /><p class="admin-muted" style="margin:4px 0 0">Boş bırakılırsa aşamaya göre yazılır: ulaşılamadı 2 gün, iletişim 3, görüşme 5, teklif 7 gün sonra.@(Model.NextFollowUp is DateOnly current ? $" Şu anki takip: {current:dd.MM.yyyy}." : "")</p></div>
       </div>
       <label for="text">Not</label><textarea id="text" name="text" rows="3" maxlength="1000" required placeholder="Kimle görüşüldü, ne konuşuldu, ne istendi?"></textarea>
-      <div class="admin-actions" style="margin-top:8px"><button class="admin-btn">Görüşmeyi kaydet</button></div>
+      <div class="admin-actions u-mt-sm"><button class="admin-btn">Görüşmeyi kaydet</button></div>
     </form>
-    <form method="post" action="/yonetim/crm/firmalar/@Model.Id/gorusme" style="margin-top:6px">@Html.AntiForgeryToken()<input type="hidden" name="kind" value="@ProspectActivityKind.NoAnswer" /><button class="admin-btn admin-btn--secondary" title="Not gerekmez; 2 gün sonra arama listesine yeniden gelir">Aradım, ulaşılamadı</button></form>
+    <form class="u-mt-sm" method="post" action="/yonetim/crm/firmalar/@Model.Id/gorusme">@Html.AntiForgeryToken()<input type="hidden" name="kind" value="@ProspectActivityKind.NoAnswer" /><button class="admin-btn admin-btn--secondary" title="Not gerekmez; 2 gün sonra arama listesine yeniden gelir">Aradım, ulaşılamadı</button></form>
     @foreach (var a in Model.Activities)
     {
       <div style="padding:10px 0;border-top:1px solid #e3e7ea">
@@ -46,11 +46,11 @@
         <p style="margin:4px 0 0;white-space:pre-wrap">@a.Text</p>
       </div>
     }
-    @if (Model.Activities.Count == 0) { <p class="admin-muted">Henüz görüşme kaydı yok.</p> }
+    @if (Model.Activities.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz görüşme kaydı yok.</div> }
   </div>
 
   <div class="admin-panel">
-    <h2 style="margin-top:0">Bağlantılar</h2>
+    <h2 class="u-mt0">Bağlantılar</h2>
     <div class="admin-actions" style="flex-wrap:wrap;gap:8px">
       @if (Model.Phone is not null) { <a class="admin-btn admin-btn--secondary" href="tel:@Model.Phone">Ara: @Model.Phone</a> }
       @if (Model.Email is not null) { <a class="admin-btn admin-btn--secondary" href="mailto:@Model.Email">@Model.Email</a> }
@@ -71,7 +71,7 @@
         </div>
       </form>
     }
-    <p class="admin-muted" style="margin-top:12px">
+    <p class="admin-muted u-mt">
       Kaynak: @ProspectSources.Label(Model.Source) · Eklenme: @Model.CreatedUtc.AddHours(3).ToString("dd.MM.yyyy")
       @if (Model.Rating is double r) { <text> · Google puanı: @r.ToString("0.0") (@Model.RatingCount yorum)</text> }
       @if (Model.LastSeenUtc is DateTime seen) { <text> · Son taramada görüldü: @seen.AddHours(3).ToString("dd.MM.yyyy")</text> }
@@ -82,11 +82,11 @@
 </div>
 
 <div class="admin-panel">
-  <h2 style="margin-top:0">Firma bilgileri</h2>
+  <h2 class="u-mt0">Firma bilgileri</h2>
   <form class="admin-form" method="post" action="/yonetim/crm/firmalar/@Model.Id">
     @Html.AntiForgeryToken()
     <partial name="_Form" model="Model" />
     <div class="admin-actions"><button class="admin-btn" type="submit">Kaydet</button></div>
   </form>
-  <form method="post" action="/yonetim/crm/firmalar/@Model.Id/sil" style="margin-top:16px" onsubmit="return confirm('Firma ve görüşme kayıtları silinsin mi? Firma istemediyse silmek yerine &quot;İletişim kurulmasın&quot; işaretleyin.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Firmayı sil</button></form>
+  <form class="u-mt" method="post" action="/yonetim/crm/firmalar/@Model.Id/sil" onsubmit="return confirm('Firma ve görüşme kayıtları silinsin mi? Firma istemediyse silmek yerine &quot;İletişim kurulmasın&quot; işaretleyin.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Firmayı sil</button></form>
 </div>

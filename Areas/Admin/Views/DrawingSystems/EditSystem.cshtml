@@ -113,8 +113,8 @@
     </div>
     <h2 id="malzemeler">Malzemeler (seri kataloğu)</h2>
     <p class="admin-muted">Siparişin metrajı ve stoktan düşme bu satırlarla yapılır: miktar = hesap esası × katsayı. Profil ve donanım esaslarında adı çizimdeki gibi yazın (@string.Join(", ", keys)). Stok kartlarını Muhasebe › Ürünler'den ekleyin.</p>
-    @if (products.Count == 0) { <p class="admin-muted">Henüz stoklu ürün kartı yok.</p> }
-    <div style="overflow-x:auto">
+    @if (products.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz stoklu ürün kartı yok.</div> }
+    <div class="u-scroll">
       <table class="admin-table" id="material-rules">
         <thead><tr><th>Stok kartı</th><th>Hesap esası</th><th>Profil / donanım adı</th><th>Katsayı</th><th></th></tr></thead>
         <tbody>
@@ -135,12 +135,12 @@
     <datalist id="material-keys">@foreach (var k in keys) { <option value="@k"></option> }</datalist>
     <p><button type="button" class="admin-btn admin-btn--secondary" id="add-rule">Satır ekle</button></p>
 
-    <p><label><input asp-for="IsActive" type="checkbox" style="width:auto" /> Aktif</label></p>
+    <p><label><input class="u-wauto" asp-for="IsActive" type="checkbox" /> Aktif</label></p>
     <div class="admin-actions"><button class="admin-btn" type="submit">Kaydet</button><a href="/yonetim/cizim/sistemler">İptal</a></div>
   </form>
   @if (editing)
   {
-    <form method="post" action="/yonetim/cizim/sistemler/ornek-malzeme/@Model.Id" class="admin-actions" style="margin-top:12px" onsubmit="return confirm('Bu sistemin profil ve donanımları için örnek stok kartları ve tahmini kurallar oluşturulsun mu? Kaydedilmemiş değişiklikler kaybolur.')">
+    <form method="post" action="/yonetim/cizim/sistemler/ornek-malzeme/@Model.Id" class="admin-actions u-mt" onsubmit="return confirm('Bu sistemin profil ve donanımları için örnek stok kartları ve tahmini kurallar oluşturulsun mu? Kaydedilmemiş değişiklikler kaybolur.')">
       @Html.AntiForgeryToken()
       <button class="admin-btn admin-btn--secondary">Örnek malzeme kurallarını oluştur</button>
       <span class="admin-muted">Eksik profil ve donanımlar için "(örnek)" etiketli stok kartı ve tahmini katsayı ekler.</span>

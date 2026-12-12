@@ -13,7 +13,7 @@
     <input name="firma" placeholder="Belirli bir firma için: kapakta görünecek firma adı" maxlength="160" style="flex:1;min-width:240px;padding:9px 11px;border:1px solid #cfd5d9;border-radius:8px" aria-label="Kapaktaki firma adı" />
     <button class="admin-btn admin-btn--secondary" type="submit">Bu firmaya hazırla</button>
   </form>
-  <div style="overflow-x:auto">
+  <div class="u-scroll">
   <table class="admin-table">
     <thead><tr><th>Sıra</th><th>Bölüm</th><th>Başlık</th><th>Durum</th><th>İşlem</th></tr></thead>
     <tbody>
@@ -21,7 +21,7 @@
     {
       var x = Model[i];
       <tr style="@(x.IsActive ? null : "opacity:.55")">
-        <td style="white-space:nowrap">
+        <td class="u-nowrap">
           <form method="post" action="/yonetim/sunum/tasi/@x.Id" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="direction" value="-1" /><button class="admin-btn admin-btn--secondary" disabled="@(i == 0)" aria-label="Yukarı taşı" title="Yukarı taşı">↑</button></form>
           <form method="post" action="/yonetim/sunum/tasi/@x.Id" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="direction" value="1" /><button class="admin-btn admin-btn--secondary" disabled="@(i == Model.Count - 1)" aria-label="Aşağı taşı" title="Aşağı taşı">↓</button></form>
         </td>
@@ -38,10 +38,10 @@
     </tbody>
   </table>
   </div>
-  @if (Model.Count == 0) { <p class="admin-muted">Sunumda bölüm yok. Aşağıdan bölüm ekleyin veya varsayılan içeriği yükleyin.</p> }
+  @if (Model.Count == 0) { <div class="ui-empty">Sunumda bölüm yok. Aşağıdan bölüm ekleyin veya varsayılan içeriği yükleyin.</div> }
 
-  <form class="admin-actions" method="get" action="/yonetim/sunum/ekle" style="margin-top:18px">
-    <label for="tur" style="margin:0">Yeni bölüm</label>
+  <form class="admin-actions u-mt" method="get" action="/yonetim/sunum/ekle">
+    <label class="u-m0" for="tur">Yeni bölüm</label>
     <select id="tur" name="tur" style="padding:9px 11px;border:1px solid #cfd5d9;border-radius:8px">
       @foreach (var kind in PresentationKinds.All) { <option value="@kind" selected="@(kind == PresentationKinds.Text)">@PresentationKinds.Label(kind)</option> }
     </select>
@@ -49,6 +49,6 @@
   </form>
   @if (User.IsInRole("Admin"))
   {
-    <form method="post" action="/yonetim/sunum/varsayilan" style="margin-top:18px" onsubmit="return confirm('Tüm bölümler silinip varsayılan sunum içeriği yüklenecek. Devam edilsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Varsayılan içeriğe dön</button></form>
+    <form class="u-mt" method="post" action="/yonetim/sunum/varsayilan" onsubmit="return confirm('Tüm bölümler silinip varsayılan sunum içeriği yüklenecek. Devam edilsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Varsayılan içeriğe dön</button></form>
   }
 </div>

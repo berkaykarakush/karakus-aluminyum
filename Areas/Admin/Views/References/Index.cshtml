@@ -1,7 +1,7 @@
 @model List<KarakusAluminyum.Web.Models.ClientReference>
 @{ ViewData["Title"] = "Referanslar"; }
 <div class="admin-actions"><h1>Referanslar</h1><a class="admin-btn" href="/yonetim/referanslar/ekle">+ Yeni referans</a></div>
-<div class="admin-panel" style="overflow-x:auto">
+<div class="admin-panel u-scroll">
   <p class="admin-muted">Yayında olan logolar ana sayfada ve Hakkımızda sayfasında kayan şerit olarak görünür. 5'ten az logo varsa şerit kaymaz, logolar ortalanır. Yüklenen logoların zemini kaldırılır ve siyaha çevrilir. Müşteri logosunu yayımlamadan önce firmanın iznini alın.</p>
   <table class="admin-table">
     <thead><tr><th>Logo</th><th>Firma</th><th>Web sitesi</th><th>Sıra</th><th>Durum</th><th>İşlem</th></tr></thead>
@@ -22,5 +22,5 @@
     }
     </tbody>
   </table>
-  @if (Model.Count == 0) { <p class="admin-muted">Henüz referans yok. Eklenene kadar sitede bu bölüm görünmez.</p> }
+  @if (Model.Count == 0) { <div class="ui-empty">Henüz referans yok. Eklenene kadar sitede bu bölüm görünmez.</div> }
 </div>

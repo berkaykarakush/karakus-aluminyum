@@ -75,7 +75,7 @@
   <div>
     <div class="admin-panel"><div class="ac-panel-head"><h2>Hesaplar</h2><a href="/yonetim/muhasebe/kasa-banka">Tümü</a></div>
       <ul class="ac-accounts">
-      @foreach (var x in Model.Accounts) { <li><span><a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.Account.Id">@x.Account.Name</a><span class="ac-sub">@AccountingLabels.Label(x.Account.Kind)</span></span><strong class="num @(x.Balance < 0 ? "ac-out" : "")">@x.Balance.ToString("N2", TurkishNumbers.Culture) @x.Account.Currency</strong></li> }
+      @foreach (var x in Model.Accounts) { <li><span><a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.Account.Id">@x.Account.Name</a><span class="ac-sub">@AccountingLabels.Label(x.Account.Kind)</span></span><strong class="num @(x.Balance < 0 ? "ac-out" : "")">@x.Balance.ToString("N2", TurkishNumbers.Culture) @TurkishNumbers.Unit(x.Account.Currency)</strong></li> }
       </ul>
       @if (Model.Accounts.Count == 0) { <p class="admin-muted">Hesap yok. <a href="/yonetim/muhasebe/kasa-banka/hesap/ekle">Hesap ekleyin</a>.</p> }
     </div>

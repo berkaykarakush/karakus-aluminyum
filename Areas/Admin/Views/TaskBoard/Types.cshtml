@@ -13,16 +13,16 @@
   var isNew = t.Id == 0;
   <form class="admin-panel admin-form" method="post" action="/yonetim/isler/turler">
     @Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="sortOrder" value="@t.SortOrder" />
-    @if (isNew) { <h2 style="margin-top:0">Yeni iş türü</h2> }
+    @if (isNew) { <h2 class="u-mt0">Yeni iş türü</h2> }
     <div class="admin-grid">
       <div><label>Ad</label><input name="name" value="@t.Name" maxlength="120" required placeholder="Örn. Sineklik montajı" /></div>
       <div><label>Takvimde</label><select name="activity">@foreach (var a in WorkActivities.All) { <option value="@a" selected="@(t.Activity == a)">@WorkActivities.Label(a)</option> }</select></div>
       <div><label>Tahmini süre (gün)</label><input name="defaultDays" type="number" step="0.25" min="0.25" max="60" value="@Day(t.DefaultDays)" /></div>
-      @if (!isNew) { <div style="align-self:end"><label style="font-weight:400"><input type="checkbox" name="isActive" value="true" checked="@t.IsActive" style="width:auto" /> Kullanımda</label>@if (counts.TryGetValue(t.Id, out var c)) { <small class="admin-muted"> · @c iş</small> }</div> }
+      @if (!isNew) { <div style="align-self:end"><label class="u-normal"><input class="u-wauto" type="checkbox" name="isActive" value="true" checked="@t.IsActive" /> Kullanımda</label>@if (counts.TryGetValue(t.Id, out var c)) { <small class="admin-muted"> · @c iş</small> }</div> }
     </div>
     <div class="admin-actions" style="flex-wrap:wrap;gap:12px">
       <span class="admin-muted">Ürünler:</span>
-      @foreach (var cat in ProductCategories.All) { <label style="font-weight:400"><input type="checkbox" name="categories" value="@cat" checked="@t.CategoryList.Contains(cat)" style="width:auto" /> @ProductCategories.Label(cat)</label> }
+      @foreach (var cat in ProductCategories.All) { <label class="u-normal"><input class="u-wauto" type="checkbox" name="categories" value="@cat" checked="@t.CategoryList.Contains(cat)" /> @ProductCategories.Label(cat)</label> }
       <button class="admin-btn">@(isNew ? "Ekle" : "Kaydet")</button>
     </div>
   </form>
