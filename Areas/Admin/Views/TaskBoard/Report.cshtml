@@ -11,35 +11,35 @@
   <div style="align-self:end"><button class="admin-btn">Göster</button></div>
 </div></form>
 <p class="admin-muted">Aralıkta takvim kaydı olan, aralıkta biten veya bugün itibarıyla geciken işler. Adam-gün personel takviminden gelir (bugüne kadar gerçekleşen; sonrası plan). Süre: işin başladığı günden bittiği güne takvim günü. Gecikme: plandaki bitişe göre (+ geç, − erken).</p>
-<div class="admin-panel" style="overflow-x:auto">
-  <h2 style="margin-top:0">İş türüne göre</h2>
+<div class="admin-panel u-scroll">
+  <h2 class="u-mt0">İş türüne göre</h2>
   <table class="admin-table">
     <thead><tr><th>İş türü</th><th>İş</th><th>Biten</th><th>Açık</th><th>Geciken</th><th>Adam-gün</th><th>Plan adam-gün</th><th>Ort. süre (gün)</th><th>Ort. plan (gün)</th><th>Ort. gecikme (gün)</th></tr></thead>
     <tbody>
     @foreach (var r in Model.Types) { <tr><td>@r.Name</td><td>@r.Total</td><td>@r.Done</td><td>@r.Open</td><td style="@(r.Late > 0 ? "color:#a52b2b;font-weight:700" : null)">@r.Late</td><td>@N(r.ManDays)</td><td>@N(r.PlannedManDays)</td><td>@D(r.AvgActualDays)</td><td>@D(r.AvgPlannedDays)</td><td>@D(r.AvgDelayDays)</td></tr> }
-    @if (Model.Types.Count == 0) { <tr><td colspan="10">Bu aralıkta iş yok.</td></tr> }
+    @if (Model.Types.Count == 0) { <tr><td colspan="10" class="ui-empty ui-empty--sm">Bu aralıkta iş yok.</td></tr> }
     </tbody>
   </table>
 </div>
-<div class="admin-panel" style="overflow-x:auto">
-  <h2 style="margin-top:0">Projeye (siparişe) göre</h2>
+<div class="admin-panel u-scroll">
+  <h2 class="u-mt0">Projeye (siparişe) göre</h2>
   <table class="admin-table">
     <thead><tr><th>Sipariş</th><th>Müşteri</th><th>İş</th><th>Biten</th><th>Geciken</th><th>Adam-gün</th><th>Plan adam-gün</th><th>Son biten</th></tr></thead>
     <tbody>
     @foreach (var r in Model.Orders) { <tr><td><a href="/yonetim/siparisler/detay/@r.OrderId#isler">@r.OrderNumber</a><br /><small class="admin-muted">@r.Title</small></td><td>@r.Customer</td><td>@r.Total</td><td>@r.Done</td><td style="@(r.Late > 0 ? "color:#a52b2b;font-weight:700" : null)">@r.Late</td><td>@N(r.ManDays)</td><td>@N(r.PlannedManDays)</td><td>@r.LastDone?.ToString("dd.MM.yyyy")</td></tr> }
-    @if (Model.Orders.Count == 0) { <tr><td colspan="8">Bu aralıkta iş yok.</td></tr> }
+    @if (Model.Orders.Count == 0) { <tr><td colspan="8" class="ui-empty ui-empty--sm">Bu aralıkta iş yok.</td></tr> }
     </tbody>
   </table>
 </div>
-<div class="admin-grid" style="align-items:start">
+<div class="admin-grid u-start">
   <div class="admin-panel">
-    <h2 style="margin-top:0">Geciken işler</h2>
+    <h2 class="u-mt0">Geciken işler</h2>
     <ul>@foreach (var t in Model.Late) { <li><a href="/yonetim/isler/@t.Id">@t.Title</a> · @t.ProductionOrder?.OrderNumber · plan bitişi @t.PlannedEnd?.ToString("dd.MM.yyyy")</li> }</ul>
-    @if (Model.Late.Count == 0) { <p class="admin-muted">Geciken iş yok.</p> }
+    @if (Model.Late.Count == 0) { <div class="ui-empty ui-empty--sm">Geciken iş yok.</div> }
   </div>
   <div class="admin-panel">
-    <h2 style="margin-top:0">Aralıkta biten işler</h2>
+    <h2 class="u-mt0">Aralıkta biten işler</h2>
     <ul>@foreach (var t in Model.Finished) { <li><a href="/yonetim/isler/@t.Id">@t.Title</a> · @t.ProductionOrder?.OrderNumber · @t.DoneOn?.ToString("dd.MM.yyyy")@(t.ActualDays is int a ? $" · {a} gün" : "")@(t.DelayDays is int d && d > 0 ? $" · {d} gün geç" : "")</li> }</ul>
-    @if (Model.Finished.Count == 0) { <p class="admin-muted">Bu aralıkta biten iş yok.</p> }
+    @if (Model.Finished.Count == 0) { <div class="ui-empty ui-empty--sm">Bu aralıkta biten iş yok.</div> }
   </div>
 </div>

@@ -33,11 +33,11 @@
 /* Sade editör */
 .wd-simple{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}
 .wd-step{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;font-weight:700}
-.wd-step b{display:inline-grid;place-items:center;width:22px;height:22px;font-size:12px;color:#fff;background:#2463eb;border-radius:50%}
+.wd-step b{display:inline-grid;place-items:center;width:22px;height:22px;font-size:12px;color:#fff;background:var(--primary,#066fd1);border-radius:50%}
 .wd-pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .wd-pick button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 3px;font-size:10.5px;font-weight:600;line-height:1.15;text-align:center;color:var(--ink);background:#f7f9fc;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .wd-pick button:hover{border-color:#7ba3ff;background:#eef3fc}
-.wd-pick button.is-active{border-color:#2463eb;background:#e4edff;box-shadow:inset 0 0 0 1px #2463eb}
+.wd-pick button.is-active{border-color:var(--primary,#066fd1);background:var(--primary-lt,#e7f1fb);box-shadow:inset 0 0 0 1px var(--primary,#066fd1)}
 .wd-pick svg{display:block;width:100%;max-width:48px;height:44px}
 .wd-actions-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .wd-actions-row .wd-btn{flex:1 1 90px}
@@ -51,10 +51,10 @@
 .wd-simple summary{padding:12px 0;font-size:13px;font-weight:700;cursor:pointer}
 .wd-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .wd-tabs a{padding:8px 14px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:8px}
-.wd-tabs a.is-active{color:#fff;background:#2463eb;border-color:#2463eb}
+.wd-tabs a.is-active{color:#fff;background:var(--primary,#066fd1);border-color:var(--primary,#066fd1)}
 .wd-chooser{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
 .wd-chooser a{display:block;padding:22px 18px;color:var(--ink);text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;transition:border-color .15s,box-shadow .15s}
-.wd-chooser a:hover{border-color:#2463eb;box-shadow:0 6px 18px #253f6614}
+.wd-chooser a:hover{border-color:var(--primary,#066fd1);box-shadow:0 6px 18px #253f6614}
 .wd-chooser strong{display:block;margin-bottom:6px;font-size:16px}
 .wd-chooser span{color:var(--muted);font-size:12.5px}
 .wd-chooser .wd-glass-card{background:#f2f8fc}
@@ -90,8 +90,8 @@
 .dl-grid td{padding:4px 8px;white-space:nowrap;border-bottom:1px solid #edf1f6;cursor:pointer}
 .dl-grid td:nth-child(3){max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .dl-grid tbody tr:hover{background:#f3f7fd}
-.dl-grid tr.is-current{background:#e2ecff;box-shadow:inset 3px 0 0 #2463eb}
-.dl-grid tr:focus-visible{outline:2px solid #2463eb;outline-offset:-2px}
+.dl-grid tr.is-current{background:var(--primary-lt,#e7f1fb);box-shadow:inset 3px 0 0 var(--primary,#066fd1)}
+.dl-grid tr:focus-visible{outline:2px solid var(--primary,#066fd1);outline-offset:-2px}
 .dl-grid tfoot td{position:sticky;bottom:0;font-weight:700;background:#f4f7fb;border-top:1px solid var(--line);cursor:default}
 .dl-paste{margin-top:10px}
 .dl-paste summary{font-size:13px;font-weight:700;cursor:pointer}

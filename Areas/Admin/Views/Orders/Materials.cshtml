@@ -32,7 +32,7 @@ else
   @if (takeoff.Uncovered.Count > 0 || materials.WithoutSystem.Count > 0 || materials.Invalid.Count > 0)
   {
     <div class="admin-panel">
-      <h3 style="margin-top:0">Metraja girmeyenler</h3>
+      <h3 class="u-mt0">Metraja girmeyenler</h3>
       <ul>
         @foreach (var d in materials.WithoutSystem) { <li>@d.Name: profil sistemi seçilmemiş.</li> }
         @foreach (var d in materials.Invalid) { <li>@d.Design.Name: @string.Join(" ", d.Errors)</li> }
@@ -42,9 +42,9 @@ else
     </div>
   }
 
-  <div class="admin-panel" style="overflow-x:auto">
+  <div class="admin-panel u-scroll">
     <div class="admin-actions">
-      <h3 style="margin:0">Malzeme ihtiyacı</h3>
+      <h3 class="u-m0">Malzeme ihtiyacı</h3>
       @if (Model.StockDeducted) { <span class="or-flag">Stoktan düşüldü</span> }
       else if (shortages > 0) { <span class="or-late">@shortages kalem eksik</span> }
     </div>
@@ -82,7 +82,7 @@ else
           </tr>
         }
         </tbody>
-        <tfoot><tr><th colspan="7" style="text-align:right">Malzeme maliyeti (KDV hariç, fiyat listesinden)</th><th class="num">@costs.Sum(c => c ?? 0).ToString("#,0.00", culture) ₺</th><th></th></tr></tfoot>
+        <tfoot><tr><th class="num" colspan="7">Malzeme maliyeti (KDV hariç, fiyat listesinden)</th><th class="num">@costs.Sum(c => c ?? 0).ToString("#,0.00", culture) ₺</th><th></th></tr></tfoot>
       </table>
       @if (noRate.Count > 0 || noPrice > 0)
       {
@@ -92,7 +92,7 @@ else
       {
         <p class="or-late">Stoktan düşüldükten sonra çizimler veya kurallar değişmiş; düşülen miktarlar güncel metrajdan farklı. Geri alıp yeniden düşebilirsiniz.</p>
       }
-      <div class="admin-actions" style="margin-top:12px">
+      <div class="admin-actions u-mt">
         @if (!Model.StockDeducted)
         {
           <form method="post" action="/yonetim/siparisler/stok-dus/@Model.Id" onsubmit="return confirm('Metrajdaki malzemeler stoktan düşülsün mü?')">@Html.AntiForgeryToken()<button class="admin-btn">Stoktan düş</button></form>
@@ -108,17 +108,17 @@ else
   @if (takeoff.Lines.Count > 0)
   {
     <div class="admin-panel">
-      <h3 style="margin-top:0">Malzeme sipariş formu</h3>
+      <h3 class="u-mt0">Malzeme sipariş formu</h3>
       <form method="get" action="/yonetim/siparisler/malzeme-listesi/@Model.Id" target="_blank" class="or-form-row">
         <div><label for="mat-supplier">Tedarikçi</label><select id="mat-supplier" name="tedarikci" asp-items="suppliers"><option value="">Belirtilmedi</option></select></div>
         <div><label for="mat-date">Belge tarihi</label><input id="mat-date" type="date" name="tarih" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
-        <div><label><input type="checkbox" name="tumu" value="true" style="width:auto" checked="@(shortages == 0)" /> Tüm malzemeler (işaretsizse yalnızca eksikler)</label></div>
+        <div><label><input class="u-wauto" type="checkbox" name="tumu" value="true" checked="@(shortages == 0)" /> Tüm malzemeler (işaretsizse yalnızca eksikler)</label></div>
         <div><button class="admin-btn admin-btn--secondary">Yazdır</button></div>
       </form>
-      <form method="post" action="/yonetim/siparisler/alis-taslagi/@Model.Id" class="or-form-row" style="margin-top:12px" onsubmit="return confirm('Seçilen tedarikçiye taslak alış faturası açılsın mı?')">
+      <form method="post" action="/yonetim/siparisler/alis-taslagi/@Model.Id" class="or-form-row u-mt" onsubmit="return confirm('Seçilen tedarikçiye taslak alış faturası açılsın mı?')">
         @Html.AntiForgeryToken()
         <div><label for="draft-supplier">Tedarikçi</label><select id="draft-supplier" name="supplierId" asp-items="suppliers" required><option value="">Seçin</option></select></div>
-        <div><label><input type="checkbox" name="tumu" value="true" style="width:auto" /> Tüm malzemeler (işaretsizse yalnızca eksikler)</label></div>
+        <div><label><input class="u-wauto" type="checkbox" name="tumu" value="true" /> Tüm malzemeler (işaretsizse yalnızca eksikler)</label></div>
         <div><button class="admin-btn admin-btn--secondary">Taslak alış faturası aç</button></div>
       </form>
       <p class="admin-muted">Taslak fatura muhasebede onaylanınca malzeme stoğa girer.</p>

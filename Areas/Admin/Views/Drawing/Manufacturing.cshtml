@@ -26,7 +26,7 @@
     @if (c.Errors.Count > 0) { <ul class="wd-errors">@foreach (var e in c.Errors) { <li>@e</li> }</ul> }
     @if (c.Warnings.Count > 0) { <ul class="wd-warnings">@foreach (var w in c.Warnings) { <li>@w</li> }</ul> }
     <svg id="wd-sheet-drawing" role="img" aria-label="Pencere çizimi"></svg>
-    @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p style="white-space:pre-wrap">@Model.Notes</p> }
+    @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="u-pre">@Model.Notes</p> }
   </div>
   @if (c.IsValid)
   {
@@ -47,7 +47,7 @@
         }
         @if (c.Hardware.Count > 0)
         {
-          <h2 style="margin-top:16px">Donanım (1 adet)</h2>
+          <h2 class="u-mt">Donanım (1 adet)</h2>
           <table class="admin-table wd-table"><thead><tr><th>Donanım</th><th>Ad.</th></tr></thead><tbody>
             @foreach (var x in c.Hardware) { <tr><td>@x.Name</td><td>@x.Count</td></tr> }
           </tbody></table>

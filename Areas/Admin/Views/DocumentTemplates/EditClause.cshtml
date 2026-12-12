@@ -14,7 +14,7 @@
     <label asp-for="ContractText">Sözleşme metni</label><textarea asp-for="ContractText"></textarea>
     <p class="admin-muted"><code>{{alan_adi}}</code> belge hazırlanırken doldurulur, <code>**metin**</code> kalın basılır.</p>
     <label asp-for="SortOrder">Sıra</label><input asp-for="SortOrder" type="number" />
-    <p><label><input asp-for="IsActive" type="checkbox" style="width:auto" /> Aktif</label></p>
+    <p><label><input class="u-wauto" asp-for="IsActive" type="checkbox" /> Aktif</label></p>
     <div class="admin-actions"><button class="admin-btn" type="submit">Kaydet</button><a href="/yonetim/sablonlar">İptal</a></div>
   </form>
 </div>

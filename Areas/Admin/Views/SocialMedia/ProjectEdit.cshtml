@@ -24,7 +24,7 @@
 .sp-presets button{padding:8px 6px;font-size:13px}
 @@media(max-width:900px){.sp-layout{grid-template-columns:1fr}}
 </style>
-<div class="admin-actions"><h2 style="margin:0">@ViewData["Title"]</h2><a href="@root">Listeye dön</a></div>
+<div class="admin-actions"><h2 class="u-m0">@ViewData["Title"]</h2><a href="@root">Listeye dön</a></div>
 <form class="admin-form" method="post" action="@action" enctype="multipart/form-data" data-project-editor>
   @Html.AntiForgeryToken()
   <div asp-validation-summary="All" class="wd-errors"></div>

@@ -18,9 +18,9 @@
     <div class="admin-actions"><button class="admin-btn">Kaydet</button></div>
   </form>
 </div>
-<div class="admin-panel" style="overflow-x:auto">
-  <h3 style="margin-top:0">Son okutmalar</h3>
-  @if (recent.Count == 0) { <p class="admin-muted">Henüz okutma yok.</p> }
+<div class="admin-panel u-scroll">
+  <h3 class="u-mt0">Son okutmalar</h3>
+  @if (recent.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz okutma yok.</div> }
   else
   {
     <table class="admin-table">

@@ -18,9 +18,9 @@
   </div>
   <label asp-for="InstallAddress">Montaj adresi</label><textarea asp-for="InstallAddress" rows="2"></textarea>
   <div class="admin-grid">
-    <label><input asp-for="GlassExcluded" style="width:auto" /> Cam hariç (camı müşteri temin eder)</label>
-    <label><input asp-for="InstallationExcluded" style="width:auto" /> Montaj hariç</label>
-    <label><input asp-for="Reserved" style="width:auto" /> Rezerve (malzeme ayrıldı)</label>
+    <label><input class="u-wauto" asp-for="GlassExcluded" /> Cam hariç (camı müşteri temin eder)</label>
+    <label><input class="u-wauto" asp-for="InstallationExcluded" /> Montaj hariç</label>
+    <label><input class="u-wauto" asp-for="Reserved" /> Rezerve (malzeme ayrıldı)</label>
   </div>
   <label asp-for="Notes">Notlar</label><textarea asp-for="Notes" rows="3"></textarea>
   <div class="admin-actions"><button class="admin-btn" type="submit">@(editing ? "Kaydet" : "Siparişi oluştur")</button></div>

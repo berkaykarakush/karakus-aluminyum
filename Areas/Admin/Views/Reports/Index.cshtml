@@ -50,8 +50,8 @@
     <partial name="_Kpi" model='new KpiVm("Kaybedilen tutar", TurkishNumbers.Money(cv.LostTotal), cv.LostTotal, null)' />
   </div>
   <p class="admin-muted">Keşif oranı web taleplerine, kabul oranı müşteriye gönderilen tekliflere göredir (taslaklar sayılmaz). Kaynak, müşteri kartındaki "Müşteri kaynağı" alanıdır.</p>
-  <div class="admin-panel" style="overflow-x:auto"><h3>Müşteri kaynağına göre</h3>
-    @if (cv.BySource.Count == 0) { <p class="admin-muted">Bu aralıkta veri yok.</p> }
+  <div class="admin-panel u-scroll"><h3>Müşteri kaynağına göre</h3>
+    @if (cv.BySource.Count == 0) { <p class="report-empty">Bu aralıkta veri yok.</p> }
     else
     {
       <table class="admin-table"><thead><tr><th>Kaynak</th><th>Teklif</th><th>Kabul</th><th>Kabul oranı</th><th>Kabul edilen tutar</th></tr></thead><tbody>

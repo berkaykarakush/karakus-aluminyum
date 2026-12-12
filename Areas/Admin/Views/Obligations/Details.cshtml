@@ -28,7 +28,7 @@
 }
 
 <div class="admin-panel"><h2>@(isIn ? "Tahsilatlar" : "Ödemeler")</h2>
-@if (payments.Count == 0) { <p class="admin-muted">Henüz @(isIn ? "tahsilat" : "ödeme") yok.</p> }
+@if (payments.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz @(isIn ? "tahsilat" : "ödeme") yok.</div> }
 else
 {
   <table class="admin-table"><thead><tr><th>Tarih</th><th>Hesap</th><th>Açıklama</th><th class="num">Tutar</th><th></th></tr></thead><tbody>

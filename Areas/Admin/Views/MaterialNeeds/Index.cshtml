@@ -21,7 +21,7 @@ else
 {
   <form method="post" action="/yonetim/uretim/malzeme-ihtiyaci">
     @Html.AntiForgeryToken()
-    <div class="admin-panel" style="overflow-x:auto">
+    <div class="admin-panel u-scroll">
       <table class="admin-table">
         <thead><tr><th><input type="checkbox" checked aria-label="Tümünü seç" onchange="document.querySelectorAll('[name=productIds]').forEach(c => c.checked = this.checked)" /></th><th>Kod</th><th>Malzeme</th><th class="num">Mevcut</th><th class="num">Açık siparişler</th><th class="num">Beklenen</th><th class="num">Kritik / hedef</th><th>Sipariş miktarı</th><th class="num">Tahmini tutar</th></tr></thead>
         <tbody>
@@ -44,7 +44,7 @@ else
       </table>
     </div>
     <div class="admin-panel admin-actions">
-      <label for="mn-supplier" style="margin:0">Tedarikçi</label>
+      <label class="u-m0" for="mn-supplier">Tedarikçi</label>
       <select id="mn-supplier" name="supplierId" asp-items="suppliers" required style="max-width:320px"><option value="">Seçin</option></select>
       <button class="admin-btn">Seçilenler için taslak alış faturası aç</button>
     </div>

@@ -23,7 +23,7 @@
 
 <div class="or-grid">
   <div class="admin-panel">
-    <h3 style="margin-top:0">Talep</h3>
+    <h3 class="u-mt0">Talep</h3>
     <dl class="or-dl">
       <dt>Müşteri</dt><dd>@Model.Customer?.Name</dd>
       <dt>İlgili kişi</dt><dd>@(Model.ContactName ?? "-") @(Model.ContactPhone is null ? "" : "· " + Model.ContactPhone)</dd>
@@ -34,12 +34,12 @@
       <dt>Teslim</dt><dd>@D(Model.ProductionOrder?.DeliveredOn)</dd>
       <dt>Garanti</dt><dd>@ServiceLabels.Label(Model.Warranty)@if (warrantyEnds is not null) { <span class="admin-muted"> (bitiş @D(warrantyEnds))</span> }</dd>
     </dl>
-    <p style="white-space:pre-wrap"><strong>Bildirilen sorun:</strong> @Model.Complaint</p>
+    <p class="u-pre"><strong>Bildirilen sorun:</strong> @Model.Complaint</p>
     @if (pozlar.Count > 0) { <p><strong>Pozlar:</strong> @string.Join(", ", pozlar.Select(p => $"{p.Name} ({p.WidthMm} × {p.HeightMm} mm)"))</p> }
-    @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="admin-muted" style="white-space:pre-wrap">@Model.Notes</p> }
+    @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="admin-muted u-pre">@Model.Notes</p> }
   </div>
   <div class="admin-panel">
-    <h3 style="margin-top:0">Planlama ve durum</h3>
+    <h3 class="u-mt0">Planlama ve durum</h3>
     <dl class="or-dl">
       <dt>Ziyaret tarihi</dt><dd>@D(Model.PlannedOn)@(Model.PlannedAt is TimeOnly at ? " " + at.ToString("HH:mm") : "")</dd>
       <dt>Servis ekibi</dt><dd>@(Model.Installer?.Name ?? "-")</dd>
@@ -61,13 +61,13 @@
 
 <partial name="~/Areas/Admin/Views/Shared/_CustomerNotices.cshtml" model='(List<KarakusAluminyum.Web.Models.NotificationJob>)ViewBag.Notices' view-data='new ViewDataDictionary(ViewData) { ["NoticeCustomer"] = Model.Customer }' />
 
-<div class="admin-panel" style="overflow-x:auto">
-  <h3 style="margin-top:0">Servis formları (@Model.Visits.Count)</h3>
-  @if (Model.Visits.Count == 0) { <p class="admin-muted">Henüz ziyaret yok. Sahada telefondan "Servis formu gir" ile fotoğraf ve müşteri imzası alarak doldurabilir ya da talep formunu veya boş servis formunu yazdırabilirsiniz.</p> }
+<div class="admin-panel u-scroll">
+  <h3 class="u-mt0">Servis formları (@Model.Visits.Count)</h3>
+  @if (Model.Visits.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz ziyaret yok. Sahada telefondan "Servis formu gir" ile fotoğraf ve müşteri imzası alarak doldurabilir ya da talep formunu veya boş servis formunu yazdırabilirsiniz.</div> }
   else
   {
     <table class="admin-table">
-      <thead><tr><th>Form no</th><th>Tarih</th><th>Ekip</th><th>Yapılan işlem</th><th>Sonuç</th><th>Fotoğraf / imza</th><th style="text-align:right">Tutar (KDV hariç)</th><th></th></tr></thead>
+      <thead><tr><th>Form no</th><th>Tarih</th><th>Ekip</th><th>Yapılan işlem</th><th>Sonuç</th><th>Fotoğraf / imza</th><th class="num">Tutar (KDV hariç)</th><th></th></tr></thead>
       <tbody>
       @foreach (var v in Model.Visits.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id))
       {
@@ -79,7 +79,7 @@
           <td>@(v.WorkDone.Length > 100 ? v.WorkDone[..100] + "…" : v.WorkDone)</td>
           <td>@ServiceLabels.Label(v.Result)</td>
           <td>@(photoCounts.GetValueOrDefault(v.Id) is var n and > 0 ? $"{n} fotoğraf" : "-")@(v.CustomerSignature is null ? "" : " · İmzalı")</td>
-          <td style="text-align:right">@total.ToString("#,0.00", culture) ₺</td>
+          <td class="num">@total.ToString("#,0.00", culture) ₺</td>
           <td class="admin-actions">
             @if (v.InvoiceId is int invoiceId) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/faturalar/detay/@invoiceId">Fatura</a> }
             else if (total > 0) { <form method="post" action="/yonetim/servis/fatura/@v.Id" onsubmit="return confirm('Bu servis formundan taslak satış faturası açılsın mı?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--secondary">Faturaya dönüştür</button></form> }

@@ -13,7 +13,7 @@
 }
 <div class="admin-panel" id="odeme">
   <div class="admin-actions">
-    <h3 style="margin:0">Ödeme planı</h3>
+    <h3 class="u-m0">Ödeme planı</h3>
     @if (canCollect) { <a class="admin-btn" href="/yonetim/muhasebe/kasa-banka/yeni?tur=tahsilat&cari=@Model.CustomerId&siparis=@Model.Id@(next is null ? "" : "&tutar=" + next.Remaining.ToString(System.Globalization.CultureInfo.InvariantCulture))">Tahsilat al</a> }
   </div>
   @if (summary.HasPlan || summary.Collected > 0)
@@ -32,7 +32,7 @@
   }
   <form method="post" action="/yonetim/siparisler/odeme-plani/@Model.Id">
     @Html.AntiForgeryToken()
-    <div style="overflow-x:auto">
+    <div class="u-scroll">
     <table class="admin-table">
       <thead><tr><th>Ödeme</th><th>Vade</th><th>Tutar (₺)</th><th>Not</th><th>Durum</th></tr></thead>
       <tbody>
@@ -52,7 +52,7 @@
     </table>
     </div>
     <datalist id="installment-labels">@foreach (var l in InstallmentLabels.Suggestions) { <option value="@l"></option> }</datalist>
-    <div class="admin-actions" style="margin-top:8px"><button class="admin-btn admin-btn--secondary">Planı kaydet</button></div>
+    <div class="admin-actions u-mt-sm"><button class="admin-btn admin-btn--secondary">Planı kaydet</button></div>
     <p class="admin-muted">Satırı silmek için tutarını ve adını boşaltın. Vadesi gelecekteki ödenmemiş taksit için müşteriye vadeden önceki gün hatırlatma gider. @(canCollect ? "" : "Tahsilatı muhasebe girer.")</p>
   </form>
 </div>

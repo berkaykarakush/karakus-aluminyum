@@ -11,13 +11,6 @@
 .admin-table tr.ac-row--late td:first-child{box-shadow:inset 3px 0 0 var(--ac-out)}
 
 /* Durum etiketleri */
-.ac-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;font-size:12px;font-weight:600;line-height:18px;white-space:nowrap;border-radius:4px;background:var(--canvas);color:var(--muted)}
-.ac-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.ac-chip--open{color:var(--blue);background:var(--blue-soft)}
-.ac-chip--part{color:var(--ac-warn);background:var(--ac-warn-soft)}
-.ac-chip--late{color:var(--ac-out);background:var(--ac-out-soft)}
-.ac-chip--done{color:var(--ac-in);background:var(--ac-in-soft)}
-.ac-chip--off{color:var(--muted);background:var(--canvas)}
 
 /* Göstergeler: renkli şerit ile borç / alacak / uyarı */
 .report-kpi.ac-kpi--in{border-top:3px solid var(--green)}
@@ -139,9 +132,3 @@ details.ac-pay[open]>summary{margin-bottom:8px}
 .ac-columns--doc{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
 .ac-columns--doc>div>.admin-panel:last-child,.ac-columns--doc>aside>.admin-panel:last-child{margin-bottom:0}
 @media (max-width:1100px){.ac-columns--doc{grid-template-columns:1fr}}
-.ui-menu__list form{display:block!important;margin:0}
-.ui-menu__btn{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:8px 10px;font:inherit;text-align:left;color:var(--ink);background:none;border:0;border-radius:var(--radius-sm);cursor:pointer}
-.ui-menu__btn:hover{background:var(--canvas)}
-.ui-menu__btn strong{font-size:13px;font-weight:600}
-.ui-menu__btn span{font-size:12px;color:var(--muted)}
-.ui-menu__btn.ac-out strong{color:var(--red-ink)}

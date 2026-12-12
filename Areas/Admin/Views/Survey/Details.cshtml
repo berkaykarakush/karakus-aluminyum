@@ -37,7 +37,7 @@
 
 <div class="or-grid">
   <div class="admin-panel">
-    <h3 style="margin-top:0">Randevu</h3>
+    <h3 class="u-mt0">Randevu</h3>
     <dl class="or-dl">
       <dt>Müşteri</dt><dd><a href="/yonetim/crm/musteriler/duzenle/@Model.CustomerId">@Model.Customer?.Name</a></dd>
       <dt>Randevu</dt><dd>@when</dd>
@@ -49,7 +49,7 @@
     @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p style="white-space:pre-wrap;margin:10px 0 0">@Model.Notes</p> }
   </div>
   <div class="admin-panel">
-    <h3 style="margin-top:0">Sonraki adım</h3>
+    <h3 class="u-mt0">Sonraki adım</h3>
     @if (Model.DrawingList is not null)
     {
       <p>Ölçüler <a href="/yonetim/cizim/detay/@Model.DrawingListId">@Model.DrawingList.Name</a> çizim listesine aktarıldı.</p>
@@ -75,8 +75,8 @@
 </div>
 <partial name="_Neighbors" model="(List<KarakusAluminyum.Web.Services.NeighborMatch>)ViewBag.Neighbors" />
 
-<div class="admin-panel" id="olculer" style="margin-top:14px">
-  <h3 style="margin-top:0">Ölçüler (mm)</h3>
+<div class="admin-panel u-mt" id="olculer">
+  <h3 class="u-mt0">Ölçüler (mm)</h3>
   <form method="post" action="/yonetim/kesif/olculer/@Model.Id" id="survey-lines">
     @Html.AntiForgeryToken()
     <div class="sv-grid" id="survey-rows">

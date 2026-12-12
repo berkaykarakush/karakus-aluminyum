@@ -28,34 +28,34 @@
 
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px">
       <legend style="padding:0 6px;font-weight:700">Plan (personel takvimine yazılır)</legend>
-      @if (editing) { <p><label style="font-weight:400"><input asp-for="ApplyPlan" type="checkbox" style="width:auto" id="apply-plan" /> Planı takvime yeniden yaz</label></p><p class="admin-muted" style="margin-top:0">Bugünden sonraki eski plan silinip yenisi yazılır; bugün ve önceki gerçekleşmiş kayıtlar korunur. Alanları değiştirince kendiliğinden işaretlenir.</p> }
-      else { <p class="admin-muted" style="margin-top:0">Boş bırakılırsa iş "Yapılacak" sütununa girer; sonra planlanabilir. Gün ve kişi seçilirse "Planlandı" olur ve takvime yazılır.</p> }
+      @if (editing) { <p><label class="u-normal"><input class="u-wauto" asp-for="ApplyPlan" type="checkbox" id="apply-plan" /> Planı takvime yeniden yaz</label></p><p class="admin-muted u-mt0">Bugünden sonraki eski plan silinip yenisi yazılır; bugün ve önceki gerçekleşmiş kayıtlar korunur. Alanları değiştirince kendiliğinden işaretlenir.</p> }
+      else { <p class="admin-muted u-mt0">Boş bırakılırsa iş "Yapılacak" sütununa girer; sonra planlanabilir. Gün ve kişi seçilirse "Planlandı" olur ve takvime yazılır.</p> }
       <div class="admin-grid" data-plan>
         <div><label asp-for="PlannedStart">Başlangıç</label><input asp-for="PlannedStart" type="date" id="plan-start" /></div>
         <div><label asp-for="PlannedEnd">Bitiş (birden çok gün için)</label><input asp-for="PlannedEnd" type="date" id="plan-end" /></div>
         <div><label asp-for="Days">Günlük süre</label><select asp-for="Days"><option value="1">Tam gün</option><option value="0.75">3/4 gün</option><option value="0.5">Yarım gün</option><option value="0.25">Çeyrek gün</option></select></div>
       </div>
-      <p data-plan><label style="font-weight:400"><input asp-for="SkipSundays" type="checkbox" style="width:auto" /> Pazar günlerini atla</label></p>
+      <p data-plan><label class="u-normal"><input class="u-wauto" asp-for="SkipSundays" type="checkbox" /> Pazar günlerini atla</label></p>
       <label>Personel</label>
-      @if (employees.Count == 0) { <p class="admin-muted">Aktif personel yok. Muhasebe › Personel bölümünden ekleyin.</p> }
-      <div class="admin-grid" data-plan>@foreach (var e in employees) { <label style="font-weight:400"><input type="checkbox" name="EmployeeIds" value="@e.Id" checked="@Model.EmployeeIds.Contains(e.Id)" style="width:auto" /> @e.Name@(string.IsNullOrWhiteSpace(e.Position) ? "" : $" ({e.Position})")</label> }</div>
+      @if (employees.Count == 0) { <div class="ui-empty ui-empty--sm">Aktif personel yok. Muhasebe › Personel bölümünden ekleyin.</div> }
+      <div class="admin-grid" data-plan>@foreach (var e in employees) { <label class="u-normal"><input class="u-wauto" type="checkbox" name="EmployeeIds" value="@e.Id" checked="@Model.EmployeeIds.Contains(e.Id)" /> @e.Name@(string.IsNullOrWhiteSpace(e.Position) ? "" : $" ({e.Position})")</label> }</div>
       @if (teams.Count > 0)
       {
         <label>Montaj ekipleri</label>
-        <div class="admin-grid" data-plan>@foreach (var t in teams) { <label style="font-weight:400"><input type="checkbox" name="InstallerIds" value="@t.Id" checked="@Model.InstallerIds.Contains(t.Id)" style="width:auto" /> @t.Name (@t.TeamSize kişi@(t.IsSubcontractor ? ", taşeron" : ""))</label> }</div>
+        <div class="admin-grid" data-plan>@foreach (var t in teams) { <label class="u-normal"><input class="u-wauto" type="checkbox" name="InstallerIds" value="@t.Id" checked="@Model.InstallerIds.Contains(t.Id)" /> @t.Name (@t.TeamSize kişi@(t.IsSubcontractor ? ", taşeron" : ""))</label> }</div>
       }
     </fieldset>
-    <div class="admin-actions" style="margin-top:12px"><button class="admin-btn">Kaydet</button><a href="@cancel">İptal</a></div>
+    <div class="admin-actions u-mt"><button class="admin-btn">Kaydet</button><a href="@cancel">İptal</a></div>
   </form>
   @if (editing)
   {
-    <form method="post" action="/yonetim/isler/sil/@Model.Id" style="margin-top:14px" onsubmit="return confirm('İş silinsin mi? İleri tarihli plan kayıtları da silinir; gerçekleşmiş çalışma takvimde kalır.')">@Html.AntiForgeryToken()<input type="hidden" name="geri" value="@cancel" /><button class="admin-btn admin-btn--danger">İşi sil</button></form>
+    <form class="u-mt" method="post" action="/yonetim/isler/sil/@Model.Id" onsubmit="return confirm('İş silinsin mi? İleri tarihli plan kayıtları da silinir; gerçekleşmiş çalışma takvimde kalır.')">@Html.AntiForgeryToken()<input type="hidden" name="geri" value="@cancel" /><button class="admin-btn admin-btn--danger">İşi sil</button></form>
   }
 </div>
 @if (task is not null && task.WorkLogs.Count > 0)
 {
-  <div class="admin-panel" style="overflow-x:auto">
-    <h2 style="margin-top:0">Takvim kayıtları</h2>
+  <div class="admin-panel u-scroll">
+    <h2 class="u-mt0">Takvim kayıtları</h2>
     <p class="admin-muted">Bugün ve öncesi gerçekleşen, sonrası plan sayılır. @(task.StartedOn is DateOnly s ? $"Başladı: {s:dd.MM.yyyy}." : "") @(task.DoneOn is DateOnly d ? $"Bitti: {d:dd.MM.yyyy}." : "") @(task.DelayDays is int delay ? delay > 0 ? $"Plana göre {delay} gün geç bitti." : delay < 0 ? $"Plandan {-delay} gün erken bitti." : "Planlanan günde bitti." : "")</p>
     <table class="admin-table">
       <thead><tr><th>Gün</th><th>Personel / ekip</th><th>Süre</th><th>Adam-gün</th><th></th></tr></thead>

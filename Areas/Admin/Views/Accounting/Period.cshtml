@@ -185,7 +185,7 @@
       {
         <table class="pf-lines">
           <thead><tr><th>Hesap</th><th>Tür</th><th class="pf-num">Bakiye</th></tr></thead>
-          <tbody>@foreach (var x in Model.Accounts) { <tr><td>@x.Account.Name</td><td>@AccountingLabels.Label(x.Account.Kind)</td><td class="pf-num">@x.Balance.ToString("#,##0.00", TurkishNumbers.Culture) @x.Account.Currency</td></tr> }</tbody>
+          <tbody>@foreach (var x in Model.Accounts) { <tr><td>@x.Account.Name</td><td>@AccountingLabels.Label(x.Account.Kind)</td><td class="pf-num">@x.Balance.ToString("#,##0.00", TurkishNumbers.Culture) @TurkishNumbers.Unit(x.Account.Currency)</td></tr> }</tbody>
           <tbody class="pf-total"><tr><td colspan="2">Toplam (TL hesaplar)</td><td class="pf-num">@M(Model.CashTotal)</td></tr></tbody>
         </table>
       }

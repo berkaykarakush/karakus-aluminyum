@@ -19,9 +19,9 @@
       <div><label asp-for="Encoding">Karakter kodlaması</label><select asp-for="Encoding"><option value="utf-8">UTF-8</option><option value="utf-8-bom">UTF-8 (BOM'lu, Excel)</option><option value="windows-1254">Windows-1254 (Türkçe, eski yazılımlar)</option></select></div>
       <div><label asp-for="Extension">Dosya uzantısı</label><input asp-for="Extension" placeholder="csv" /></div>
     </div>
-    <p><label><input asp-for="HeaderRow" type="checkbox" style="width:auto" /> İlk satırda sütun başlıkları</label></p>
-    <p><label><input asp-for="OneRowPerPiece" type="checkbox" style="width:auto" /> Her parça ayrı satır (kapalıysa aynı boydaki aynı parçalar adetle tek satır)</label></p>
-    <p><label><input asp-for="AsciiOnly" type="checkbox" style="width:auto" /> Türkçe karakterleri sadeleştir (ç → c, ş → s)</label></p>
+    <p><label><input class="u-wauto" asp-for="HeaderRow" type="checkbox" /> İlk satırda sütun başlıkları</label></p>
+    <p><label><input class="u-wauto" asp-for="OneRowPerPiece" type="checkbox" /> Her parça ayrı satır (kapalıysa aynı boydaki aynı parçalar adetle tek satır)</label></p>
+    <p><label><input class="u-wauto" asp-for="AsciiOnly" type="checkbox" /> Türkçe karakterleri sadeleştir (ç → c, ş → s)</label></p>
     <h2>Sütunlar</h2>
     <p class="admin-muted">Dosyada yer alacak sütunlara sıra numarası verin; boş bırakılan sütun yazılmaz.</p>
     <table class="admin-table">
@@ -35,7 +35,7 @@
       </tbody>
     </table>
     <label asp-for="Notes">Not</label><textarea asp-for="Notes" rows="2"></textarea>
-    <p><label><input asp-for="IsActive" type="checkbox" style="width:auto" /> Aktif</label></p>
+    <p><label><input class="u-wauto" asp-for="IsActive" type="checkbox" /> Aktif</label></p>
     <div class="admin-actions"><button class="admin-btn">Kaydet</button><a href="/yonetim/uretim/makineler">İptal</a></div>
   </form>
 </div>

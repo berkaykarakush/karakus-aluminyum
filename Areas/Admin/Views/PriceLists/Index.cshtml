@@ -10,7 +10,7 @@
 }
 <h1>Fiyat listeleri ve kurlar</h1>
 <div class="admin-panel">
-  <h3 style="margin-top:0">Döviz kurları</h3>
+  <h3 class="u-mt0">Döviz kurları</h3>
   <p>
     @foreach (var c in PriceLists.ForeignCurrencies)
     {
@@ -29,14 +29,14 @@
   </div>
   @if (history.Count > 0)
   {
-    <details style="margin-top:8px"><summary>Son kayıtlar</summary>
-      <table class="admin-table"><tbody>@foreach (var h in history) { <tr><td>@h.Date.ToString("dd.MM.yyyy")</td><td>@h.Currency</td><td>@h.Rate.ToString("#,0.0000", culture)</td><td>@h.Source</td></tr> }</tbody></table>
+    <details class="u-mt-sm"><summary>Son kayıtlar</summary>
+      <table class="admin-table"><tbody>@foreach (var h in history) { <tr><td>@h.Date.ToString("dd.MM.yyyy")</td><td>@KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Unit(h.Currency)</td><td>@h.Rate.ToString("#,0.0000", culture)</td><td>@h.Source</td></tr> }</tbody></table>
     </details>
   }
 </div>
 
 <div class="admin-panel">
-  <h3 style="margin-top:0">Tedarikçi fiyat listesi yükle</h3>
+  <h3 class="u-mt0">Tedarikçi fiyat listesi yükle</h3>
   <p class="admin-muted">Her satıra <code>kod;fiyat;para birimi</code> yazın (ayraç noktalı virgül veya sekme; Excel'den kopyalayıp yapıştırabilirsiniz). Kod, stok kartındaki kodla eşleşir. Fiyat KDV hariç alış fiyatıdır; 1.234,56 ve 1234.56 yazımları okunur. Para birimi boşsa aşağıdaki seçim kullanılır.</p>
   <form method="post" action="/yonetim/fiyat-listeleri/yukle" enctype="multipart/form-data" class="admin-form">
     @Html.AntiForgeryToken()
@@ -48,15 +48,15 @@
   </form>
 </div>
 
-<div class="admin-panel" style="overflow-x:auto">
-  <form method="get" class="admin-actions"><h3 style="margin:0">Stok kartları</h3><input name="q" value="@ViewBag.Query" placeholder="Kod veya ad" aria-label="Ara" style="max-width:240px" /><button class="admin-btn admin-btn--secondary">Ara</button></form>
+<div class="admin-panel u-scroll">
+  <form method="get" class="admin-actions"><h3 class="u-m0">Stok kartları</h3><input name="q" value="@ViewBag.Query" placeholder="Kod veya ad" aria-label="Ara" style="max-width:240px" /><button class="admin-btn admin-btn--secondary">Ara</button></form>
   <table class="admin-table">
-    <thead><tr><th>Kod</th><th>Ad</th><th>Birim</th><th style="text-align:right">Alış fiyatı</th><th style="text-align:right">TL karşılığı</th></tr></thead>
+    <thead><tr><th>Kod</th><th>Ad</th><th>Birim</th><th class="num">Alış fiyatı</th><th class="num">TL karşılığı</th></tr></thead>
     <tbody>
     @foreach (var p in Model)
     {
       var inTry = PriceLists.ToTry(p.PurchasePrice, p.PriceCurrency, rates);
-      <tr><td>@p.Code</td><td>@p.Name</td><td>@p.Unit</td><td style="text-align:right">@p.PurchasePrice.ToString("#,0.00", culture) @p.PriceCurrency</td><td style="text-align:right">@(inTry is decimal t ? t.ToString("#,0.00", culture) + " ₺" : "kur yok")</td></tr>
+      <tr><td>@p.Code</td><td>@p.Name</td><td>@p.Unit</td><td class="num">@p.PurchasePrice.ToString("#,0.00", culture) @p.PriceCurrency</td><td class="num">@(inTry is decimal t ? t.ToString("#,0.00", culture) + " ₺" : "kur yok")</td></tr>
     }
     </tbody>
   </table>

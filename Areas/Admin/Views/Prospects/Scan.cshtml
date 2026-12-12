@@ -40,8 +40,8 @@
   <p class="admin-muted">Instagram, Facebook ve TikTok'ta firma aramaya izin veren resmî bir yol yoktur; bu hesaplar firmaların kendi sitelerindeki bağlantılardan toplanır. Kişisel veri içeren kayıtları (yetkili adı, cep telefonu) yalnızca satış görüşmesi için kullanın; firma istemezse "İletişim kurulmasın" işaretleyin.</p>
 </div>
 
-<div class="admin-panel" style="overflow-x:auto">
-  <h2 style="margin-top:0">Sektörler</h2>
+<div class="admin-panel u-scroll">
+  <h2 class="u-mt0">Sektörler</h2>
   <table class="admin-table">
     <thead><tr><th>Sektör</th><th>Aranan ifadeler</th><th>Firma</th><th>Son tarama</th><th>Tahmini istek</th><th>Durum</th><th>İşlem</th></tr></thead>
     <tbody>
@@ -65,18 +65,18 @@
 </div>
 
 <div class="admin-panel">
-  <h2 style="margin-top:0">Taranan ilçeler <small class="admin-muted">(@activeDistricts / @Model.Districts.Count)</small></h2>
+  <h2 class="u-mt0">Taranan ilçeler <small class="admin-muted">(@activeDistricts / @Model.Districts.Count)</small></h2>
   <form method="post" action="/yonetim/crm/firmalar/tarama/ilceler">
     @Html.AntiForgeryToken()
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 16px">
       @foreach (var d in Model.Districts) { <label><input type="checkbox" name="active" value="@d.Id" checked="@d.IsActive" /> @d.Name</label> }
     </div>
-    <div class="admin-actions" style="margin-top:12px"><button class="admin-btn">İlçeleri kaydet</button></div>
+    <div class="admin-actions u-mt"><button class="admin-btn">İlçeleri kaydet</button></div>
   </form>
 </div>
 
-<div class="admin-panel" style="overflow-x:auto">
-  <h2 style="margin-top:0">Son taramalar</h2>
+<div class="admin-panel u-scroll">
+  <h2 class="u-mt0">Son taramalar</h2>
   <table class="admin-table">
     <thead><tr><th>Tarih</th><th>Sektör</th><th>Durum</th><th>İstek</th><th>Bulunan</th><th>Yeni</th><th>Açıklama</th></tr></thead>
     <tbody>
@@ -90,7 +90,7 @@
         <td>@s.Message</td>
       </tr>
     }
-    @if (Model.Scans.Count == 0) { <tr><td colspan="7">Henüz tarama yapılmadı.</td></tr> }
+    @if (Model.Scans.Count == 0) { <tr><td colspan="7" class="ui-empty ui-empty--sm">Henüz tarama yapılmadı.</td></tr> }
     </tbody>
   </table>
 </div>

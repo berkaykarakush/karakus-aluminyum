@@ -22,6 +22,6 @@
   </form>
   @if (editing)
   {
-    <form method="post" action="/yonetim/crm/firmalar/sektor/@Model.Id/sil" style="margin-top:16px" onsubmit="return confirm('Sektör silinsin mi? Firmaları havuzda sektörsüz olarak kalır.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sektörü sil</button></form>
+    <form class="u-mt" method="post" action="/yonetim/crm/firmalar/sektor/@Model.Id/sil" onsubmit="return confirm('Sektör silinsin mi? Firmaları havuzda sektörsüz olarak kalır.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sektörü sil</button></form>
   }
 </div>

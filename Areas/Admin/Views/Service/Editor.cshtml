@@ -28,7 +28,7 @@
       <div><label asp-for="Category">Konu</label><select asp-for="Category">@foreach (var c in ServiceLabels.Categories) { <option>@c</option> }</select></div>
       <div><label asp-for="Warranty">Garanti durumu</label><select asp-for="Warranty">@foreach (var w in Enum.GetValues<ServiceWarranty>()) { <option value="@w">@ServiceLabels.Label(w)</option> }</select></div>
     </div>
-    <p><label><input asp-for="Urgent" type="checkbox" style="width:auto" /> Acil</label></p>
+    <p><label><input class="u-wauto" asp-for="Urgent" type="checkbox" /> Acil</label></p>
     <div class="admin-grid">
       <div><label asp-for="ContactName">İlgili kişi</label><input asp-for="ContactName" /></div>
       <div><label asp-for="ContactPhone">Telefon</label><input asp-for="ContactPhone" type="tel" /></div>
@@ -40,7 +40,7 @@
       <div class="admin-grid">
         @foreach (var (p, i) in pozlar.Select((p, i) => (p, i + 1)))
         {
-          <label style="font-weight:400"><input type="checkbox" name="PozIds" value="@p.Id" checked="@Model.PozIds.Contains(p.Id)" style="width:auto" /> Poz @i: @p.Name (@p.WidthMm × @p.HeightMm mm)</label>
+          <label class="u-normal"><input class="u-wauto" type="checkbox" name="PozIds" value="@p.Id" checked="@Model.PozIds.Contains(p.Id)" /> Poz @i: @p.Name (@p.WidthMm × @p.HeightMm mm)</label>
         }
       </div>
     }

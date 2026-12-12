@@ -42,7 +42,7 @@
 <div class="admin-columns dash-work">
   <section class="admin-panel">
     <h2>Yapılacaklar</h2>
-    @if (open.Count == 0) { <p class="admin-muted">Bekleyen iş yok.</p> }
+    @if (open.Count == 0) { <div class="ui-empty ui-empty--sm">Bekleyen iş yok.</div> }
     else
     {
       <ul class="admin-list">
@@ -52,12 +52,12 @@
   </section>
   <section class="admin-panel">
     <h2>Son mesajlar</h2>
-    @if (Model.RecentMessages.Count == 0) { <p class="admin-muted">Henüz mesaj yok.</p> }
+    @if (Model.RecentMessages.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz mesaj yok.</div> }
     <ul class="admin-list">@foreach (var x in Model.RecentMessages) { <li><a href="@x.Url"><span>@x.Title</span><small>@x.Detail</small></a></li> }</ul>
   </section>
   <section class="admin-panel">
     <h2>Son teklifler</h2>
-    @if (Model.RecentQuotes.Count == 0) { <p class="admin-muted">Henüz teklif yok.</p> }
+    @if (Model.RecentQuotes.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz teklif yok.</div> }
     <ul class="admin-list">@foreach (var x in Model.RecentQuotes) { <li><a href="@x.Url"><span>@x.Title</span><small>@x.Detail</small></a></li> }</ul>
   </section>
 </div>
@@ -76,7 +76,7 @@
     <div class="admin-panel"><h3>En yüksek teklif tutarlı müşteriler</h3><partial name="~/Areas/Admin/Views/Reports/_BarList.cshtml" model="s.TopCustomers" /></div>
     <div class="admin-panel">
       <h3>14 gün içinde süresi dolacak teklifler</h3>
-      @if (pipeline.Expiring.Count == 0) { <p class="admin-muted">Süresi yaklaşan teklif yok.</p> }
+      @if (pipeline.Expiring.Count == 0) { <div class="ui-empty ui-empty--sm">Süresi yaklaşan teklif yok.</div> }
       <ul class="admin-list">@foreach (var x in pipeline.Expiring) { <li><a href="/yonetim/crm/teklifler/detay/@x.Id"><span>@x.Title <small class="dash-sub">@x.Customer · @TurkishNumbers.Money(x.Total)</small></span><small>@LocalDay(x.ValidUntilUtc)</small></a></li> }</ul>
     </div>
   </div>
@@ -107,7 +107,7 @@
     <div class="admin-panel">
       <h3>Önümüzdeki @KarakusAluminyum.Web.Services.DashboardService.DueWindowDays gün: @TurkishNumbers.Money(f.DueIn) tahsilat, @TurkishNumbers.Money(f.DueOut) ödeme</h3>
       <p class="admin-hint dash-note">Vadesi geçenler bugüne yazılır.</p>
-      @if (f.Upcoming.Count == 0) { <p class="admin-muted">Yaklaşan vade yok.</p> }
+      @if (f.Upcoming.Count == 0) { <div class="ui-empty ui-empty--sm">Yaklaşan vade yok.</div> }
       else
       {
         <table class="admin-table">

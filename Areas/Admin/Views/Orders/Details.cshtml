@@ -35,7 +35,7 @@
 
 @* Ercom'daki sipariş durumu seçenekleri: tıklanan durum kaydedilir ve geçmişe yazılır. *@
 <div class="admin-panel">
-  <h3 style="margin-top:0">Sipariş durumu</h3>
+  <h3 class="u-mt0">Sipariş durumu</h3>
   <ol class="or-steps">
     @for (var i = 0; i < OrderStatuses.Flow.Length; i++)
     {
@@ -61,23 +61,23 @@
 @{ var services = (List<ServiceRequest>)ViewBag.Services; var work = ViewBag.Work as WorkProjectRow; var taskBoard = (KarakusAluminyum.Web.Areas.Admin.Controllers.TaskBoardVm)ViewBag.TaskBoard; var suggestions = (List<TaskType>)ViewBag.TaskSuggestions; var taskCount = taskBoard.Columns.Values.Sum(c => c.Count); }
 <link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
 <div class="admin-panel" id="isler">
-  <div class="admin-actions"><h3 style="margin:0">İşler (iş panosu)</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/isler/ekle?siparis=@Model.Id&geri=@Uri.EscapeDataString($"/yonetim/siparisler/detay/{Model.Id}#isler")">+ İş ekle</a><a class="admin-btn admin-btn--secondary" href="/yonetim/isler">Tüm işler</a></div>
+  <div class="admin-actions"><h3 class="u-m0">İşler (iş panosu)</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/isler/ekle?siparis=@Model.Id&geri=@Uri.EscapeDataString($"/yonetim/siparisler/detay/{Model.Id}#isler")">+ İş ekle</a><a class="admin-btn admin-btn--secondary" href="/yonetim/isler">Tüm işler</a></div>
   @if (suggestions.Count > 0)
   {
     <form method="post" action="/yonetim/isler/oneriler/@Model.Id" class="admin-actions" style="flex-wrap:wrap;gap:10px;margin:10px 0">
       @Html.AntiForgeryToken()
       @{ var known = (bool)ViewBag.TaskSuggestionsKnown; }
       <span class="admin-muted">@(taskCount == 0 && known ? "Çizimdeki ürünlere göre önerilen işler" : "Eklenebilecek işler"):</span>
-      @foreach (var s in suggestions) { <label style="font-weight:400"><input type="checkbox" name="types" value="@s.Id" checked="@(taskCount == 0 && known)" style="width:auto" /> @s.Name</label> }
+      @foreach (var s in suggestions) { <label class="u-normal"><input class="u-wauto" type="checkbox" name="types" value="@s.Id" checked="@(taskCount == 0 && known)" /> @s.Name</label> }
       <button class="admin-btn">Seçilenleri ekle</button>
     </form>
   }
-  @if (taskCount == 0) { <p class="admin-muted">Bu siparişe henüz iş eklenmedi. Önerilen işleri ekleyin veya elle iş yazın; kartları sürükleyerek ilerletin.</p> }
+  @if (taskCount == 0) { <div class="ui-empty ui-empty--sm">Bu siparişe henüz iş eklenmedi. Önerilen işleri ekleyin veya elle iş yazın; kartları sürükleyerek ilerletin.</div> }
   else { ViewData["Back"] = $"/yonetim/siparisler/detay/{Model.Id}#isler"; <partial name="~/Areas/Admin/Views/TaskBoard/_Board.cshtml" model="taskBoard" view-data="ViewData" /> }
 </div>
 <script src="~/js/task-board.js" asp-append-version="true"></script>
 <div class="admin-panel">
-  <div class="admin-actions"><h3 style="margin:0">Çalışma (personel takvimi)</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/takvim/ekle?siparis=@Model.Id">Çalışma ekle</a>@if (work is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/takvim/rapor?siparis=@Model.Id&bas=2000-01-01&bit=2100-12-31">Ayrıntı</a> }</div>
+  <div class="admin-actions"><h3 class="u-m0">Çalışma (personel takvimi)</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/takvim/ekle?siparis=@Model.Id">Çalışma ekle</a>@if (work is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/takvim/rapor?siparis=@Model.Id&bas=2000-01-01&bit=2100-12-31">Ayrıntı</a> }</div>
   @if (work is null) { <p class="admin-muted">Bu işe henüz çalışma yazılmadı.</p> }
   else
   {
@@ -88,8 +88,8 @@
 @if (Model.Status is OrderStatus.Delivered or OrderStatus.Shipped || services.Count > 0)
 {
   <div class="admin-panel">
-    <div class="admin-actions"><h3 style="margin:0">Servis</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/servis/ekle?siparis=@Model.Id">Servis talebi aç</a></div>
-    @if (services.Count == 0) { <p class="admin-muted">Bu iş için servis talebi yok.</p> }
+    <div class="admin-actions"><h3 class="u-m0">Servis</h3><a class="admin-btn admin-btn--secondary" href="/yonetim/servis/ekle?siparis=@Model.Id">Servis talebi aç</a></div>
+    @if (services.Count == 0) { <div class="ui-empty ui-empty--sm">Bu iş için servis talebi yok.</div> }
     else
     {
       <ul>@foreach (var s in services) { <li><a href="/yonetim/servis/detay/@s.Id">@s.Number</a> · @s.ReceivedOn.ToString("dd.MM.yyyy") · @s.Category · @ServiceLabels.Label(s.Status)</li> }</ul>
@@ -106,7 +106,7 @@
 {
   var scans = (Dictionary<string, int>)ViewBag.Scans;
   <div class="admin-panel">
-    <h3 style="margin-top:0">Üretim ilerlemesi (barkod)</h3>
+    <h3 class="u-mt0">Üretim ilerlemesi (barkod)</h3>
     <div class="or-form-row">
       @foreach (var station in ProductionStations.All)
       {
@@ -120,7 +120,7 @@
 
 <div class="or-grid">
   <div class="admin-panel">
-    <h3 style="margin-top:0">Sipariş bilgileri</h3>
+    <h3 class="u-mt0">Sipariş bilgileri</h3>
     <dl class="or-dl">
       <dt>Müşteri</dt><dd>@if (Model.Customer is not null) { <a href="/yonetim/crm/musteriler/duzenle/@Model.CustomerId">@Model.Customer.Name</a> }</dd>
       <dt>Montaj adresi</dt><dd>@(Model.InstallAddress ?? "-")</dd>
@@ -136,7 +136,7 @@
   </div>
 
   <div class="admin-panel">
-    <h3 style="margin-top:0">Sipariş işaretleri</h3>
+    <h3 class="u-mt0">Sipariş işaretleri</h3>
     <form method="post" action="/yonetim/siparisler/isaretler/@Model.Id">
       @Html.AntiForgeryToken()
       <div class="or-checks">
@@ -151,7 +151,7 @@
   </div>
 
   <div class="admin-panel">
-    <h3 style="margin-top:0">Cam</h3>
+    <h3 class="u-mt0">Cam</h3>
     @if (Model.GlassExcluded) { <p class="admin-muted">Bu siparişte cam hariç.</p> }
     else
     {
@@ -164,7 +164,7 @@
           <div><label for="glass-expected">Beklenen teslim</label><input id="glass-expected" type="date" name="glassExpectedOn" value="@Iso(Model.GlassExpectedOn)" /></div>
           <div><label for="glass-received">Teslim alındı</label><input id="glass-received" type="date" name="glassReceivedOn" value="@Iso(Model.GlassReceivedOn)" /></div>
         </div>
-        <div class="admin-actions" style="margin-top:8px">
+        <div class="admin-actions u-mt-sm">
           <button class="admin-btn admin-btn--secondary">Cam bilgilerini kaydet</button>
           @if (Model.DrawingListId is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/camlar">Cam listeleri</a> }
         </div>
@@ -173,7 +173,7 @@
   </div>
 
   <div class="admin-panel">
-    <h3 style="margin-top:0">Montaj</h3>
+    <h3 class="u-mt0">Montaj</h3>
     @if (Model.InstallationExcluded) { <p class="admin-muted">Bu siparişte montaj hariç.</p> }
     else
     {
@@ -186,15 +186,15 @@
             </select></div>
           <div><label for="installation-date">Montaj tarihi</label><input id="installation-date" type="date" name="installationDate" value="@Iso(Model.InstallationDate)" /></div>
         </div>
-        <div class="admin-actions" style="margin-top:8px"><button class="admin-btn admin-btn--secondary">Montaj bilgilerini kaydet</button><a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/montajcilar">Montajcılar</a></div>
+        <div class="admin-actions u-mt-sm"><button class="admin-btn admin-btn--secondary">Montaj bilgilerini kaydet</button><a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/montajcilar">Montajcılar</a></div>
       </form>
     }
   </div>
 </div>
 
 <div class="admin-panel" style="margin-top:14px;overflow-x:auto">
-  <h3 style="margin-top:0">Pozlar ve sevk durumu</h3>
-  @if (progress.Count == 0) { <p class="admin-muted">Siparişe çizim listesi bağlı değil. "Düzenle" ile bağlayın.</p> }
+  <h3 class="u-mt0">Pozlar ve sevk durumu</h3>
+  @if (progress.Count == 0) { <div class="ui-empty ui-empty--sm">Siparişe çizim listesi bağlı değil. "Düzenle" ile bağlayın.</div> }
   else
   {
     <table class="admin-table">
@@ -212,10 +212,10 @@
   }
 </div>
 
-<div class="or-grid" style="margin-top:14px">
+<div class="or-grid u-mt">
   <div class="admin-panel">
-    <h3 style="margin-top:0">İrsaliyeler</h3>
-    @if (Model.DeliveryNotes.Count == 0) { <p class="admin-muted">Henüz irsaliye kesilmedi.</p> }
+    <h3 class="u-mt0">İrsaliyeler</h3>
+    @if (Model.DeliveryNotes.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz irsaliye kesilmedi.</div> }
     else
     {
       <table class="admin-table">
@@ -225,7 +225,7 @@
         {
           <tr>
             <td><a href="/yonetim/siparisler/irsaliye/@note.Id" target="_blank" rel="noopener">@note.Number</a></td><td>@D(note.Date)</td><td>@note.Lines.Sum(l => l.Quantity).ToString("0.###", culture)</td>
-            <td class="admin-actions" style="flex-wrap:nowrap"><a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/irsaliye/duzenle/@note.Id">Düzenle</a><form method="post" action="/yonetim/siparisler/irsaliye/sil/@note.Id" onsubmit="return confirm('İrsaliye çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></td>
+            <td class="admin-actions u-nowrap-flex"><a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/irsaliye/duzenle/@note.Id">Düzenle</a><form method="post" action="/yonetim/siparisler/irsaliye/sil/@note.Id" onsubmit="return confirm('İrsaliye çöp kutusuna taşınsın mı? 30 gün içinde geri yüklenebilir.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></td>
           </tr>
         }
         </tbody>
@@ -234,7 +234,7 @@
   </div>
 
   <div class="admin-panel">
-    <h3 style="margin-top:0">Sipariş geçmişi</h3>
+    <h3 class="u-mt0">Sipariş geçmişi</h3>
     <form method="post" action="/yonetim/siparisler/not/@Model.Id" class="admin-actions">
       @Html.AntiForgeryToken()<input name="text" maxlength="500" placeholder="Not ekle (ör. müşteri arandı, ölçü alındı)" aria-label="Not" /><button class="admin-btn admin-btn--secondary">Ekle</button>
     </form>

@@ -14,8 +14,8 @@
   }
 </div>
 <p class="admin-muted">Silinen teklif, sözleşme, çizim, sipariş, irsaliye ve diğer belgeler kalemleriyle birlikte @TrashBin.KeepDays gün burada saklanır. Geri yüklenen kayıt aynı numarasıyla ve bağlantılarıyla (ör. siparişe bağlı teklif) geri gelir. Süresi dolan kayıtlar kendiliğinden kalıcı olarak silinir.</p>
-<div class="admin-panel" style="overflow-x:auto">
-  @if (Model.Count == 0) { <p class="admin-muted">Çöp kutusu boş.</p> }
+<div class="admin-panel u-scroll">
+  @if (Model.Count == 0) { <div class="ui-empty">Çöp kutusu boş.</div> }
   else
   {
     <table class="admin-table">
@@ -30,7 +30,7 @@
           <td>@Local(item.DeletedUtc)</td>
           <td>@(item.DeletedBy ?? "-")</td>
           <td>@(days == 0 ? "bugün" : $"{days} gün")</td>
-          <td class="admin-actions" style="flex-wrap:nowrap">
+          <td class="admin-actions u-nowrap-flex">
             <form method="post" action="/yonetim/cop-kutusu/geri-yukle/@item.Id">@Html.AntiForgeryToken()<button class="admin-btn">Geri yükle</button></form>
             <form method="post" action="/yonetim/cop-kutusu/kalici-sil/@item.Id" onsubmit="return confirm('Kayıt kalıcı olarak silinsin mi? Bu işlem geri alınamaz.')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Kalıcı sil</button></form>
           </td>

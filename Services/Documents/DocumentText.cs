@@ -90,6 +90,10 @@ public static class TurkishNumbers
 
     public static string Money(decimal amount) => amount.ToString("#,##0.00", Turkish) + " TL";
 
+    /// <summary>Ekranda para birimi: TRY yerine her yerde "TL" yazılır.</summary>
+    public static string Unit(string? currency) => string.IsNullOrEmpty(currency) || currency == "TRY" ? "TL" : currency;
+    public static string Money(decimal amount, string? currency) => amount.ToString("#,##0.00", Turkish) + " " + Unit(currency);
+
     public static string MoneyWithWords(decimal amount) => $"{Money(amount)} ({MoneyWords(amount)})";
 
     public static string CountWords(int value) => ToWords(value).ToLower(Turkish);
