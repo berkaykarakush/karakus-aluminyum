@@ -87,6 +87,7 @@ public sealed class Invoice
     [Column(TypeName = "numeric(18,2)")] public decimal Payable { get; set; } // tevkifat düşülmüş tutar
     [Column(TypeName = "numeric(18,2)")] public decimal PayableTry { get; set; }
     [StringLength(60)] public string? EDocumentNumber { get; set; } // e-Fatura / e-Arşiv numarası: resmi belge entegratörde kesilir
+    [StringLength(36)] public string? Ettn { get; set; } // e-Fatura evrensel tekil numarası (UUID): aynı dosyanın iki kez aktarılmasını önler
     public int? QuoteId { get; set; }
     public Quote? Quote { get; set; }
     public int? ContractId { get; set; }
@@ -98,6 +99,21 @@ public sealed class Invoice
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
     public List<InvoiceLine> Lines { get; set; } = new();
     public List<PaymentAllocation> Allocations { get; set; } = new();
+    public List<InvoiceFile> Files { get; set; } = new();
+}
+
+// Faturanın yüklenen asıl dosyası (e-Fatura XML veya PDF). Fatura bağlanana kadar InvoiceId boştur (önizlemede bekler).
+public sealed class InvoiceFile
+{
+    public int Id { get; set; }
+    public int? InvoiceId { get; set; }
+    public Invoice? Invoice { get; set; }
+    [Required, StringLength(260)] public string FileName { get; set; } = "";
+    [Required, StringLength(100)] public string ContentType { get; set; } = "application/octet-stream";
+    [StringLength(64)] public string Sha256 { get; set; } = "";
+    public byte[] Data { get; set; } = Array.Empty<byte>();
+    [StringLength(180)] public string? UploadedBy { get; set; }
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class InvoiceLine

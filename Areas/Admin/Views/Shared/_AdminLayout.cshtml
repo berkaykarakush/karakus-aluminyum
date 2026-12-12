@@ -1,4 +1,5 @@
 @using Microsoft.EntityFrameworkCore
+@using KarakusAluminyum.Web.Areas.Admin.Models
 @inject KarakusAluminyum.Web.Data.AppDbContext Db
 @{
     var currentPath = Context.Request.Path.Value?.ToLowerInvariant() ?? "/yonetim";
@@ -41,15 +42,20 @@
     if (accountantOnly) groups.Clear();
     if (seesAccounting) groups.Insert(accountantOnly ? 0 : 1, ("accounting", "Ön muhasebe", new()
     {
-        ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
-        ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),
-        ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("Raporlar", "/yonetim/muhasebe/raporlar/kar-zarar", "/muhasebe/raporlar", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
+        ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0),
+        ("Satış ve alış", "", "", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Fatura yükle", "/yonetim/muhasebe/faturalar/yukle", "/muhasebe/faturalar/yukle", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
+        ("Nakit", "", "", 0), ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0),
+        ("Gider ve stok", "", "", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0),
+        ("Analiz", "", "", 0), ("Raporlar", "/yonetim/muhasebe/raporlar/kar-zarar", "/muhasebe/raporlar", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
     }));
-    if (accountantOnly) groups[0].Links.Insert(1, ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount));
+    if (accountantOnly) groups[0].Links.Insert(5, ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount));
     bool Matches(string match) => match.EndsWith('$') ? currentPath == "/yonetim" + match.TrimEnd('$') : currentPath == "/yonetim" + match || currentPath.StartsWith("/yonetim" + match + "/");
     // Aynı öneki paylaşan bağlantılardan (Siparişler / Üretim planı) yalnızca en özel olanı seçili görünür.
-    var activeMatch = groups.SelectMany(g => g.Links).Select(l => l.Match).Where(Matches).OrderByDescending(m => m.Length).FirstOrDefault();
-    bool Active(string match) => match == activeMatch || (match == "/raporlar" && Matches(match));
+    // Url'si boş girdiler menüde ara başlıktır (ör. Ön muhasebe > Nakit); bağlantı değildir.
+    var activeMatch = groups.SelectMany(g => g.Links).Where(l => l.Url != "").Select(l => l.Match).Where(Matches).OrderByDescending(m => m.Length).FirstOrDefault();
+    bool Active(string match) => match != "" && (match == activeMatch || (match == "/raporlar" && Matches(match)));
+    // Sayfa başlığının üstünde bulunulan bölümün adı yazılır (Tabler "page-pretitle").
+    var pretitle = groups.FirstOrDefault(g => g.Links.Any(l => Active(l.Match))).Title;
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -68,23 +74,24 @@
 <div class="admin-app" id="adminApp">
 <aside class="admin-sidebar" aria-label="Yönetim menüsü">
   <a class="admin-brand" href="/yonetim"><img src="/images/transparent.webp" alt="Karakuş Alüminyum" width="190" height="58"/></a>
-  <a class="admin-nav-home @(currentPath == "/yonetim" ? "active" : "")" href="/yonetim">Ana Sayfa</a>
-  @if (!accountantOnly) { <a class="admin-nav-home @(Active("/raporlar") ? "active" : "")" style="margin-top:0" href="/yonetim/raporlar">Raporlar</a> }
+  <a class="admin-nav-home @(currentPath == "/yonetim" ? "active" : "")" href="/yonetim">@AdminIcons.Svg("home")Ana Sayfa</a>
+  @if (!accountantOnly) { <a class="admin-nav-home @(Active("/raporlar") ? "active" : "")" href="/yonetim/raporlar">@AdminIcons.Svg("chart")Raporlar</a> }
   @foreach (var group in groups)
   {
     var open = group.Links.Any(l => Active(l.Match));
     var total = group.Links.Sum(l => l.Count);
     <details class="nav-group" data-nav-group="@group.Key" data-active="@(open ? "1" : "0")" open="@open">
-      <summary>@group.Title @if (total > 0) { <span class="nav-group__badge">@total</span> }</summary>
+      <summary>@AdminIcons.Svg(group.Key)<span>@group.Title</span>@if (total > 0) { <span class="nav-group__badge">@total</span> }</summary>
       <nav class="admin-nav" aria-label="@group.Title">
         @foreach (var link in group.Links)
         {
+          if (link.Url == "") { <span class="admin-nav-label">@link.Text</span> continue; }
           <a class="@(Active(link.Match) ? "active" : "")" href="@link.Url" aria-current="@(Active(link.Match) ? "page" : null)"><span>@link.Text</span>@if (link.Count > 0) { <span class="admin-nav-count">@link.Count</span> }</a>
         }
       </nav>
     </details>
   }
-  <div class="admin-sidebar-bottom"><a class="@(currentPath == "/yonetim/cop-kutusu" ? "active" : "")" href="/yonetim/cop-kutusu">Çöp kutusu</a><a class="@(currentPath == "/yonetim/yardim" ? "active" : "")" href="/yonetim/yardim">Yardım ve kullanım kılavuzu</a><a href="/" target="_blank" rel="noopener">Siteyi görüntüle ↗</a></div>
+  <div class="admin-sidebar-bottom"><a class="@(currentPath == "/yonetim/cop-kutusu" ? "active" : "")" href="/yonetim/cop-kutusu">@AdminIcons.Svg("trash")Çöp kutusu</a><a class="@(currentPath == "/yonetim/yardim" ? "active" : "")" href="/yonetim/yardim">@AdminIcons.Svg("help")Yardım ve kullanım kılavuzu</a><a href="/" target="_blank" rel="noopener">@AdminIcons.Svg("external")Siteyi görüntüle</a></div>
 </aside>
 <div class="admin-backdrop" onclick="document.getElementById('adminApp').classList.remove('sidebar-open')"></div>
 <section class="admin-main">
@@ -92,13 +99,12 @@
     <button class="admin-mobile-toggle" type="button" onclick="document.getElementById('adminApp').classList.toggle('sidebar-open')" aria-label="Menüyü aç">☰</button>
     @if (!accountantOnly) { <form class="admin-search" method="get" action="/yonetim/ara" role="search"><input type="search" name="q" value="@Context.Request.Query["q"]" placeholder="Müşteri, teklif, sözleşme, çizim ara..." aria-label="Panelde ara"/></form> }
     <div class="admin-top-right">
-      <a class="admin-help-link" href="/yonetim/yardim" title="Yardım ve kullanım kılavuzu" aria-label="Yardım">?</a>
-
+      <a class="admin-help-link" href="/yonetim/yardim" title="Yardım ve kullanım kılavuzu" aria-label="Yardım">@AdminIcons.Svg("help")</a>
       <span class="admin-user" title="@User.Identity?.Name"><span class="admin-avatar" aria-hidden="true">@(User.Identity?.Name?.FirstOrDefault().ToString().ToUpperInvariant() ?? "Y")</span><span class="admin-user__name">@User.Identity?.Name</span></span>
-      <form method="post" action="/yonetim-cikis">@Html.AntiForgeryToken()<button class="admin-logout" type="submit">Çıkış</button></form>
+      <form method="post" action="/yonetim-cikis">@Html.AntiForgeryToken()<button class="admin-logout" type="submit" title="Çıkış">Çıkış</button></form>
     </div>
   </header>
-  <main class="admin-content">@if (TempData["Notice"] is string notice) { <p class="notice">@notice</p> }@RenderBody()</main>
+  <main class="admin-content">@if (!string.IsNullOrEmpty(pretitle)) { <p class="page-pretitle">@pretitle</p> }@if (TempData["Notice"] is string notice) { <p class="notice">@notice</p> }@RenderBody()</main>
   <footer class="admin-footer">© @KarakusAluminyum.Web.Models.SiteSettings.CopyrightYears Karakuş Alüminyum</footer>
 </section>
 </div>

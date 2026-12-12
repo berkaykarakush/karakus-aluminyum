@@ -14,7 +14,9 @@ namespace KarakusAluminyum.Web.Areas.Admin.Controllers;
 
 public sealed record CariRow(Customer Customer, decimal Balance);
 public sealed record AccountingDashboardVm(decimal CashTotal, decimal Receivable, decimal Payable, decimal Overdue, int OverdueCount, decimal MonthSales, decimal MonthCosts, decimal ChequesIn, decimal ChequesOut, int CriticalStock, IReadOnlyList<AccountBalance> Accounts, IReadOnlyList<CashFlowRow> Upcoming,
-    decimal DuePayable = 0, decimal DueReceivable = 0, decimal DueLate = 0, int DueLateCount = 0, decimal EmployeeOwed = 0);
+    decimal DuePayable = 0, decimal DueReceivable = 0, decimal DueLate = 0, int DueLateCount = 0, decimal EmployeeOwed = 0, InvoiceSides? Sides = null);
+// Genel bakıştaki "tahsil edilecek / ödenecek faturalar" kartları (Xero düzeni)
+public sealed record InvoiceSides(decimal SaleLate, int SaleLateCount, decimal SaleOpen, int SaleOpenCount, int SaleDrafts, decimal BuyLate, int BuyLateCount, decimal BuyOpen, int BuyOpenCount, int BuyDrafts);
 
 [Area("Admin"), Authorize(Roles = "Admin,Accountant"), Route("yonetim/muhasebe")]
 public sealed class AccountingController : Controller
@@ -39,6 +41,12 @@ public sealed class AccountingController : Controller
         var stock = await _queries.StockAsync();
         var dues = (await _queries.ObligationsAsync(q => q.Where(x => !x.IsCancelled))).Where(x => x.Open > 0).ToList();
         var lateDues = dues.Where(x => x.Row.DueDate < today).ToList();
+        var drafts = await _db.Invoices.AsNoTracking().Where(x => x.Status == InvoiceStatus.Draft).GroupBy(x => x.Kind == InvoiceKind.Sale || x.Kind == InvoiceKind.PurchaseReturn).Select(g => new { In = g.Key, Count = g.Count() }).ToListAsync();
+        var sIn = open.Where(x => AccountingLabels.CariSign(x.Kind) > 0).ToList();
+        var sOut = open.Where(x => AccountingLabels.CariSign(x.Kind) < 0).ToList();
+        var sides = new InvoiceSides(
+            sIn.Where(x => x.DueDate < today).Sum(x => x.Open), sIn.Count(x => x.DueDate < today), sIn.Where(x => x.DueDate >= today).Sum(x => x.Open), sIn.Count(x => x.DueDate >= today), drafts.FirstOrDefault(x => x.In)?.Count ?? 0,
+            sOut.Where(x => x.DueDate < today).Sum(x => x.Open), sOut.Count(x => x.DueDate < today), sOut.Where(x => x.DueDate >= today).Sum(x => x.Open), sOut.Count(x => x.DueDate >= today), drafts.FirstOrDefault(x => !x.In)?.Count ?? 0);
         return View(new AccountingDashboardVm(
             accounts.Where(x => x.Account.Currency == "TRY" && x.Account.IsActive).Sum(x => x.Balance), balances.Values.Where(x => x > 0).Sum(), -balances.Values.Where(x => x < 0).Sum(),
             overdue.Sum(x => x.Open), overdue.Count, profit.Revenue, profit.Costs,
@@ -46,7 +54,7 @@ public sealed class AccountingController : Controller
             stock.Count(x => x.Product.Kind == ProductKind.Stock && x.Product.IsActive && x.Quantity <= x.Product.CriticalStock),
             accounts.Where(x => x.Account.IsActive).ToList(), (await _queries.CashFlowAsync(today, today.AddDays(30))).Take(15).ToList(),
             dues.Where(x => x.Row.Direction == ObligationDirection.Payable).Sum(x => x.Open), dues.Where(x => x.Row.Direction == ObligationDirection.Receivable).Sum(x => x.Open),
-            lateDues.Sum(x => x.Open), lateDues.Count, dues.Where(x => x.Row.Kind == ObligationKind.Employee).Sum(x => x.Open)));
+            lateDues.Sum(x => x.Open), lateDues.Count, dues.Where(x => x.Row.Kind == ObligationKind.Employee).Sum(x => x.Open), sides));
     }
 
     [HttpGet("cariler")]

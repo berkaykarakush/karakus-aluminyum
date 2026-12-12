@@ -1119,7 +1119,7 @@ public sealed class AccountingFlowTests(PostgresFixture postgres)
                 await db.Database.ExecuteSqlRawAsync("""
                     DROP TABLE "PaymentAllocations"; DROP TABLE "CashTransactions"; DROP TABLE IF EXISTS "Obligations"; DROP TABLE "Cheques"; DROP TABLE "Expenses"; DROP TABLE IF EXISTS "FixedCosts"; DROP TABLE "ExpenseCategories"; DROP TABLE "StockMovements";
                     ALTER TABLE IF EXISTS "WorkLogs" DROP COLUMN IF EXISTS "ProjectTaskId"; DROP TABLE IF EXISTS "ProjectTasks", "TaskTypes"; DROP TABLE IF EXISTS "OrderInstallments"; ALTER TABLE IF EXISTS "CashTransactions" DROP COLUMN IF EXISTS "ProductionOrderId"; ALTER TABLE "NotificationJobs" DROP COLUMN IF EXISTS "SiteSurveyId"; DROP TABLE IF EXISTS "SurveyLines", "SiteSurveys"; ALTER TABLE "NotificationJobs" DROP COLUMN IF EXISTS "ProductionOrderId", DROP COLUMN IF EXISTS "ServiceRequestId"; DROP TABLE IF EXISTS "PunchItems", "WorkLogs", "ServiceParts", "ServiceVisitPhotos", "ServiceVisits", "ServiceRequests"; -- servis tabloları fatura ve stok kartına bağlı
-                    DROP TABLE "InvoiceLines"; DROP TABLE "Invoices";
+                    DROP TABLE IF EXISTS "InvoiceFiles"; DROP TABLE "InvoiceLines"; DROP TABLE "Invoices";
                     DROP TABLE IF EXISTS "ProductionScans", "DeliveryNoteLines", "DeliveryNotes", "OrderEvents", "ProductionOrders", "Installers";
                     DROP TABLE "ProjectCostItems"; DROP TABLE "CostProjects";
                     DROP TABLE "Products"; DROP TABLE "FinanceAccounts"; DROP TABLE "Employees"; DROP TABLE "CariAdjustments"; DROP TABLE "AccountingSequences";

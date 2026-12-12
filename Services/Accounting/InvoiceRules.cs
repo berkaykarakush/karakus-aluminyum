@@ -26,6 +26,19 @@ public static class InvoiceRules
         invoice.PayableTry = Money(invoice.Payable * invoice.ExchangeRate);
     }
 
+    // Liste ve detayda gösterilen durum: taslak, iptal, ödendi, kısmi, vadesi geçti, açık.
+    public static (string Text, string Css) State(Invoice invoice, decimal left, DateOnly today) => invoice.Status switch
+    {
+        InvoiceStatus.Draft => ("Taslak", "off"),
+        InvoiceStatus.Cancelled => ("İptal", "off"),
+        _ when left <= 0 => (IsIn(invoice.Kind) ? "Tahsil edildi" : "Ödendi", "done"),
+        _ when invoice.DueDate < today => ($"{today.DayNumber - invoice.DueDate.DayNumber} gün gecikti", "late"),
+        _ when left < invoice.PayableTry => ("Kısmi", "part"),
+        _ => (invoice.DueDate == today ? "Vadesi bugün" : $"{invoice.DueDate.DayNumber - today.DayNumber} gün var", "open")
+    };
+
+    private static bool IsIn(InvoiceKind kind) => AccountingLabels.CariSign(kind) > 0;
+
     public static List<string> Validate(IReadOnlyList<InvoiceLineInput> lines, decimal exchangeRate, string currency, DateOnly date, DateOnly dueDate)
     {
         var errors = new List<string>();

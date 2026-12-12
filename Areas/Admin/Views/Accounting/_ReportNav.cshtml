@@ -1,3 +1,9 @@
+@{
+    var here = Context.Request.Path.Value?.ToLowerInvariant() + Context.Request.QueryString.Value;
+    var links = new[] { ("Dönem raporu (ay / yıl sonu)", "/yonetim/muhasebe/raporlar/donem"), ("Kâr / zarar", "/yonetim/muhasebe/raporlar/kar-zarar"), ("Aylık maliyet", "/yonetim/muhasebe/raporlar/aylik-maliyet"), ("KDV", "/yonetim/muhasebe/raporlar/kdv"), ("Alacak yaşlandırma", "/yonetim/muhasebe/raporlar/yaslandirma"), ("Borç yaşlandırma", "/yonetim/muhasebe/raporlar/yaslandirma?tur=borc"), ("Nakit akışı", "/yonetim/muhasebe/raporlar/nakit-akisi") };
+    // En uzun eşleşen adres seçili görünür (borç yaşlandırma, alacak yaşlandırmanın önüne geçer).
+    var current = links.Select(l => l.Item2).Where(u => here!.StartsWith(u)).OrderByDescending(u => u.Length).FirstOrDefault();
+}
 <nav class="wd-tabs" aria-label="Muhasebe raporları">
-  <a href="/yonetim/muhasebe/raporlar/donem">Dönem raporu (ay / yıl sonu)</a><a href="/yonetim/muhasebe/raporlar/kar-zarar">Kâr / zarar</a><a href="/yonetim/muhasebe/raporlar/aylik-maliyet">Aylık maliyet</a><a href="/yonetim/muhasebe/raporlar/kdv">KDV</a><a href="/yonetim/muhasebe/raporlar/yaslandirma">Alacak yaşlandırma</a><a href="/yonetim/muhasebe/raporlar/yaslandirma?tur=borc">Borç yaşlandırma</a><a href="/yonetim/muhasebe/raporlar/nakit-akisi">Nakit akışı</a>
+  @foreach (var (text, url) in links) { <a class="@(url == current ? "is-active" : "")" href="@url" aria-current="@(url == current ? "page" : null)">@text</a> }
 </nav>
