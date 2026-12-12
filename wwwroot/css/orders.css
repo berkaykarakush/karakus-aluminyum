@@ -1,9 +1,4 @@
 /* Üretim siparişleri (Ercom sipariş formu) */
-.or-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.or-tabs a{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:8px}
-.or-tabs a.is-active{color:#fff;background:var(--blue,#245a7a);border-color:var(--blue,#245a7a)}
-.or-tabs b{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;font-size:11px;color:#34435c;background:#eef2f8;border-radius:10px}
-.or-tabs a.is-active b{color:var(--blue,#245a7a);background:#fff}
 .or-status{display:inline-block;padding:2px 8px;font-size:12px;font-weight:700;border-radius:999px;white-space:nowrap;background:#eef2f8;color:#34435c}
 .or-status--0,.or-status--1{background:#fff4dc;color:#7a5200}
 .or-status--2{background:#e4edff;color:#1d4fb8}

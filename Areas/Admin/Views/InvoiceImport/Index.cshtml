@@ -1,0 +1,73 @@
+@using KarakusAluminyum.Web.Areas.Admin.Models
+@using KarakusAluminyum.Web.Models.Accounting
+@using KarakusAluminyum.Web.Services.Documents
+@{
+    ViewData["Title"] = "Fatura yükle";
+    var own = (string)ViewBag.OwnTaxNumber;
+    var recent = (List<KarakusAluminyum.Web.Areas.Admin.Controllers.InvoiceImportController.RecentImport>)ViewBag.Recent;
+}
+<div class="admin-actions"><h1>Fatura yükle</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/faturalar">Faturalar</a></div>
+<ol class="ui-steps"><li class="current">Dosyaları seçin</li><li>Okunanları kontrol edin</li><li>Kaydedin</li></ol>
+@if (TempData["ImportRejected"] is string rejected)
+{
+  <div class="admin-panel"><h2>Okunamayan dosyalar</h2><ul class="imp-warn">@foreach (var line in rejected.Split('\n')) { <li class="err">@line</li> }</ul></div>
+}
+<div class="ac-columns">
+  <form class="admin-panel admin-form" method="post" action="/yonetim/muhasebe/faturalar/yukle" enctype="multipart/form-data" id="importForm">
+    @Html.AntiForgeryToken()
+    <label class="ui-dropzone" id="dropzone">
+      @AdminIcons.Svg("upload")
+      <strong>Fatura dosyalarını buraya bırakın veya seçin</strong>
+      <span>e-Fatura / e-Arşiv <b>XML</b>, <b>PDF</b> veya bunları içeren <b>ZIP</b>. Birden çok dosya seçilebilir (en fazla 200 fatura).</span>
+      <input type="file" name="files" id="files" multiple accept=".xml,.pdf,.zip,application/pdf,text/xml,application/xml,application/zip" required />
+      <span class="ui-files" id="fileList"></span>
+    </label>
+    <div class="ac-grid">
+      <div><label for="ownTaxNumber">Firmamızın VKN / TCKN'si</label><input id="ownTaxNumber" name="ownTaxNumber" value="@own" inputmode="numeric" placeholder="Örn. 1234567890" /><p class="admin-hint">Faturanın satış mı alış mı olduğu buna göre anlaşılır. Bir kez yazmanız yeterli.</p></div>
+      <div><label>Kaydetme yöntemi</label>
+        <div class="ac-choice">
+          <label><input type="radio" name="mode" value="onizle" checked /> Önce göster</label>
+          <label><input type="radio" name="mode" value="taslak" /> Taslak olarak ekle</label>
+          <label><input type="radio" name="mode" value="onayla" /> Ekle ve onayla</label>
+        </div>
+      </div>
+    </div>
+    <div class="admin-actions"><button class="admin-btn" type="submit">@AdminIcons.Svg("upload") Yükle ve oku</button><span class="admin-muted">Mükerrer faturalar (aynı ETTN veya aynı dosya) atlanır.</span></div>
+  </form>
+  <div class="admin-panel">
+    <h2>Nasıl çalışır?</h2>
+    <ul class="ac-attention">
+      <li><div><span><strong>XML en doğrusudur.</strong><span class="ac-sub">Entegratör, GİB portalı veya Kolaybi'den indirilen e-Fatura XML'inde satıcı, alıcı, kalemler, KDV ve tevkifat eksiksiz okunur.</span></span></div></li>
+      <li><div><span><strong>PDF</strong><span class="ac-sub">İçinde XML eki varsa ondan okunur. Yoksa metinden numara, tarih, VKN ve toplamlar alınır; kalemler okunamazsa KDV oranına göre toplam satırı yazılır.</span></span></div></li>
+      <li><div><span><strong>Cari ve ürün eşleşir.</strong><span class="ac-sub">Cari VKN/TCKN veya unvanla bulunur, yoksa yeni cari açılır. Ürün kodu veya adı tutan kalem stoğa işlenir.</span></span></div></li>
+      <li><div><span><strong>Toplu yükleme</strong><span class="ac-sub">Aylık faturaları ZIP olarak ya da hepsini birlikte seçin; hepsi tek ekranda listelenir.</span></span></div></li>
+    </ul>
+    <p class="admin-hint">Taranmış (fotoğraf) PDF'ler okunmaz. Resmi e-Fatura kesmek için entegratör gerekir; buradaki kayıt ön muhasebe içindir.</p>
+  </div>
+</div>
+@if (recent.Count > 0)
+{
+  <div class="admin-panel">
+    <h2>Son yüklenenler</h2>
+    <table class="admin-table">
+      <thead><tr><th>Dosya</th><th>Fatura</th><th>Cari</th><th>Tür</th><th class="num">Tutar (TL)</th></tr></thead>
+      <tbody>
+      @foreach (var x in recent)
+      {
+        <tr><td>@x.FileName<span class="ac-sub">@x.CreatedUtc.AddHours(3).ToString("dd.MM.yyyy HH:mm")</span></td><td><a href="/yonetim/muhasebe/faturalar/detay/@x.InvoiceId">@(x.Number ?? "Taslak")</a></td><td>@x.Customer</td><td>@AccountingLabels.Label(x.Kind)</td><td class="num">@TurkishNumbers.Money(x.Amount)</td></tr>
+      }
+      </tbody>
+    </table>
+  </div>
+}
+<script>
+(function(){
+  const zone=document.getElementById('dropzone'),input=document.getElementById('files'),list=document.getElementById('fileList');
+  function show(){list.innerHTML='';Array.from(input.files).slice(0,40).forEach(f=>{const s=document.createElement('span');s.textContent=f.name;list.appendChild(s);});if(input.files.length>40){const s=document.createElement('span');s.textContent='+'+(input.files.length-40)+' dosya';list.appendChild(s);}}
+  input.addEventListener('change',show);
+  ['dragenter','dragover'].forEach(e=>zone.addEventListener(e,ev=>{ev.preventDefault();zone.classList.add('is-over');}));
+  ['dragleave','drop'].forEach(e=>zone.addEventListener(e,ev=>{ev.preventDefault();zone.classList.remove('is-over');}));
+  zone.addEventListener('drop',ev=>{if(ev.dataTransfer&&ev.dataTransfer.files.length){input.files=ev.dataTransfer.files;show();}});
+  document.getElementById('importForm').addEventListener('submit',e=>{const b=e.target.querySelector('button[type=submit]');b.disabled=true;b.textContent='Okunuyor...';});
+})();
+</script>

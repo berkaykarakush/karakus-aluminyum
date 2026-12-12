@@ -25,14 +25,14 @@
 </div>
 
 <div class="admin-panel">
-  <div class="admin-actions" style="flex-wrap:wrap;gap:8px">
-    <a class="admin-btn @(f.Show == "takip" ? "" : "admin-btn--secondary")" href="@Url(show: "takip")">Takibi gelen: @Model.DueCount</a>
-    <a class="admin-btn @(f.Stage is null && string.IsNullOrEmpty(f.Show) ? "" : "admin-btn--secondary")" href="/yonetim/crm/firmalar">Tümü: @Model.StageCounts.Values.Sum()</a>
+  <nav class="ui-segment" aria-label="Aşama">
+    <a class="@(f.Show == "takip" ? "active" : "")" href="@Url(show: "takip")">Takibi gelen <b>@Model.DueCount</b></a>
+    <a class="@(f.Stage is null && string.IsNullOrEmpty(f.Show) ? "active" : "")" href="/yonetim/crm/firmalar">Tümü <b>@Model.StageCounts.Values.Sum()</b></a>
     @foreach (var s in Enum.GetValues<ProspectStage>())
     {
-      <a class="admin-btn @(f.Stage == s ? "" : "admin-btn--secondary")" href="@Url(stage: s, resetStage: true)">@ProspectLabels.Stage(s): @Model.StageCounts.GetValueOrDefault(s)</a>
+      <a class="@(f.Stage == s ? "active" : "")" href="@Url(stage: s, resetStage: true)">@ProspectLabels.Stage(s) <b>@Model.StageCounts.GetValueOrDefault(s)</b></a>
     }
-  </div>
+  </nav>
   <form method="get" class="admin-form" style="margin-top:12px">
     <div class="admin-grid">
       <div><label for="q">Arama</label><input id="q" name="q" value="@f.Q" placeholder="Firma, telefon, e-posta, yetkili" /></div>

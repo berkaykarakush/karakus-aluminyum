@@ -21,16 +21,39 @@ public sealed class InvoicesController : Controller
     private readonly AccountingQueries _queries;
     public InvoicesController(AppDbContext db, AccountingService accounting, IAuditService audit, AccountingQueries queries) { _db = db; _accounting = accounting; _audit = audit; _queries = queries; }
 
+    public sealed record InvoiceSummary(decimal Late, int LateCount, decimal Open, int OpenCount, int DraftCount, decimal Draft, decimal Paid, int PaidCount);
+
+    // Liste QuickBooks düzeninde: üstte tarafın (satış / alış) para çubuğu, altında görünüm sekmeleri ve arama.
     [HttpGet("")]
-    public async Task<IActionResult> Index(InvoiceKind? tur, InvoiceStatus? durum, string? q, bool acik = false)
+    public async Task<IActionResult> Index(InvoiceKind? tur, InvoiceStatus? durum, string? q, bool acik = false, string? taraf = null, string? gorunum = null, bool yuklenen = false)
     {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        taraf ??= tur is null ? null : AccountingLabels.IsSaleSide(tur.Value) ? "satis" : "alis";
         var query = _db.Invoices.AsNoTracking().Include(x => x.Customer).Include(x => x.Allocations).AsQueryable();
         if (tur is not null) query = query.Where(x => x.Kind == tur);
+        else if (taraf == "satis") query = query.Where(x => x.Kind == InvoiceKind.Sale || x.Kind == InvoiceKind.SaleReturn);
+        else if (taraf == "alis") query = query.Where(x => x.Kind == InvoiceKind.Purchase || x.Kind == InvoiceKind.PurchaseReturn);
+        var sideQuery = query;
         if (durum is not null) query = query.Where(x => x.Status == durum);
+        if (gorunum == "taslak") query = query.Where(x => x.Status == InvoiceStatus.Draft);
+        if (yuklenen) query = query.Where(x => x.Files.Any());
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x => EF.Functions.ILike(x.Customer!.Name, $"%{q}%") || (x.Number != null && EF.Functions.ILike(x.Number, $"%{q}%")));
         var rows = await query.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).Take(500).ToListAsync();
-        if (acik) rows = rows.Where(x => x.Status == InvoiceStatus.Approved && x.PayableTry > x.Allocations.Sum(a => a.Amount)).ToList();
-        (ViewBag.Kind, ViewBag.Status, ViewBag.Query, ViewBag.Open) = (tur, durum, q, acik);
+        bool IsOpen(Invoice x) => x.Status == InvoiceStatus.Approved && x.PayableTry > x.Allocations.Sum(a => a.Amount);
+        if (acik || gorunum == "acik") rows = rows.Where(IsOpen).ToList();
+        if (gorunum == "geciken") rows = rows.Where(x => IsOpen(x) && x.DueDate < today).ToList();
+        if (gorunum == "odenen") rows = rows.Where(x => x.Status == InvoiceStatus.Approved && !IsOpen(x)).ToList();
+
+        // Para çubuğu iadeleri ayrı tutmaz: tarafın satış/alış faturalarına bakar.
+        var side = await sideQuery.Where(x => x.Status != InvoiceStatus.Cancelled && (x.Kind == InvoiceKind.Sale || x.Kind == InvoiceKind.Purchase))
+            .Select(x => new { x.Status, x.DueDate, x.Date, x.PayableTry, Paid = x.Allocations.Sum(a => a.Amount) }).ToListAsync();
+        var approved = side.Where(x => x.Status == InvoiceStatus.Approved).ToList();
+        var late = approved.Where(x => x.PayableTry > x.Paid && x.DueDate < today).ToList();
+        var notDue = approved.Where(x => x.PayableTry > x.Paid && x.DueDate >= today).ToList();
+        var paid = approved.Where(x => x.PayableTry <= x.Paid && x.Date >= today.AddDays(-30)).ToList();
+        var drafts = side.Where(x => x.Status == InvoiceStatus.Draft).ToList();
+        ViewBag.Summary = new InvoiceSummary(late.Sum(x => x.PayableTry - x.Paid), late.Count, notDue.Sum(x => x.PayableTry - x.Paid), notDue.Count, drafts.Count, drafts.Sum(x => x.PayableTry), paid.Sum(x => x.PayableTry), paid.Count);
+        (ViewBag.Kind, ViewBag.Status, ViewBag.Query, ViewBag.Open, ViewBag.Side, ViewBag.View, ViewBag.Today, ViewBag.Uploaded) = (tur, durum, q, acik, taraf, acik ? "acik" : gorunum, today, yuklenen);
         return View(rows);
     }
 
@@ -126,6 +149,8 @@ public sealed class InvoicesController : Controller
         var row = await Load(id);
         if (row is null) return NotFound();
         ViewBag.Projects = await _queries.ProjectOptionsAsync(row.ProjectId);
+        // Aktarılan faturanın asıl dosyası (içerik yüklenmez, yalnız ad)
+        ViewBag.Files = await _db.InvoiceFiles.AsNoTracking().Where(x => x.InvoiceId == id).Select(x => new KeyValuePair<int, string>(x.Id, x.FileName)).ToListAsync();
         return View(row);
     }
 

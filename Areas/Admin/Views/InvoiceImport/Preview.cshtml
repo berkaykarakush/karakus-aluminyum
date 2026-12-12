@@ -1,0 +1,123 @@
+@model List<KarakusAluminyum.Web.Services.Accounting.ImportPreview>
+@using KarakusAluminyum.Web.Models.Accounting
+@using KarakusAluminyum.Web.Services.Accounting
+@using KarakusAluminyum.Web.Services.Documents
+@{
+    ViewData["Title"] = "Okunan faturalar";
+    var customers = ((IEnumerable<dynamic>)ViewBag.Customers).ToList();
+    var own = (HashSet<string>)ViewBag.Own;
+    var ready = Model.Count(x => x.CanSave);
+    var single = Model.Count == 1;
+    string M(decimal v) => TurkishNumbers.Money(v);
+    string Q(decimal v) => v.ToString("0.###", TurkishNumbers.Culture);
+}
+<div class="admin-actions"><h1>Okunan faturalar</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/faturalar/yukle">Başka dosya yükle</a></div>
+<ol class="ui-steps"><li class="done">Dosyaları seçin</li><li class="current">Okunanları kontrol edin</li><li>Kaydedin</li></ol>
+<div class="ui-moneybar">
+  <a><span>Okunan</span><strong>@Model.Count fatura</strong><i></i></a>
+  <a class="is-paid"><span>Kaydedilebilir</span><strong>@ready</strong><i></i></a>
+  <a class="is-late"><span>Kontrol gereken</span><strong>@Model.Count(x => x.CanSave && x.Data.Warnings.Count > 0)</strong><i></i></a>
+  <a class="is-draft"><span>Zaten kayıtlı / okunamadı</span><strong>@Model.Count(x => x.Duplicate is not null) / @Model.Count(x => x.Data.Error is not null)</strong><i></i></a>
+</div>
+@if (TempData["ImportRejected"] is string rejected)
+{
+  <ul class="imp-warn" style="margin-bottom:14px">@foreach (var line in rejected.Split('\n')) { <li class="err">@line</li> }</ul>
+}
+<form method="post" action="/yonetim/muhasebe/faturalar/yukle/kaydet" id="importSave">
+  @Html.AntiForgeryToken()
+  @if (Model.Count > 1)
+  {
+    <div class="ui-toolbar"><label class="admin-check"><input type="checkbox" id="selectAll" checked /> Kaydedilebilenlerin hepsini seç</label></div>
+  }
+  @for (var i = 0; i < Model.Count; i++)
+  {
+    var p = Model[i];
+    var d = p.Data;
+    var state = d.Error is not null ? "is-error" : p.Duplicate is not null ? "is-dup" : d.Warnings.Count > 0 ? "is-warn" : "is-ok";
+    <details class="imp-card @state" open="@(single || d.Error is not null)">
+      <input type="hidden" name="items[@i].FileId" value="@p.FileId" />
+      <summary>
+        <input type="checkbox" name="items[@i].Selected" value="true" checked="@p.CanSave" disabled="@(!p.CanSave)" data-select aria-label="Seç" onclick="event.stopPropagation()" />
+        <span><strong>@(d.Number ?? "Numara okunamadı")</strong><small>@d.FileName</small></span>
+        <span><strong>@(p.Customer?.Name ?? p.Party.Name ?? "-")</strong><small>@if (d.Error is not null) { @d.Error } else if (p.Customer is not null) { <text>Kayıtlı cari · @p.MatchedBy ile eşleşti</text> } else { <text>Yeni cari açılacak</text> }</small></span>
+        <span class="imp-hide-sm"><strong>@(d.Date?.ToString("dd.MM.yyyy") ?? "-")</strong><small>@(d.Error is null ? AccountingLabels.Label(p.Kind) : d.Source)</small></span>
+        <span style="text-align:right">
+          @if (d.Error is null) { <strong class="num">@(d.Currency == "TRY" ? M(p.Payable) : p.Payable.ToString("N2", TurkishNumbers.Culture) + " " + d.Currency)</strong> }
+          @if (d.Error is not null) { <span class="ui-badge ui-badge--red">Okunamadı</span> }
+          else if (p.Duplicate is not null) { <span class="ui-badge">Zaten kayıtlı</span> }
+          else if (d.Warnings.Count > 0) { <span class="ui-badge ui-badge--orange">Kontrol edin</span> }
+          else { <span class="ui-badge ui-badge--green">Hazır</span> }
+        </span>
+      </summary>
+      <div class="imp-body">
+        @if (d.Error is not null)
+        {
+          <ul class="imp-warn"><li class="err">@d.Error</li></ul>
+          <p class="admin-hint">Bu faturayı <a href="/yonetim/muhasebe/faturalar/ekle?tur=Purchase">elle ekleyebilirsiniz</a>.</p>
+        }
+        else
+        {
+          @if (p.Duplicate is not null)
+          {
+            <ul class="imp-warn"><li>Bu fatura zaten kayıtlı: <a href="/yonetim/muhasebe/faturalar/detay/@p.Duplicate.Id">@(p.Duplicate.Number ?? "Taslak #" + p.Duplicate.Id)</a> · @p.Duplicate.Customer?.Name</li></ul>
+          }
+          <div class="imp-fields">
+            <div><label for="kind@i">Fatura türü</label><select id="kind@i" name="items[@i].Kind">@foreach (var k in Enum.GetValues<InvoiceKind>()) { <option value="@k" selected="@(k == p.Kind)">@AccountingLabels.Label(k)</option> }</select></div>
+            <div style="grid-column:span 2"><label for="cust@i">Cari</label><select id="cust@i" name="items[@i].CustomerId"><option value="0">@(p.Customer is not null ? $"{p.Customer.Name} (eşleşen)" : $"Yeni cari aç: {p.Party.Name}")</option>@foreach (var c in customers) { <option value="@c.Id">@c.Name</option> }</select></div>
+            <div><label for="no@i">Fatura no</label><input id="no@i" name="items[@i].Number" value="@d.Number" maxlength="40" /></div>
+            <div><label for="date@i">Tarih</label><input id="date@i" type="date" name="items[@i].Date" value="@d.Date?.ToString("yyyy-MM-dd")" /></div>
+            <div><label for="due@i">Vade</label><input id="due@i" type="date" name="items[@i].DueDate" value="@((d.DueDate ?? d.Date)?.ToString("yyyy-MM-dd"))" /></div>
+            @if (d.Currency != "TRY") { <div><label for="rate@i">Kur (@d.Currency)</label><input id="rate@i" type="number" step="0.0001" min="0" name="items[@i].ExchangeRate" value="@d.ExchangeRate.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></div> }
+          </div>
+          <div class="imp-parties">
+            @foreach (var (title, party) in new[] { ("Satıcı (faturayı kesen)", d.Supplier), ("Alıcı", d.Buyer) })
+            {
+              <div class="imp-party @(party.TaxNumber is not null && own.Contains(party.TaxNumber) ? "is-us" : "")">
+                <h4>@title @if (party.TaxNumber is not null && own.Contains(party.TaxNumber)) { <span class="ui-badge ui-badge--blue">Firmamız</span> }</h4>
+                <strong>@(party.Name ?? "-")</strong>
+                <div class="admin-muted">@(party.TaxNumber is null ? "VKN/TCKN yok" : (party.TaxNumber.Length == 11 ? "TCKN " : "VKN ") + party.TaxNumber)@(party.TaxOffice is null ? "" : " · " + party.TaxOffice + " VD")</div>
+                @if (party.Address is not null || party.City is not null) { <div class="admin-muted">@string.Join(", ", new[] { party.Address, party.District, party.City }.Where(x => !string.IsNullOrWhiteSpace(x)))</div> }
+              </div>
+            }
+          </div>
+          <table class="admin-table">
+            <thead><tr><th>Kalem</th><th class="num">Miktar</th><th class="num">Birim fiyat</th><th class="num">İsk. %</th><th class="num">KDV %</th><th class="num">Tevk. %</th><th>Ürün / stok</th></tr></thead>
+            <tbody>
+            @for (var j = 0; j < d.Lines.Count; j++)
+            {
+              var l = d.Lines[j];
+              var product = j < p.Products.Count ? p.Products[j] : null;
+              <tr><td>@l.Description@if (l.Code is not null) { <span class="ac-sub">Kod: @l.Code</span> }</td><td class="num">@Q(l.Quantity) @l.Unit</td><td class="num">@l.UnitPrice.ToString("N2", TurkishNumbers.Culture)</td><td class="num">@(l.DiscountRate == 0 ? "" : Q(l.DiscountRate))</td><td class="num">@Q(l.VatRate)</td><td class="num">@(l.WithholdingRate == 0 ? "" : Q(l.WithholdingRate))</td>
+                <td>@if (product is not null) { <span class="ui-badge ui-badge--green">@product.Name</span> } else { <span class="admin-muted">Serbest satır</span> }</td></tr>
+            }
+            </tbody>
+          </table>
+          <dl class="imp-totals">
+            <dt></dt><dd class="admin-muted">Hesaplanan</dd><dd class="admin-muted">Dosyada</dd>
+            <dt>KDV hariç</dt><dd>@M(p.Net)</dd><dd>@(d.FileNet is { } n ? M(n) : "-")</dd>
+            <dt>KDV</dt><dd>@M(p.Vat)</dd><dd>@(d.FileVat is { } v ? M(v) : "-")</dd>
+            @if (p.Withholding > 0) { <dt>Tevkifat</dt><dd>-@M(p.Withholding)</dd><dd></dd> }
+            <dt>Ödenecek</dt><dd class="@(p.TotalsMatch ? "ac-in" : "ac-out")">@M(p.Payable)</dd><dd>@(d.FilePayable is { } t ? M(t) : "-")</dd>
+          </dl>
+          @if (d.Warnings.Count > 0) { <ul class="imp-warn">@foreach (var w in d.Warnings) { <li>@w</li> }</ul> }
+          <p class="admin-hint">Okuma: @d.Source@(d.Ettn is null ? "" : " · ETTN " + d.Ettn) · <a href="/yonetim/muhasebe/faturalar/yukle/dosya/@p.FileId" target="_blank" rel="noopener">Asıl dosyayı aç</a></p>
+        }
+      </div>
+    </details>
+  }
+  <div class="imp-bar">
+    <span class="admin-muted" id="selCount">@ready fatura seçili</span>
+    @if (single && ready == 1) { <button class="admin-btn admin-btn--secondary" name="islem" value="duzenle">Kaydet ve düzenle</button> }
+    <button class="admin-btn admin-btn--secondary" name="islem" value="taslak" @(ready == 0 ? "disabled" : "")>Taslak olarak kaydet</button>
+    <button class="admin-btn" name="islem" value="onayla" @(ready == 0 ? "disabled" : "")>Kaydet ve onayla</button>
+  </div>
+</form>
+<script>
+(function(){
+  const boxes=Array.from(document.querySelectorAll('[data-select]:not([disabled])')),count=document.getElementById('selCount'),all=document.getElementById('selectAll');
+  function update(){const n=boxes.filter(b=>b.checked).length;count.textContent=n+' fatura seçili';}
+  boxes.forEach(b=>b.addEventListener('change',update));
+  if(all)all.addEventListener('change',()=>{boxes.forEach(b=>b.checked=all.checked);update();});
+  document.getElementById('importSave').addEventListener('submit',e=>{const b=e.submitter;if(b){setTimeout(()=>{b.disabled=true;b.textContent='Kaydediliyor...';});}});
+})();
+</script>

@@ -17,13 +17,15 @@
   <h1>Eksikler ve kusurlar</h1>
 </div>
 <p class="admin-muted">Cam kırığı, eksik kol veya aksesuar gibi kayıtlar siparişin sayfasından ("Eksikler ve kusurlar" bölümü) eklenir; burada tüm işlerdeki kayıtlar birlikte izlenir.</p>
-<div class="admin-panel admin-actions">
-  <a class="admin-btn @(status is null && !all ? "" : "admin-btn--secondary")" href="/yonetim/eksikler">Açık (@(counts.GetValueOrDefault(PunchStatus.Open) + counts.GetValueOrDefault(PunchStatus.Waiting)))</a>
+<div class="ui-toolbar">
+  <nav class="ui-segment" aria-label="Durum">
+  <a class="@(status is null && !all ? "active" : "")" href="/yonetim/eksikler">Açık <b>@(counts.GetValueOrDefault(PunchStatus.Open) + counts.GetValueOrDefault(PunchStatus.Waiting))</b></a>
   @foreach (var s in Enum.GetValues<PunchStatus>())
   {
-    <a class="admin-btn @(status == s ? "" : "admin-btn--secondary")" href="/yonetim/eksikler?durum=@s">@PunchLabels.Label(s) (@counts.GetValueOrDefault(s))</a>
+    <a class="@(status == s ? "active" : "")" href="/yonetim/eksikler?durum=@s">@PunchLabels.Label(s) <b>@counts.GetValueOrDefault(s)</b></a>
   }
-  <a class="admin-btn @(all ? "" : "admin-btn--secondary")" href="/yonetim/eksikler?tumu=true">Tümü</a>
+  <a class="@(all ? "active" : "")" href="/yonetim/eksikler?tumu=true">Tümü</a>
+  </nav>
 </div>
 <form method="get" class="admin-panel admin-actions">
   @if (status is not null) { <input type="hidden" name="durum" value="@status" /> }

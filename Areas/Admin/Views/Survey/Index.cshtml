@@ -14,12 +14,14 @@
   <a class="admin-btn admin-btn--secondary" href="/yonetim/kesif/bos-form" target="_blank" rel="noopener">Boş keşif formu</a>
 </div>
 <p class="admin-muted">Yerinde ölçü randevuları. Web sitesinden gelen talepten "Keşif randevusu oluştur" ile de açılır; ölçüler çizim listesine aktarılır ve teklif oradan hazırlanır.</p>
-<div class="admin-panel admin-actions">
+<div class="ui-toolbar">
+  <nav class="ui-segment" aria-label="Durum">
   @foreach (var s in Enum.GetValues<SurveyStatus>())
   {
-    <a class="admin-btn @(status == s ? "" : "admin-btn--secondary")" href="/yonetim/kesif?durum=@s">@SurveyLabels.Label(s) (@counts.GetValueOrDefault(s))</a>
+    <a class="@(status == s ? "active" : "")" href="/yonetim/kesif?durum=@s">@SurveyLabels.Label(s) <b>@counts.GetValueOrDefault(s)</b></a>
   }
-  <form method="get" class="admin-actions" style="margin-left:auto"><input type="hidden" name="durum" value="@status" /><input name="q" value="@ViewBag.Query" placeholder="No, müşteri veya adres" aria-label="Ara" /><button class="admin-btn admin-btn--secondary">Ara</button></form>
+  </nav>
+  <form method="get" class="admin-actions"><input type="hidden" name="durum" value="@status" /><input name="q" value="@ViewBag.Query" placeholder="No, müşteri veya adres" aria-label="Ara" /><button class="admin-btn admin-btn--secondary">Ara</button></form>
 </div>
 <div class="admin-panel" style="overflow-x:auto">
   @if (Model.Count == 0) { <p class="admin-muted">Kayıt yok.</p> }
