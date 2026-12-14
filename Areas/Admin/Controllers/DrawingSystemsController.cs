@@ -18,14 +18,23 @@ public sealed class DrawingSystemsController : Controller
     public DrawingSystemsController(AppDbContext db, IAuditService audit) { _db = db; _audit = audit; }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index() => View(await _db.ProfileSystems.AsNoTracking().OrderBy(x => x.Category).ThenBy(x => x.Name).ToListAsync());
+    public async Task<IActionResult> Index(int? marka)
+    {
+        ViewBag.Brands = await _db.Brands.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.Name).ToListAsync();
+        ViewBag.BrandId = marka;
+        var query = _db.ProfileSystems.AsNoTracking().Include(x => x.Brand).AsQueryable();
+        if (marka is not null) query = query.Where(x => x.BrandId == marka);
+        return View(await query.OrderBy(x => x.Category).ThenBy(x => x.Brand == null ? "" : x.Brand.Name).ThenBy(x => x.Name).ToListAsync());
+    }
 
     [HttpGet("ekle")]
-    public async Task<IActionResult> Create(string? tur)
+    public async Task<IActionResult> Create(string? tur, int? marka)
     {
-        var category = ProductCategories.All.Contains(tur) ? tur! : ProductCategories.Aluminum;
+        // Markadan "seri ekle" ile gelinince tür ve marka markanınkidir.
+        var brand = marka is null ? null : await _db.Brands.AsNoTracking().FirstOrDefaultAsync(x => x.Id == marka);
+        var category = brand?.Category ?? (ProductCategories.All.Contains(tur) ? tur! : ProductCategories.Aluminum);
         ViewBag.Settings = new ProductSettings();
-        return await EditorView(new ProfileSystem { Category = category }, new List<MaterialRule>());
+        return await EditorView(new ProfileSystem { Category = category, BrandId = brand?.Id }, new List<MaterialRule>());
     }
 
     [HttpPost("ekle"), ValidateAntiForgeryToken]
@@ -36,7 +45,7 @@ public sealed class DrawingSystemsController : Controller
         _db.ProfileSystems.Add(input);
         await _db.SaveChangesAsync();
         await _audit.RecordAsync("create", "ProfileSystem", input.Id.ToString(), input.Name);
-        return RedirectToAction(nameof(Index));
+        return input.BrandId is null ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Index), new { marka = input.BrandId });
     }
 
     [HttpGet("duzenle/{id:int}")]
@@ -59,20 +68,29 @@ public sealed class DrawingSystemsController : Controller
         _db.ProfileSystems.Update(input);
         await _db.SaveChangesAsync();
         await _audit.RecordAsync("update", "ProfileSystem", id.ToString(), input.Name);
-        return RedirectToAction(nameof(Index));
+        return input.BrandId is null ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Index), new { marka = input.BrandId });
     }
 
     private async Task<bool> Prepare(ProfileSystem input, ProductSettings settings, List<MaterialRule>? rules)
     {
         if (!ProductCategories.All.Contains(input.Category)) ModelState.AddModelError(nameof(input.Category), "Geçersiz ürün türü.");
         if (!AccountingLabels.Currencies.Contains(input.PriceCurrency)) ModelState.AddModelError(nameof(input.PriceCurrency), "Geçersiz para birimi.");
+        if (input.BrandId is not null && !await _db.Brands.AnyAsync(x => x.Id == input.BrandId && x.Category == input.Category))
+            ModelState.AddModelError(nameof(input.BrandId), "Bu ürün türüne ait bir marka seçin.");
+        if (!string.IsNullOrWhiteSpace(input.SourceUrl) && !(Uri.TryCreate(input.SourceUrl.Trim(), UriKind.Absolute, out var url) && url.Scheme is "http" or "https"))
+            ModelState.AddModelError(nameof(input.SourceUrl), "Kaynak http veya https ile başlayan bir adres olmalıdır.");
         var cleaned = await CleanRules(rules);
         if (!ModelState.IsValid) return false;
         input.Material = ProductCategories.Label(input.Category);
+        input.Name = input.Name.Trim();
+        input.SeriesKind = Clean(input.SeriesKind); input.DepthText = Clean(input.DepthText); input.ChambersText = Clean(input.ChambersText);
+        input.GasketsText = Clean(input.GasketsText); input.GlassText = Clean(input.GlassText); input.ThermalText = Clean(input.ThermalText); input.SourceUrl = Clean(input.SourceUrl);
         input.SettingsJson = WindowDrawings.Serialize(settings);
         input.MaterialsJson = MaterialTakeoff.SerializeRules(cleaned);
         return true;
     }
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     // Boş satırlar atlanır; stok kartı, hesap esası, profil/donanım adı ve katsayı doğrulanır.
     private async Task<List<MaterialRule>> CleanRules(List<MaterialRule>? rules)
@@ -96,6 +114,7 @@ public sealed class DrawingSystemsController : Controller
     private async Task<IActionResult> EditorView(ProfileSystem system, List<MaterialRule>? rules)
     {
         ViewBag.Rules = rules ?? new List<MaterialRule>();
+        ViewBag.Brands = await _db.Brands.AsNoTracking().Where(x => x.Category == system.Category && (x.IsActive || x.Id == system.BrandId)).OrderBy(x => x.SortOrder).ThenBy(x => x.Name).ToListAsync();
         ViewBag.Products = await _db.Products.AsNoTracking().Where(x => x.Kind == ProductKind.Stock && x.IsActive).OrderBy(x => x.Code).ThenBy(x => x.Name).ToListAsync();
         return View("EditSystem", system);
     }

@@ -166,6 +166,8 @@ await using (var scope = app.Services.CreateAsyncScope())
     await DocumentTemplateUpgrade.ApplyAsync(db);
     // Seed sistemleri oluşturup değerlerini yazdıktan sonra çalışmalı.
     await KarakusAluminyum.Web.Services.Drawing.LegacyDrawingSystems.RunAsync(db);
+    // Marka serileri eski çizimlere otomatik atanmasın diye en sonda eklenir.
+    await BrandSeriesCatalog.ApplyAsync(db);
 }
 
 // Şema, IP ve yönlendirmeler gerçek istemciye göre işlensin diye en başta çalışır.

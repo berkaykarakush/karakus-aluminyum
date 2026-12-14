@@ -154,6 +154,12 @@ public static class DocumentViews
         return views;
     }
 
+    // Belgeye çizimler liste olarak eklenir (tek çizim seçilmez): listeyi seçmek tüm pozlarını ekler.
+    public static async Task<List<object>> DrawingListOptionsAsync(AppDbContext db) =>
+        (await db.DrawingLists.AsNoTracking().OrderByDescending(x => x.UpdatedUtc).Take(150)
+            .Select(x => new { listId = x.Id, listName = x.Name, customer = x.Customer == null ? null : x.Customer.Name, ids = x.Items.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Select(i => i.Id).ToList(), quantity = x.Items.Sum(i => i.Quantity) })
+            .ToListAsync()).Where(x => x.ids.Count > 0).Cast<object>().ToList();
+
     public static async Task<AttachmentList> LoadAttachmentsAsync(AppDbContext db, IReadOnlyCollection<int> ids)
     {
         if (ids.Count == 0) return new AttachmentList(Array.Empty<PozView>());

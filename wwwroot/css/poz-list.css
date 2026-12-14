@@ -2,7 +2,6 @@
 .poz-list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6mm 8mm;font-family:Arial,Helvetica,sans-serif;color:#111}
 .poz{margin:0;break-inside:avoid;page-break-inside:avoid}
 .poz__title{margin:0 0 1.5mm;font-size:10pt;line-height:1.2;white-space:nowrap}
-.poz__brand{color:#555}
 .poz-list .poz svg{display:block;width:auto;height:auto;max-width:none;margin:0}
 .poz__lines{margin-top:1mm;font-size:7.5pt;line-height:1.25}
 .poz__glass{margin-top:1mm;font-size:7.5pt;line-height:1.25;font-weight:700}

@@ -137,18 +137,19 @@ public sealed class GlassListsController : Controller
         return Redirect($"/yonetim/crm/teklifler/detay/{quote.Id}");
     }
 
-    // Doğrama çiziminden yalnızca cam ölçüleri alınır; sonrasında liste bağımsızdır.
-    [HttpPost("cizimden/{designId:int}"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> FromDesign(int designId, int? listId)
+    // Çizim listesinin seri seçilmiş pozlarından yalnızca cam ölçüleri alınır; sonrasında cam listesi bağımsızdır.
+    [HttpPost("cizim-listesinden/{drawingListId:int}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> FromDrawingList(int drawingListId, int? listId)
     {
-        var design = await _db.WindowDesigns.AsNoTracking().Include(x => x.ProfileSystem).FirstOrDefaultAsync(x => x.Id == designId);
-        if (design is null) return NotFound();
-        var calculation = design.ProfileSystem is null ? null : DrawingCalculation.Calculate(design, design.ProfileSystem);
-        var back = $"/yonetim/cizim/imalat/{designId}";
-        if (calculation is not { IsValid: true } || calculation.Glass.Count == 0)
+        var source = await _db.DrawingLists.AsNoTracking().Include(x => x.Items).ThenInclude(x => x.ProfileSystem).FirstOrDefaultAsync(x => x.Id == drawingListId);
+        if (source is null) return NotFound();
+        var pozlar = source.Items.OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
+            .Select((design, i) => (Design: design, Position: i + 1, Calculation: design.ProfileSystem is null ? null : DrawingCalculation.Calculate(design, design.ProfileSystem)))
+            .Where(x => x.Calculation is { IsValid: true } && x.Calculation.Glass.Count > 0).ToList();
+        if (pozlar.Count == 0)
         {
-            TempData["Notice"] = "Bu çizimde aktarılacak cam ölçüsü yok.";
-            return Redirect(back);
+            TempData["Notice"] = "Bu listede aktarılacak cam ölçüsü yok. Cam ölçüleri seri (profil sistemi) seçilmiş pozlardan çıkar.";
+            return Redirect($"/yonetim/cizim/detay/{drawingListId}");
         }
         var glassType = await _db.GlassTypes.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).FirstOrDefaultAsync();
         if (glassType is null)
@@ -160,15 +161,20 @@ public sealed class GlassListsController : Controller
         var list = listId is null ? null : await _db.GlassLists.Include(x => x.Items).FirstOrDefaultAsync(x => x.Id == listId);
         if (list is null)
         {
-            list = new GlassList { Name = design.Name + " camları", CustomerId = design.CustomerId };
+            var name = source.Name + " camları";
+            list = new GlassList { Name = name.Length > 160 ? name[..160] : name, CustomerId = source.CustomerId };
             _db.GlassLists.Add(list);
         }
         var order = list.Items.Count;
-        foreach (var glass in calculation.Glass)
-            list.Items.Add(new GlassListItem { GlassTypeId = glassType.Id, Position = design.Name.Length > 40 ? design.Name[..40] : design.Name, WidthMm = glass.WidthMm, HeightMm = glass.HeightMm, Quantity = glass.Count * design.Quantity, Shaped = glass.Shaped, SortOrder = order++ });
+        foreach (var (design, position, calculation) in pozlar)
+        {
+            var label = $"Poz {position}";
+            foreach (var glass in calculation!.Glass)
+                list.Items.Add(new GlassListItem { GlassTypeId = glassType.Id, Position = label, WidthMm = glass.WidthMm, HeightMm = glass.HeightMm, Quantity = glass.Count * design.Quantity, Shaped = glass.Shaped, SortOrder = order++ });
+        }
         list.UpdatedUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync();
-        await _audit.RecordAsync("from-design", "GlassList", list.Id.ToString(), $"design={designId}");
+        await _audit.RecordAsync("from-drawing-list", "GlassList", list.Id.ToString(), $"drawingList={drawingListId}");
         TempData["Notice"] = "Cam ölçüleri listeye aktarıldı. Cam tipini listeden seçebilirsiniz.";
         return RedirectToAction(nameof(Details), new { id = list.Id });
     }

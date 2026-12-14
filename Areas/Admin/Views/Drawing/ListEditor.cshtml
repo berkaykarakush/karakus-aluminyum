@@ -8,7 +8,7 @@
     var action = editing ? $"/yonetim/cizim/duzenle/{Model.Id}" : "/yonetim/cizim/ekle";
     var selected = ViewBag.Category as string ?? ProductCategories.Aluminum;
     var brands = ((List<Brand>)ViewBag.Brands).Select(b => new { id = b.Id, name = b.Name, category = b.Category, active = b.IsActive, logo = b.LogoPath });
-    var systems = ((List<ProfileSystem>)ViewBag.Systems).Select(s => new { id = s.Id, name = s.Name, category = s.Category, active = s.IsActive, profile = WindowDrawings.Profile(s) });
+    var systems = ((List<ProfileSystem>)ViewBag.Systems).Select(s => new { id = s.Id, name = s.Name, brandId = s.BrandId, brandName = s.Brand?.Name, kind = s.SeriesKind, category = s.Category, active = s.IsActive, profile = WindowDrawings.Profile(s) });
     var templates = new[] { ("fixed", "Sabit"), ("single", "Tek kanat"), ("double", "Çift kanat"), ("triple", "Üçlü"), ("sliding", "Sürme"), ("transom", "Üst vasistas"), ("door", "Kapı") };
     var openings = new[] { ("fixed", "Sabit"), ("left", "Sola menteşe"), ("right", "Sağa menteşe"), ("tilt", "Vasistas"), ("tiltLeft", "Açılır-devrilir sol"), ("tiltRight", "Açılır-devrilir sağ"), ("slideLeft", "Sürme sola"), ("slideRight", "Sürme sağa"), ("doorLeft", "Kapı sol"), ("doorRight", "Kapı sağ") };
 }
@@ -43,7 +43,7 @@
     </div>
     <div class="dl-grid-wrap">
       <table class="dl-grid">
-        <thead><tr><th>Poz</th><th></th><th>Ad</th><th>Tür</th><th>Gen (mm)</th><th>Yük (mm)</th><th>Adet</th><th>Sistem</th><th>Cam</th><th>m²</th></tr></thead>
+        <thead><tr><th>Poz</th><th></th><th>Ad</th><th>Tür</th><th>Gen (mm)</th><th>Yük (mm)</th><th>Adet</th><th>Seri</th><th>Cam</th><th>m²</th></tr></thead>
         <tbody id="dl-rows"></tbody>
         <tfoot><tr><td colspan="6" id="dl-totals"></td><td id="dl-total-qty"></td><td colspan="2"></td><td id="dl-total-area"></td></tr></tfoot>
       </table>
@@ -67,8 +67,9 @@
             <div><label for="pz-height">Yükseklik</label><input id="pz-height" type="number" data-mm="pozHeight" /></div>
           </div>
           <label for="pz-qty">Adet</label><input id="pz-qty" type="number" min="1" />
-          <label for="pz-system">Profil sistemi</label><select id="pz-system"></select>
           <label for="pz-brand">Marka</label><select id="pz-brand"></select>
+          <label for="pz-system">Seri (profil sistemi)</label><select id="pz-system"></select>
+          <p class="admin-hint u-m0">Seri seçilmezse çizimde cam ölçüsü ve malzeme hesabı olmaz.</p>
           <div data-for="window">
             <label for="pz-glass">Cam</label>
             <input id="pz-glass" list="pz-glass-options" maxlength="60" placeholder="Örn. 4+16+4" />
@@ -129,7 +130,7 @@
         </details>
       </div>
       <div>
-        <div class="wd-canvas-panel"><span id="wd-brand-mark" class="wd-brand wd-brand--canvas" hidden></span>
+        <div class="wd-canvas-panel">
           <svg id="wd-canvas" role="img" aria-label="Poz çizimi"></svg>
           <div class="wd-summary-bar">
             <span class="admin-muted">Bölme ölçülerinin toplamı dış ölçüye eşittir. Kayıtları sürükleyerek de ölçü verebilirsiniz.</span>

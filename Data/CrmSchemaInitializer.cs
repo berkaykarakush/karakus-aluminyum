@@ -1156,5 +1156,15 @@ CREATE TABLE IF NOT EXISTS "InvoiceFiles" (
 CREATE INDEX IF NOT EXISTS "IX_InvoiceFiles_InvoiceId" ON "InvoiceFiles" ("InvoiceId");
 CREATE INDEX IF NOT EXISTS "IX_InvoiceFiles_Sha256" ON "InvoiceFiles" ("Sha256");
 
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "BrandId" integer REFERENCES "Brands"("Id") ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS "IX_ProfileSystems_BrandId" ON "ProfileSystems" ("BrandId");
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "SeriesKind" character varying(30);
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "DepthText" character varying(60);
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "ChambersText" character varying(60);
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "GasketsText" character varying(30);
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "GlassText" character varying(80);
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "ThermalText" character varying(80);
+ALTER TABLE "ProfileSystems" ADD COLUMN IF NOT EXISTS "SourceUrl" character varying(300);
+
 """;
 }

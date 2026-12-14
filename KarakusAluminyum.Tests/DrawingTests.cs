@@ -753,7 +753,8 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
         var (client, token) = await AdminAsync(app);
         var name = Name();
 
-        Assert.Equal(HttpStatusCode.Redirect, (await DrawingLists.PostAsync(client, token, name, DrawingLists.Rows(DrawingLists.Row(name)))).StatusCode);
+        var system = await app.WithDbAsync(db => db.ProfileSystems.Where(p => p.Category == ProductCategories.Aluminum && p.Name.EndsWith("(tahmini değerler)")).Select(p => p.Id).SingleAsync());
+        Assert.Equal(HttpStatusCode.Redirect, (await DrawingLists.PostAsync(client, token, name, DrawingLists.Rows(DrawingLists.Row(name, system: system)))).StatusCode);
         var listId = await DrawingLists.ListIdAsync(app, name);
         Assert.Equal(1, await app.WithDbAsync(db => db.WindowDesigns.CountAsync(d => d.DrawingListId == listId)));
 
@@ -917,7 +918,7 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
         await using (var first = postgres.CreateApp("drawing_upgrade"))
         {
             first.NewClient();
-            await first.WithDbAsync(db => db.Database.ExecuteSqlRawAsync("ALTER TABLE IF EXISTS \"WorkLogs\" DROP COLUMN IF EXISTS \"ProjectTaskId\"; DROP TABLE IF EXISTS \"ProjectTasks\", \"TaskTypes\"; ALTER TABLE \"StockMovements\" DROP COLUMN IF EXISTS \"ProductionOrderId\", DROP COLUMN IF EXISTS \"ServiceVisitId\"; DROP TABLE IF EXISTS \"OrderInstallments\"; ALTER TABLE IF EXISTS \"CashTransactions\" DROP COLUMN IF EXISTS \"ProductionOrderId\"; ALTER TABLE \"NotificationJobs\" DROP COLUMN IF EXISTS \"SiteSurveyId\"; DROP TABLE IF EXISTS \"SurveyLines\", \"SiteSurveys\"; ALTER TABLE \"NotificationJobs\" DROP COLUMN IF EXISTS \"ProductionOrderId\", DROP COLUMN IF EXISTS \"ServiceRequestId\"; DROP TABLE IF EXISTS \"PunchItems\", \"WorkLogs\", \"ServiceParts\", \"ServiceVisitPhotos\", \"ServiceVisits\", \"ServiceRequests\", \"ProductionScans\", \"DeliveryNoteLines\", \"DeliveryNotes\", \"OrderEvents\", \"ProductionOrders\", \"Installers\"; ALTER TABLE \"Quotes\" DROP COLUMN \"DrawingListId\", DROP COLUMN \"GlassTypeId\"; DROP TABLE \"WindowDesigns\"; DROP TABLE \"DrawingLists\"; DROP TABLE \"Brands\"; DROP TABLE \"GlassListItems\"; DROP TABLE \"GlassLists\"; DROP TABLE \"GlassTypes\""));
+            await first.WithDbAsync(db => db.Database.ExecuteSqlRawAsync("ALTER TABLE IF EXISTS \"WorkLogs\" DROP COLUMN IF EXISTS \"ProjectTaskId\"; DROP TABLE IF EXISTS \"ProjectTasks\", \"TaskTypes\"; ALTER TABLE \"StockMovements\" DROP COLUMN IF EXISTS \"ProductionOrderId\", DROP COLUMN IF EXISTS \"ServiceVisitId\"; DROP TABLE IF EXISTS \"OrderInstallments\"; ALTER TABLE IF EXISTS \"CashTransactions\" DROP COLUMN IF EXISTS \"ProductionOrderId\"; ALTER TABLE \"NotificationJobs\" DROP COLUMN IF EXISTS \"SiteSurveyId\"; DROP TABLE IF EXISTS \"SurveyLines\", \"SiteSurveys\"; ALTER TABLE \"NotificationJobs\" DROP COLUMN IF EXISTS \"ProductionOrderId\", DROP COLUMN IF EXISTS \"ServiceRequestId\"; DROP TABLE IF EXISTS \"PunchItems\", \"WorkLogs\", \"ServiceParts\", \"ServiceVisitPhotos\", \"ServiceVisits\", \"ServiceRequests\", \"ProductionScans\", \"DeliveryNoteLines\", \"DeliveryNotes\", \"OrderEvents\", \"ProductionOrders\", \"Installers\"; ALTER TABLE \"Quotes\" DROP COLUMN \"DrawingListId\", DROP COLUMN \"GlassTypeId\"; DROP TABLE \"WindowDesigns\"; DROP TABLE \"DrawingLists\"; ALTER TABLE \"ProfileSystems\" DROP COLUMN IF EXISTS \"BrandId\"; DROP TABLE \"Brands\"; DROP TABLE \"GlassListItems\"; DROP TABLE \"GlassLists\"; DROP TABLE \"GlassTypes\""));
         }
 
         await using var second = postgres.CreateApp("drawing_upgrade", schemaMode: "existing");
@@ -951,7 +952,7 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
                     ALTER TABLE "WindowDesigns" DROP COLUMN "DrawingListId", DROP COLUMN "BrandId", DROP COLUMN "SortOrder";
                     ALTER TABLE "Quotes" DROP COLUMN "DrawingListId";
                     ALTER TABLE IF EXISTS "WorkLogs" DROP COLUMN IF EXISTS "ProjectTaskId"; DROP TABLE IF EXISTS "ProjectTasks", "TaskTypes"; ALTER TABLE "StockMovements" DROP COLUMN IF EXISTS "ProductionOrderId", DROP COLUMN IF EXISTS "ServiceVisitId"; DROP TABLE IF EXISTS "OrderInstallments"; ALTER TABLE IF EXISTS "CashTransactions" DROP COLUMN IF EXISTS "ProductionOrderId"; ALTER TABLE "NotificationJobs" DROP COLUMN IF EXISTS "SiteSurveyId"; DROP TABLE IF EXISTS "SurveyLines", "SiteSurveys"; ALTER TABLE "NotificationJobs" DROP COLUMN IF EXISTS "ProductionOrderId", DROP COLUMN IF EXISTS "ServiceRequestId"; DROP TABLE IF EXISTS "PunchItems", "WorkLogs", "ServiceParts", "ServiceVisitPhotos", "ServiceVisits", "ServiceRequests", "ProductionScans", "DeliveryNoteLines", "DeliveryNotes", "OrderEvents", "ProductionOrders", "Installers";
-                    DROP TABLE "DrawingLists"; DROP TABLE "Brands";
+                    DROP TABLE "DrawingLists"; ALTER TABLE "ProfileSystems" DROP COLUMN IF EXISTS "BrandId"; DROP TABLE "Brands";
                     """);
                 return (system.Id, design.Id, customer.Id);
             });
@@ -1402,10 +1403,10 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
         var id = await IdAsync(app, name);
         var listId = await DrawingLists.ListIdAsync(app, name);
 
-        foreach (var page in new[] { $"/yonetim/cizim/imalat/{id}", "/yonetim/cizim/sistemler", $"/yonetim/cizim/optimizasyon?ids={id}" })
+        foreach (var page in new[] { "/yonetim/cizim/sistemler", $"/yonetim/cizim/optimizasyon?ids={id}" })
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(page)).StatusCode);
         var list = await client.GetStringAsync($"/yonetim/cizim/detay/{listId}");
-        Assert.Contains($"/yonetim/cizim/imalat/{id}", list);
+        Assert.DoesNotContain("/yonetim/cizim/imalat/", list); // tek poz föyü yoktur
         Assert.Contains($"/yonetim/cizim/optimizasyon?ids={id}", list);
         Assert.Contains("/yonetim/cizim/sistemler", await client.GetStringAsync("/yonetim/cizim"));
         var designer = await client.GetStringAsync($"/yonetim/cizim/duzenle/{listId}");
@@ -1535,7 +1536,7 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task ManufacturingSheet_ShowsCutsCostAndSuggestedPrice()
+    public async Task OldManufacturingLink_OpensTheList_WithCutsAndPrice()
     {
         var (app, client, token) = await OpenAsync("prod_sheet");
         await using var _ = app;
@@ -1544,8 +1545,11 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.Redirect, (await SaveAsync(client, token, name, system)).StatusCode);
         var id = await IdAsync(app, name);
-        var sheet = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/imalat/{id}"));
-        foreach (var text in new[] { "Kasa yan", "Kanat yatay", "Profil kesim optimizasyonu", "Birim satış" }) Assert.Contains(text, sheet);
+        // Tek poz föyü yoktur: eski bağlantı pozun listesini açar, kesim listesi toplu optimizasyondadır.
+        var old = await client.GetAsync($"/yonetim/cizim/imalat/{id}");
+        Assert.Equal(HttpStatusCode.Redirect, old.StatusCode);
+        Assert.Equal($"/yonetim/cizim/detay/{await DrawingLists.ListIdAsync(app, name)}", old.Headers.Location!.ToString());
+        Assert.Contains("Kasa", WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/optimizasyon?ids={id}")));
 
         var design = await app.WithDbAsync(db => db.WindowDesigns.AsNoTracking().Include(d => d.ProfileSystem).SingleAsync(d => d.Id == id));
         var price = DrawingCalculation.Calculate(design, design.ProfileSystem!)!.UnitPrice;
@@ -1556,7 +1560,7 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task DesignWithoutSystem_IsSaved_ButSheetAsksForSystem()
+    public async Task DesignWithoutSystem_IsSaved_WithoutMaterials()
     {
         var (app, client, token) = await OpenAsync("prod_nosystem");
         await using var _ = app;
@@ -1566,10 +1570,10 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Redirect, (await SaveDrawingAsync(app, client, token, id, name, null)).StatusCode);
         Assert.Null(await app.WithDbAsync(db => db.WindowDesigns.Where(d => d.Id == id).Select(d => d.ProfileSystemId).SingleAsync()));
 
-        var response = await client.GetAsync($"/yonetim/cizim/imalat/{id}");
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains($"/yonetim/cizim/duzenle/{await DrawingLists.ListIdAsync(app, name)}?poz={id}", response.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("/yonetim/cizim/optimizasyon", await client.GetStringAsync($"/yonetim/cizim/detay/{await DrawingLists.ListIdAsync(app, name)}"));
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/detay/{await DrawingLists.ListIdAsync(app, name)}"));
+        Assert.DoesNotContain("/yonetim/cizim/optimizasyon", page);
+        Assert.Contains("Seri seçilmemiş pozlar", page);
+        Assert.DoesNotContain("/yonetim/camlar/cizim-listesinden/", page); // seri yoksa cam ölçüsü de yoktur
     }
 
     [Fact]
@@ -1674,13 +1678,12 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
             return design.Id;
         });
 
-        var sheet = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/imalat/{designId}"));
-        Assert.Contains("camlar hariç", sheet);
-        Assert.Contains("3 adet cam var", sheet);
+        var listId = await app.WithDbAsync(db => db.WindowDesigns.Where(d => d.Id == designId).Select(d => d.DrawingListId).SingleAsync());
+        Assert.Contains($"/yonetim/camlar/cizim-listesinden/{listId}", await client.GetStringAsync($"/yonetim/cizim/detay/{listId}"));
 
-        await client.PostFormAsync($"/yonetim/camlar/cizimden/{designId}", token);
+        await client.PostFormAsync($"/yonetim/camlar/cizim-listesinden/{listId}", token);
         var item = await app.WithDbAsync(db => db.GlassListItems.AsNoTracking().SingleAsync(i => i.GlassList!.Name == name + " camları"));
-        Assert.Equal((850m, 850m, 3), (item.WidthMm, item.HeightMm, item.Quantity));
+        Assert.Equal((850m, 850m, 3, "Poz 1"), (item.WidthMm, item.HeightMm, item.Quantity, item.Position));
     }
 }
 
@@ -1722,7 +1725,7 @@ public sealed class DrawingListTests(PostgresFixture postgres)
         Assert.Equal(new[] { 0, 1, 2, 3 }, saved.Select(d => d.SortOrder));
         Assert.All(saved, d => Assert.Equal("#3a4046", d.ColorHex));
         Assert.All(saved, d => Assert.Equal(customer, d.CustomerId));
-        Assert.All(saved, d => Assert.NotNull(d.ProfileSystemId));
+        Assert.All(saved, d => Assert.Null(d.ProfileSystemId)); // seri kendiliğinden seçilmez
         Assert.Equal((1800, 2), (saved[0].WidthMm, saved[0].Quantity));
         Assert.Contains("\"split\":\"v\"", saved[0].LayoutJson);
         Assert.Contains("manual", saved[2].ParamsJson);
@@ -1873,7 +1876,7 @@ public sealed class DrawingListTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task NewRowsGetTheFirstActiveSystem_AndItsRules()
+    public async Task NewRowsGetNoSeries_AndAChosenSeriesAppliesItsRules()
     {
         await using var app = postgres.CreateApp("list_production");
         var (client, token) = await AdminAsync(app);
@@ -1881,7 +1884,7 @@ public sealed class DrawingListTests(PostgresFixture postgres)
 
         var tag = Tag();
         await DrawingLists.PostAsync(client, token, tag, DrawingLists.Rows(DrawingLists.Row(tag)));
-        Assert.Equal(system, await app.WithDbAsync(db => db.WindowDesigns.Where(d => d.Name == tag).Select(d => d.ProfileSystemId).SingleAsync()));
+        Assert.Null(await app.WithDbAsync(db => db.WindowDesigns.Where(d => d.Name == tag).Select(d => d.ProfileSystemId).SingleAsync()));
 
         await app.WithDbAsync(async db =>
         {
@@ -1889,7 +1892,7 @@ public sealed class DrawingListTests(PostgresFixture postgres)
             return await db.SaveChangesAsync();
         });
         var bad = Tag(); // şekil geçerli, kasa payından küçük açıklığı imalat kuralı reddeder
-        Assert.Equal(HttpStatusCode.OK, (await DrawingLists.PostAsync(client, token, bad, DrawingLists.Rows(DrawingLists.Row(bad, 300, 300)))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DrawingLists.PostAsync(client, token, bad, DrawingLists.Rows(DrawingLists.Row(bad, 300, 300, system: system)))).StatusCode);
         Assert.False(await app.WithDbAsync(db => db.WindowDesigns.AnyAsync(d => d.Name == bad)));
     }
 }
@@ -2047,7 +2050,7 @@ public sealed class BrandTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task EveryDrawing_ShowsItsBrand_AsLogoOrName_OnAllPages()
+    public async Task Brands_ArePrintedOnlyTopRight_NeverAbovePozlar()
     {
         var app = postgres.Shared;
         var (client, token) = await AdminAsync(app);
@@ -2064,10 +2067,12 @@ public sealed class BrandTests(PostgresFixture postgres)
         var page = await client.GetStringAsync($"/yonetim/cizim/detay/{listId}");
         Assert.Contains($"<img src=\"{logo}\"", page);
         Assert.Contains(textName, page);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(page, "class=\"poz__brand\"").Count); // birden çok markada poz başlığında yazar; markasız pozda yok
+        Assert.DoesNotContain("poz__brand", page); // marka logosu yalnızca sağ üstteki başlıkta
+        Assert.Single(page.Split("class=\"poz-sheet__brands\"").Skip(1));
+        Assert.Contains(textName, WebUtility.HtmlDecode(page.Split("<figure class=\"poz\">")[2])); // pozun açıklamasında marka yazar
 
         var editor = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/duzenle/{listId}"));
-        Assert.Contains("id=\"wd-brand-mark\"", editor);
+        Assert.DoesNotContain("wd-brand-mark", editor); // poz çiziminin üstünde marka yok
         Assert.Contains($"\"logo\":\"{logo}\"", editor);
 
         var design = await DrawingLists.DesignIdAsync(app, first);
@@ -2089,5 +2094,98 @@ public sealed class BrandTests(PostgresFixture postgres)
         Assert.Equal(brand, await app.WithDbAsync(db => db.WindowDesigns.Where(d => d.Name == row).Select(d => d.BrandId).SingleAsync()));
         Assert.Contains(name, WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/detay/{await DrawingLists.ListIdAsync(app, row)}")));
         Assert.Contains("b.active || b.id === r.brandId", await client.GetStringAsync("/js/drawing-list.js"));
+    }
+}
+
+// Markaya göre seriler: hazır katalog üretici sitelerinden gelir, poz önce marka sonra seri seçer.
+[Collection("postgres")]
+public sealed class BrandSeriesTests(PostgresFixture postgres)
+{
+    private static async Task<(HttpClient Client, string Token)> AdminAsync(AppFactory app)
+    {
+        var client = app.NewClient();
+        await client.LoginAsync(AppFactory.AdminEmail);
+        return (client, await client.GetTokenAsync(DrawingLists.Url));
+    }
+
+    private static string Tag() => "S" + Guid.NewGuid().ToString("N")[..8];
+
+    [Fact]
+    public async Task Catalog_SeedsEachBrandsSeries_FromManufacturerSites()
+    {
+        var app = postgres.Shared;
+        var safir = await app.WithDbAsync(db => db.ProfileSystems.AsNoTracking().Include(p => p.Brand).SingleAsync(p => p.Name == "Safir 76"));
+        Assert.Equal(("Winsa", ProductCategories.Pvc), (safir.Brand!.Name, safir.Category));
+        Assert.Equal(("76 mm", "5", "2"), (safir.DepthText, safir.ChambersText, safir.GasketsText));
+        Assert.StartsWith("https://www.winsa.com.tr/", safir.SourceUrl);
+        Assert.Equal(0, safir.FramePricePerM); // fiyat uydurulmaz, kullanıcı girer
+        var seeded = await app.WithDbAsync(db => db.ProfileSystems.CountAsync(p => p.BrandId != null && p.Brand!.Category == ProductCategories.Pvc));
+        Assert.True(seeded >= BrandSeriesCatalog.All.Length);
+
+        var (client, _) = await AdminAsync(app);
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/sistemler?marka={safir.BrandId}"));
+        Assert.Contains("Winsa serileri", page);
+        Assert.Contains("Safir 76", page);
+        Assert.DoesNotContain("Legend Art", page); // başka markanın serisi listelenmez
+        Assert.Contains($"/yonetim/cizim/sistemler/ekle?marka={safir.BrandId}", WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/markalar")));
+    }
+
+    [Fact]
+    public async Task ChoosingASeries_SetsItsBrand_AndPrintsBrandWithSeries()
+    {
+        var app = postgres.Shared;
+        var (client, token) = await AdminAsync(app);
+        var safir = await app.WithDbAsync(db => db.ProfileSystems.AsNoTracking().SingleAsync(p => p.Name == "Safir 76"));
+        var other = await app.WithDbAsync(db => db.Brands.Where(b => b.Name == "Egepen" && b.Category == ProductCategories.Pvc).Select(b => b.Id).SingleAsync());
+        var name = Tag();
+        Assert.Equal(HttpStatusCode.Redirect, (await DrawingLists.PostAsync(client, token, name, DrawingLists.Rows(DrawingLists.Row(name, category: "pvc", system: safir.Id, brand: other)))).StatusCode);
+        Assert.Equal(safir.BrandId, await app.WithDbAsync(db => db.WindowDesigns.Where(d => d.Name == name).Select(d => d.BrandId).SingleAsync()));
+
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/detay/{await DrawingLists.ListIdAsync(app, name)}"));
+        Assert.Contains("Winsa Safir 76", page);
+        var editor = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/duzenle/{await DrawingLists.ListIdAsync(app, name)}"));
+        Assert.Contains($"\"brandId\":{safir.BrandId}", editor);
+        Assert.Contains("Seri seçilmezse çizimde cam ölçüsü", editor);
+    }
+
+    [Fact]
+    public async Task GlassSizes_AreDrawnOnlyForPozlarWithASeries()
+    {
+        var app = postgres.Shared;
+        var (client, _) = await AdminAsync(app);
+        Assert.Contains("show.glass && d.profile", await client.GetStringAsync("/js/window-drawing.js"));
+        Assert.DoesNotContain("firstSystem", await client.GetStringAsync("/js/drawing-list.js"));
+    }
+
+    [Fact]
+    public async Task NewSeries_IsAddedUnderItsBrand_AndBrandOfAnotherCategoryIsRejected()
+    {
+        var app = postgres.Shared;
+        var (client, _) = await AdminAsync(app);
+        var token = await client.GetTokenAsync("/yonetim/cizim/sistemler/ekle?tur=pvc");
+        var winsa = await app.WithDbAsync(db => db.Brands.Where(b => b.Name == "Winsa").Select(b => b.Id).SingleAsync());
+        var aluminum = await app.WithDbAsync(db => db.Brands.Where(b => b.Category == ProductCategories.Aluminum).Select(b => b.Id).FirstAsync());
+        Assert.Contains($"value=\"{winsa}\" selected", await client.GetStringAsync($"/yonetim/cizim/sistemler/ekle?marka={winsa}"));
+
+        var name = Tag();
+        (string, string)[] Form(int brand) => new[] { ("Name", name), ("Category", "pvc"), ("BrandId", brand.ToString()), ("DepthText", "70 mm"), ("PriceCurrency", "TRY"), ("BarLengthMm", "6500"), ("FrameWidthMm", "62"), ("SashWidthMm", "78"), ("MullionWidthMm", "82"), ("IsActive", "true") };
+        Assert.Equal(HttpStatusCode.OK, (await client.PostFormAsync("/yonetim/cizim/sistemler/ekle", token, Form(aluminum))).StatusCode);
+        Assert.False(await app.WithDbAsync(db => db.ProfileSystems.AnyAsync(p => p.Name == name)));
+        Assert.Equal(HttpStatusCode.Redirect, (await client.PostFormAsync("/yonetim/cizim/sistemler/ekle", token, Form(winsa))).StatusCode);
+        Assert.Equal((winsa, "70 mm"), await app.WithDbAsync(async db => { var p = await db.ProfileSystems.SingleAsync(x => x.Name == name); return (p.BrandId!.Value, p.DepthText); }));
+    }
+
+    [Fact]
+    public async Task QuoteEditor_OffersWholeDrawingLists_NotSingleDrawings()
+    {
+        var app = postgres.Shared;
+        var (client, token) = await AdminAsync(app);
+        var name = Tag();
+        await DrawingLists.PostAsync(client, token, name, DrawingLists.Rows(DrawingLists.Row(name + "a"), DrawingLists.Row(name + "b")));
+        var ids = await app.WithDbAsync(db => db.WindowDesigns.Where(d => d.DrawingList!.Name == name).OrderBy(d => d.SortOrder).Select(d => d.Id).ToListAsync());
+        var editor = WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/crm/teklifler/ekle"));
+        Assert.Contains($"\"listName\":\"{name}\"", editor);
+        Assert.Contains($"\"ids\":[{ids[0]},{ids[1]}]", editor);
+        Assert.DoesNotContain($"\"name\":\"{name}a\"", editor);
     }
 }

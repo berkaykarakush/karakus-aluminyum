@@ -11,6 +11,17 @@ public sealed class ProfileSystem
     [Required(ErrorMessage = "Sistem adı yazın."), StringLength(120)] public string Name { get; set; } = "";
     [Required, StringLength(20)] public string Category { get; set; } = ProductCategories.Aluminum;
     [StringLength(20)] public string Material { get; set; } = "Alüminyum";
+    // Markanın serisi (ör. Winsa Safir 76). Markasız sistem genel sistemdir ve her markayla seçilebilir.
+    public int? BrandId { get; set; }
+    public Brand? Brand { get; set; }
+    // Üretici sitesindeki seri bilgileri; yalnızca bilgi içindir, çizim ve kesim hesabı aşağıdaki ölçülerle yapılır.
+    [StringLength(30)] public string? SeriesKind { get; set; } // Açılır pencere, Sürme, Kaldır-sür
+    [StringLength(60)] public string? DepthText { get; set; } // profil genişliği, ör. "76 mm" veya "Kasa 149 / Kanat 76 mm"
+    [StringLength(60)] public string? ChambersText { get; set; }
+    [StringLength(30)] public string? GasketsText { get; set; }
+    [StringLength(80)] public string? GlassText { get; set; } // ör. "24, 30, 36, 44, 52 mm"
+    [StringLength(80)] public string? ThermalText { get; set; } // ör. "Uf 0,92 W/m²K"
+    [StringLength(300)] public string? SourceUrl { get; set; }
     public string SettingsJson { get; set; } = "{}"; // panjur, korkuluk ve cam balkon ayarları: ProductSettings
     public string MaterialsJson { get; set; } = "[]"; // seri kataloğu: hangi stok kartından ne kadar harcanır, List<MaterialRule>
     [StringLength(3)] public string PriceCurrency { get; set; } = "TRY"; // birim fiyatların para birimi (üretici fiyat listesi EUR/USD olabilir)
@@ -145,7 +156,7 @@ public sealed class WindowDesign
     [Required, StringLength(160)] public string Name { get; set; } = "";
     public int? CustomerId { get; set; }
     public Customer? Customer { get; set; }
-    public int? ProfileSystemId { get; set; } // yalnızca üretim detayları açıkken seçilir
+    public int? ProfileSystemId { get; set; } // seçilmezse çizimde cam ölçüsü ve malzeme hesabı yoktur
     public ProfileSystem? ProfileSystem { get; set; }
     [StringLength(20)] public string Category { get; set; } = ProductCategories.Aluminum;
     [StringLength(7)] public string ColorHex { get; set; } = "#f4f5f5";

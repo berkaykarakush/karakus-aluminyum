@@ -3,9 +3,9 @@
 @if (Model.WithoutSystem.Count > 0)
 {
   <div class="admin-panel">
-    <h3>Profil sistemi seçilmemiş çizimler</h3>
+    <h3>Seri seçilmemiş pozlar</h3>
     <p class="wd-warnings" style="list-style:none">Bu çizimler malzeme hesabına dahil değildir: @string.Join(", ", Model.WithoutSystem.Select(x => x.Name))</p>
-    <p class="admin-muted wd-noprint">Listeyi düzenleyip pozun sistemini seçin. Listeyi kaydederseniz sistemsiz pozlara türünün ilk aktif sistemi atanır.</p>
+    <p class="admin-muted wd-noprint">Malzeme ve cam ölçüsü için listeyi düzenleyip poza marka ve seri seçin.</p>
   </div>
 }
 @if (Model.Invalid.Count > 0)

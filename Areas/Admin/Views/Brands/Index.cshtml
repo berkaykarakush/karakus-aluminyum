@@ -1,12 +1,12 @@
 @model List<KarakusAluminyum.Web.Models.Drawing.Brand>
 @using KarakusAluminyum.Web.Models.Drawing
-@{ ViewData["Title"] = "Markalar"; }
+@{ ViewData["Title"] = "Markalar"; var counts = (Dictionary<int, int>)ViewBag.SeriesCounts; }
 <link rel="stylesheet" href="~/css/window-designer.css" asp-append-version="true" />
-<div class="admin-actions"><h1>Markalar</h1><a class="admin-btn" href="/yonetim/markalar/ekle">+ Yeni marka</a><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim">Çizim listeleri</a></div>
+<div class="admin-actions"><h1>Markalar</h1><a class="admin-btn" href="/yonetim/markalar/ekle">+ Yeni marka</a><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/sistemler">Seriler</a><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim">Çizim listeleri</a></div>
 <div class="admin-panel">
-  <p class="admin-muted">Çizimde seçilen markanın logosu çizimin sağ üstünde görünür. Logo yüklenmemişse marka adı yazılır.</p>
+  <p class="admin-muted">Çizim listesinde kullanılan markaların logosu yalnızca sayfanın sağ üstünde basılır; logo yüklenmemişse marka adı yazılır. Çizimde marka seçilince o markanın serileri listelenir.</p>
   <table class="admin-table">
-    <thead><tr><th>Logo</th><th>Ad</th><th>Ürün türü</th><th>Durum</th><th>İşlem</th></tr></thead>
+    <thead><tr><th>Logo</th><th>Ad</th><th>Ürün türü</th><th>Seriler</th><th>Durum</th><th>İşlem</th></tr></thead>
     <tbody>
     @foreach (var x in Model)
     {
@@ -14,6 +14,7 @@
         <td><partial name="_BrandMark" model="x" /></td>
         <td>@x.Name</td>
         <td>@ProductCategories.Label(x.Category)</td>
+        <td><a href="/yonetim/cizim/sistemler?marka=@x.Id">@counts.GetValueOrDefault(x.Id) seri</a> · <a href="/yonetim/cizim/sistemler/ekle?marka=@x.Id">+ Seri ekle</a></td>
         <td>@(x.IsActive ? "Aktif" : "Pasif")</td>
         <td><div class="admin-actions">
           <a class="admin-btn" href="/yonetim/markalar/duzenle/@x.Id">Düzenle</a>

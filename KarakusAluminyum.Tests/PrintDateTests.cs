@@ -99,7 +99,7 @@ public sealed class PrintDateTests(PostgresFixture postgres)
         var designId = await DrawingLists.DesignIdAsync(app, "Salon");
         await app.WithDbAsync(db => db.DrawingLists.Where(l => l.Id == listId).ExecuteUpdateAsync(x => x.SetProperty(l => l.UpdatedUtc, new DateTime(2026, 2, 1, 9, 0, 0, DateTimeKind.Utc))));
 
-        foreach (var url in new[] { $"/yonetim/cizim/detay/{listId}", $"/yonetim/cizim/imalat/{designId}", $"/yonetim/cizim/olcu-listesi/{listId}", $"/yonetim/cizim/optimizasyon?ids={designId}" })
+        foreach (var url in new[] { $"/yonetim/cizim/detay/{listId}", $"/yonetim/cizim/olcu-listesi/{listId}", $"/yonetim/cizim/optimizasyon?ids={designId}" })
         {
             var html = WebUtility.HtmlDecode(await client.GetStringAsync(url));
             Assert.True(html.Contains(Today), url + " bugünü basmalı");

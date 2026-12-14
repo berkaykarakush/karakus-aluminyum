@@ -1,18 +1,41 @@
 @model List<KarakusAluminyum.Web.Models.Drawing.ProfileSystem>
 @using KarakusAluminyum.Web.Models.Drawing
-@{ ViewData["Title"] = "Sistemler"; }
-<div class="admin-actions"><h1>Sistemler</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim">Çizim listesi</a><a class="admin-btn admin-btn--secondary" href="/yonetim/camlar/tipler">Cam tipleri</a></div>
-<p class="admin-muted">Kesim ölçüleri ve maliyetler buradaki değerlerle hesaplanır. Üretime geçmeden önce değerleri kullandığınız ürünün teknik kataloğuna göre girin.</p>
-@foreach (var category in ProductCategories.All)
-{
-  <div class="admin-panel">
-    <div class="admin-actions"><h2 class="u-m0">@ProductCategories.Label(category)</h2><a class="admin-btn" href="/yonetim/cizim/sistemler/ekle?tur=@category">+ Yeni sistem</a></div>
-    <table class="admin-table"><thead><tr><th>Ad</th><th>Boy (@Units.Code)</th><th>Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>
-    @foreach (var x in Model.Where(m => m.Category == category))
+@{
+    ViewData["Title"] = "Seriler ve profil sistemleri";
+    var brands = (List<Brand>)ViewBag.Brands;
+    var brandId = ViewBag.BrandId as int?;
+    var brand = brands.FirstOrDefault(x => x.Id == brandId);
+    var categories = brand is null ? ProductCategories.All : new[] { brand.Category };
+}
+<link rel="stylesheet" href="~/css/window-designer.css" asp-append-version="true" />
+<div class="admin-actions"><h1>@(brand is null ? "Seriler ve profil sistemleri" : $"{brand.Name} serileri")</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/markalar">Markalar</a><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim">Çizim listeleri</a><a class="admin-btn admin-btn--secondary" href="/yonetim/camlar/tipler">Cam tipleri</a></div>
+<p class="admin-muted">Her seri bir markaya bağlıdır; çizimde önce marka, sonra seri seçilir. Seri bilgileri üretici sitelerinden alınmıştır. Kesim ölçüleri ve fiyatlar buradaki değerlerle hesaplanır: üretime ve teklife geçmeden önce kullandığınız serinin teknik kataloğuna ve fiyat listesine göre girin.</p>
+<form class="admin-actions" method="get" action="/yonetim/cizim/sistemler">
+  <label for="series-brand" class="u-m0">Marka</label>
+  <select id="series-brand" name="marka" onchange="this.form.submit()" style="max-width:320px">
+    <option value="">Tüm markalar</option>
+    @foreach (var group in brands.Where(x => x.IsActive || x.Id == brandId).GroupBy(x => x.Category))
     {
-      <tr><td>@x.Name</td><td>@Units.Format(x.BarLengthMm)</td><td>@x.PriceCurrency@if (x.PriceCurrency != "TRY" && x.RateToTry is null) { <span class="admin-muted"> (kur yok)</span> }</td><td>@(x.IsActive ? "Aktif" : "Pasif")</td>
-        <td><div class="admin-actions"><a class="admin-btn" href="/yonetim/cizim/sistemler/duzenle/@x.Id">Düzenle</a><form method="post" action="/yonetim/cizim/sistemler/sil/@x.Id" onsubmit="return confirm('Bu sistem silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></div></td></tr>
+      <optgroup label="@ProductCategories.Label(group.Key)">@foreach (var b in group) { <option value="@b.Id" selected="@(b.Id == brandId)">@b.Name</option> }</optgroup>
+    }
+  </select>
+  <noscript><button class="admin-btn">Göster</button></noscript>
+</form>
+@foreach (var category in categories)
+{
+  var rows = Model.Where(m => m.Category == category).ToList();
+  if (brand is null && rows.Count == 0) { continue; }
+  <div class="admin-panel">
+    <div class="admin-actions"><h2 class="u-m0">@ProductCategories.Label(category)</h2><a class="admin-btn" href="@(brand is null ? $"/yonetim/cizim/sistemler/ekle?tur={category}" : $"/yonetim/cizim/sistemler/ekle?marka={brand.Id}")">+ Yeni seri</a></div>
+    <table class="admin-table"><thead><tr><th>Marka</th><th>Seri</th><th>Tip</th><th>Profil genişliği</th><th>Odacık</th><th>Cam</th><th>Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>
+    @foreach (var x in rows)
+    {
+      <tr><td>@(x.Brand?.Name ?? "Genel")</td><td>@if (!string.IsNullOrEmpty(x.SourceUrl)) { <a href="@x.SourceUrl" target="_blank" rel="noopener noreferrer" title="Üretici sayfası">@x.Name</a> } else { @x.Name }</td>
+        <td>@x.SeriesKind</td><td>@x.DepthText</td><td>@x.ChambersText</td><td>@x.GlassText</td>
+        <td>@x.PriceCurrency@if (x.FramePricePerM == 0 && ProductCategories.IsWindow(x.Category)) { <span class="admin-muted"> (fiyat girilmedi)</span> } else if (x.PriceCurrency != "TRY" && x.RateToTry is null) { <span class="admin-muted"> (kur yok)</span> }</td><td>@(x.IsActive ? "Aktif" : "Pasif")</td>
+        <td><div class="admin-actions"><a class="admin-btn" href="/yonetim/cizim/sistemler/duzenle/@x.Id">Düzenle</a><form method="post" action="/yonetim/cizim/sistemler/sil/@x.Id" onsubmit="return confirm('Bu seri silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></div></td></tr>
     }
     </tbody></table>
+    @if (rows.Count == 0) { <div class="ui-empty">Bu markanın henüz serisi yok.</div> }
   </div>
 }
