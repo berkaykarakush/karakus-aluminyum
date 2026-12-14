@@ -27,6 +27,7 @@
     </div>
   </details>
 </div>
+@await Component.InvokeAsync("ModuleSummary", new { module = "faturalar" })
 
 <nav class="ui-segment" aria-label="Taraf">
   <a class="@(side is null ? "active" : "")" href="@Url(null, view)">Tümü</a>

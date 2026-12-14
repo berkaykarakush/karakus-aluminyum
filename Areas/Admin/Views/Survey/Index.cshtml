@@ -12,6 +12,7 @@
   <h1>Keşifler</h1>
   <a class="admin-btn" href="/yonetim/kesif/ekle">Yeni keşif</a>
   <a class="admin-btn admin-btn--secondary" href="/yonetim/kesif/bos-form" target="_blank" rel="noopener">Boş keşif formu</a>
+@await Component.InvokeAsync("ModuleSummary", new { module = "kesif" })
 </div>
 <p class="admin-muted">Yerinde ölçü randevuları. Web sitesinden gelen talepten "Keşif randevusu oluştur" ile de açılır; ölçüler çizim listesine aktarılır ve teklif oradan hazırlanır.</p>
 <div class="ui-toolbar">

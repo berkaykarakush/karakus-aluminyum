@@ -4,6 +4,7 @@
 @using KarakusAluminyum.Web.Services.Documents
 @{ ViewData["Title"] = "Giderler"; var selected = ViewBag.CategoryId as int?; var dues = (Dictionary<int, ObligationRow>)ViewBag.Dues; var today = PrintDates.Today; }
 <div class="admin-actions"><h1>Giderler</h1><a class="admin-btn" href="/yonetim/muhasebe/giderler/ekle">+ Yeni gider</a><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/giderler/ekle?vadeli=true">+ Vadeli gider</a></div>
+@await Component.InvokeAsync("ModuleSummary", new { module = "giderler" })
 <div class="report-kpis">
   <div class="report-kpi ac-kpi--info"><span class="report-kpi__label">Listedeki giderler (KDV dahil)</span><strong class="report-kpi__value">@TurkishNumbers.Money(Model.Where(x => !x.IsCancelled).Sum(x => x.Total))</strong></div>
   <div class="report-kpi ac-kpi--out"><span class="report-kpi__label"><a href="/yonetim/muhasebe/vadeli?tur=Expense">Ödenecek vadeli gider</a></span><strong class="report-kpi__value ac-out">@TurkishNumbers.Money(dues.Values.Sum(x => x.Open))</strong></div>

@@ -132,3 +132,35 @@ details.ac-pay[open]>summary{margin-bottom:8px}
 .ac-columns--doc{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
 .ac-columns--doc>div>.admin-panel:last-child,.ac-columns--doc>aside>.admin-panel:last-child{margin-bottom:0}
 @media (max-width:1100px){.ac-columns--doc{grid-template-columns:1fr}}
+
+/* Hızlı kayıt: üç iş seçimi, kısa form, son hareketler */
+.qe-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px;align-items:start}
+.qe-layout>.admin-panel{margin:0}
+@media (max-width:1000px){.qe-layout{grid-template-columns:1fr}}
+.qe-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0;margin:0 0 6px;border:0}
+.qe-modes legend{margin-bottom:8px;font-size:13px;font-weight:700;color:var(--ink)}
+.qe-mode{display:flex!important;flex-direction:column;gap:2px;margin:0!important;padding:12px 14px;background:#fff;border:1px solid var(--line-strong);border-radius:var(--radius);cursor:pointer}
+.qe-mode input{position:absolute;opacity:0;pointer-events:none}
+.qe-mode strong{font-size:14px;color:var(--ink)}
+.qe-mode span{font-size:12px;font-weight:400;color:var(--muted)}
+.qe-mode:has(input:checked){border-color:var(--primary);background:var(--primary-lt);box-shadow:0 0 0 1px var(--primary)}
+.qe-mode:has(input:focus-visible){outline:2px solid var(--primary);outline-offset:2px}
+@media (max-width:640px){.qe-modes{grid-template-columns:1fr}}
+.qe-check{display:flex!important;align-items:center;gap:8px;margin-top:14px!important;font-weight:600!important}
+.qe-check input{width:auto}
+.qe-list{padding:0;margin:0;list-style:none}
+.qe-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.qe-list li:first-child{border-top:0}
+.qe-list li div{display:flex;flex-direction:column;min-width:0}
+.qe-list li strong{overflow:hidden;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.qe-list li span{font-size:12px;color:var(--muted)}
+.qe-list li b{white-space:nowrap}
+
+/* Genel bakış: "Ne yapmak istiyorsunuz?" görev listesi */
+.ac-tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:0 0 16px}
+.ac-tasks a{display:flex;flex-direction:column;gap:2px;padding:11px 14px;color:var(--ink);text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.ac-tasks a:hover{border-color:var(--primary)}
+.ac-tasks strong{font-size:13px}
+.ac-tasks span{font-size:12px;color:var(--muted)}
+.ac-tasks a.is-primary{border-color:var(--primary);background:var(--primary-lt)}
+.ac-hub-title{margin:18px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}

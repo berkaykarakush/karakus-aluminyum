@@ -1,0 +1,29 @@
+@model KarakusAluminyum.Web.Services.ModuleReport
+@{
+    var r = Model.Range;
+    ViewData["Title"] = Model.Module.Title + " raporu";
+    var print = Context.Request.Query["yazdir"] == "1";
+}
+<div class="admin-page-heading"><div><div class="page-pretitle"><a href="@Model.Module.ListUrl">@Model.Module.Title</a> · <a href="/yonetim/raporlar">Raporlar</a></div><h1>@Model.Module.Title raporu</h1>
+  <div class="admin-muted">@r.Label · @r.FromDate.ToString("dd.MM.yyyy") - @r.ToDate.ToString("dd.MM.yyyy") · @Model.Module.DateNote. Yüzdeler bir önceki dönemle karşılaştırılır.</div></div>
+  <div class="admin-actions"><button type="button" class="admin-btn admin-btn--secondary" onclick="window.print()">Yazdır / PDF</button><a class="admin-btn admin-btn--secondary" href="/yonetim/raporlar/modul/@Model.Module.Key/csv?@r.Query">CSV / Excel indir</a><a class="admin-btn admin-btn--secondary" href="@Model.Module.ListUrl">Listeye dön</a></div></div>
+<partial name="_RangePicker" model="r" />
+
+<div class="report-kpis">@foreach (var k in Model.Kpis) { <partial name="_Kpi" model="k" /> }</div>
+@if (Model.Breakdowns.Count > 0)
+{
+  <div class="admin-columns">@foreach (var b in Model.Breakdowns) { <div class="admin-panel"><h3>@b.Title</h3><partial name="_BarList" model="b.Rows" /></div> }</div>
+}
+<div class="admin-panel">
+  <h3>@Model.Module.RecordsTitle (@Model.Rows.Count)</h3>
+  @if (Model.Rows.Count == 0) { <p class="report-empty">Bu aralıkta kayıt yok.</p> }
+  else
+  {
+    <div class="admin-table-wrap"><table class="admin-table module-report-table">
+      <thead><tr>@for (var i = 0; i < Model.Columns.Count; i++) { <th class="@(Model.NumberColumns.Contains(i) ? "num" : "")">@Model.Columns[i]</th> }</tr></thead>
+      <tbody>@foreach (var row in Model.Rows) { <tr>@for (var i = 0; i < row.Length; i++) { <td class="@(Model.NumberColumns.Contains(i) ? "num" : "")">@row[i]</td> }</tr> }</tbody>
+    </table></div>
+    @if (Model.Rows.Count >= 2000) { <p class="admin-muted">İlk 2000 kayıt gösteriliyor; daha kısa bir aralık seçin.</p> }
+  }
+</div>
+@if (print) { <script>addEventListener("load", () => setTimeout(() => print(), 300));</script> }

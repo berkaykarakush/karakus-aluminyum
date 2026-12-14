@@ -18,17 +18,66 @@ public sealed record ReportRange(DateTime FromUtc, DateTime ToUtc, string Key)
     public bool Weekly => !Monthly && Days > 14;
     public string FromText => (FromUtc + Offset).ToString("yyyy-MM-dd");
     public string ToText => (ToUtc + Offset).AddDays(-1).ToString("yyyy-MM-dd");
-    public ReportRange Previous => new(FromUtc.AddDays(-Days), FromUtc, Key);
+    // Yerel takvim günleri (DateOnly alanlı kayıtlar için: fatura, gider, sipariş tarihi). To dahildir.
+    public DateOnly FromDate => DateOnly.FromDateTime(FromUtc + Offset);
+    public DateOnly ToDate => DateOnly.FromDateTime((ToUtc + Offset).AddDays(-1));
+    public ReportRange Previous => Key switch
+    {
+        // Ay ve yıl seçiminde karşılaştırma bir önceki ayın / yılın aynı günleridir (bu ay 1-14 ↔ geçen ay 1-14).
+        "buay" or "gecenay" or "ay" => new(Shift(FromUtc, months: -1), Shift(ToUtc, months: -1), Key),
+        "buyil" or "gecenyil" or "yil" => new(Shift(FromUtc, years: -1), Shift(ToUtc, years: -1), Key),
+        _ => new(FromUtc.AddDays(-Days), FromUtc, Key)
+    };
+
+    // Rapor başlığında ve çıktıda yazan aralık adı.
+    public string Label => Key switch
+    {
+        "7" => "Son 7 gün", "30" => "Son 30 gün", "90" => "Son 90 gün", "365" => "Son 12 ay",
+        "buay" or "gecenay" or "ay" => FromDate.ToString("MMMM yyyy", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture),
+        "buyil" or "gecenyil" or "yil" => FromDate.Year.ToString(),
+        _ => $"{FromDate:dd.MM.yyyy} - {ToDate:dd.MM.yyyy}"
+    };
+
+    // Aralığı aynen geri veren sorgu: bağlantılar ve CSV aynı dönemi açar.
+    public string Query => Key switch
+    {
+        "ay" => $"aralik=ay&bas={FromDate:yyyy-MM}",
+        "yil" => $"aralik=yil&bas={FromDate.Year}",
+        "ozel" => $"aralik=ozel&bas={FromText}&bit={ToText}",
+        _ => $"aralik={Key}"
+    };
+
+    private static DateTime Shift(DateTime utc, int months = 0, int years = 0)
+    {
+        var local = (utc + Offset).AddMonths(months).AddYears(years);
+        return DateTime.SpecifyKind(local - Offset, DateTimeKind.Utc);
+    }
+
+    private static DateTime Utc(DateTime localDate) => DateTime.SpecifyKind(localDate.Date - Offset, DateTimeKind.Utc);
 
     public static ReportRange Parse(string? key, string? from, string? to, DateTime? nowUtc = null)
     {
         var today = (nowUtc ?? DateTime.UtcNow).Add(Offset).Date;
-        var end = DateTime.SpecifyKind(today.AddDays(1) - Offset, DateTimeKind.Utc);
-        if (key == "ozel" && DateTime.TryParse(from, out var start) && DateTime.TryParse(to, out var finish) && start.Date <= finish.Date)
+        var end = Utc(today.AddDays(1));
+        var month = new DateTime(today.Year, today.Month, 1);
+        var year = new DateTime(today.Year, 1, 1);
+        switch (key)
         {
-            var first = DateTime.SpecifyKind(start.Date - Offset, DateTimeKind.Utc);
-            var last = DateTime.SpecifyKind(finish.Date.AddDays(1) - Offset, DateTimeKind.Utc);
-            if ((last - first).TotalDays <= 1100) return new ReportRange(first, last, "ozel");
+            case "ozel" when DateTime.TryParse(from, out var start) && DateTime.TryParse(to, out var finish) && start.Date <= finish.Date:
+                var first = Utc(start);
+                var last = Utc(finish.AddDays(1));
+                if ((last - first).TotalDays <= 1100) return new ReportRange(first, last, "ozel");
+                break;
+            case "buay": return new ReportRange(Utc(month), end, key);
+            case "gecenay": return new ReportRange(Utc(month.AddMonths(-1)), Utc(month), key);
+            case "buyil": return new ReportRange(Utc(year), end, key);
+            case "gecenyil": return new ReportRange(Utc(year.AddYears(-1)), Utc(year), key);
+            // Belirli ay (bas=2026-11) ve belirli yıl (bas=2025); gelecek dönem seçilemez.
+            case "ay" when DateTime.TryParseExact(from, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var m) && m <= today && m.Year >= 2000:
+                return new ReportRange(Utc(m), Utc(m.AddMonths(1)) < end ? Utc(m.AddMonths(1)) : end, key);
+            case "yil" when int.TryParse(from, out var y) && y >= 2000 && y <= today.Year:
+                var y0 = new DateTime(y, 1, 1);
+                return new ReportRange(Utc(y0), Utc(y0.AddYears(1)) < end ? Utc(y0.AddYears(1)) : end, key);
         }
         var days = key switch { "7" => 7, "90" => 90, "365" => 365, _ => 30 };
         return new ReportRange(end.AddDays(-days), end, days.ToString());
@@ -54,15 +103,25 @@ public sealed record FunnelStep(string Label, int Count, decimal? RateFromPrevio
 public sealed record SourceRow(string Source, int Quotes, int Accepted, decimal? Rate, decimal AcceptedTotal);
 public sealed record ConversionReport(IReadOnlyList<FunnelStep> Funnel, decimal OfferedTotal, decimal AcceptedTotal, decimal LostTotal, IReadOnlyList<SourceRow> BySource, IReadOnlyList<BarRow> LostReasons, IReadOnlyList<BarRow> Competitors);
 
-public sealed record FullReport(ReportRange Range, SalesReport Sales, ProductionReport Production, ContactReport Contact, WebReport Web, ConversionReport Conversion);
+public sealed record FullReport(ReportRange Range, SalesReport Sales, ProductionReport Production, ContactReport Contact, WebReport Web, ConversionReport Conversion)
+{
+    public OperationsReport? Operations { get; init; }
+    public AccountingReport? Accounting { get; init; }
+}
 
 // Panel raporları yalnızca veritabanındaki kayıtlardan üretilir.
-public sealed class ReportService
+public sealed partial class ReportService
 {
     private readonly AppDbContext _db;
-    public ReportService(AppDbContext db) => _db = db;
+    private readonly KarakusAluminyum.Web.Services.Accounting.AccountingQueries _accounting;
+    public ReportService(AppDbContext db, KarakusAluminyum.Web.Services.Accounting.AccountingQueries accounting) { _db = db; _accounting = accounting; }
 
-    public async Task<FullReport> BuildAsync(ReportRange range) => new(range, await SalesAsync(range), await ProductionAsync(range), await ContactAsync(range), await WebAsync(range), await ConversionAsync(range));
+    // Ön muhasebe bölümü yalnızca Admin ve muhasebe rolüne hesaplanır (withAccounting).
+    public async Task<FullReport> BuildAsync(ReportRange range, bool withAccounting = false) => new(range, await SalesAsync(range), await ProductionAsync(range), await ContactAsync(range), await WebAsync(range), await ConversionAsync(range))
+    {
+        Operations = await OperationsAsync(range),
+        Accounting = withAccounting ? await AccountingAsync(range) : null
+    };
 
     private async Task<ConversionReport> ConversionAsync(ReportRange range)
     {
@@ -144,12 +203,12 @@ public sealed class ReportService
     {
         var quotes = await _db.Quotes.AsNoTracking().Where(q => q.CreatedUtc >= range.FromUtc && q.CreatedUtc < range.ToUtc)
             .Select(q => new { q.Status, q.GrandTotal, q.CreatedUtc, q.CustomerId, Customer = q.Customer!.Name }).ToListAsync();
-        var previous = await _db.Quotes.AsNoTracking().Where(q => q.CreatedUtc >= range.Previous.FromUtc && q.CreatedUtc < range.FromUtc).Select(q => new { q.Status, q.GrandTotal }).ToListAsync();
+        var previous = await _db.Quotes.AsNoTracking().Where(q => q.CreatedUtc >= range.Previous.FromUtc && q.CreatedUtc < range.Previous.ToUtc).Select(q => new { q.Status, q.GrandTotal }).ToListAsync();
         var contracts = await _db.Contracts.AsNoTracking().Where(c => c.DocumentDate >= range.FromUtc && c.DocumentDate < range.ToUtc)
             .Select(c => new { c.Status, c.TotalAmount, c.DocumentDate, c.DocumentJson }).ToListAsync();
-        var previousSigned = await _db.Contracts.AsNoTracking().Where(c => c.DocumentDate >= range.Previous.FromUtc && c.DocumentDate < range.FromUtc && c.Status == ContractStatus.Signed).SumAsync(c => (decimal?)c.TotalAmount) ?? 0;
+        var previousSigned = await _db.Contracts.AsNoTracking().Where(c => c.DocumentDate >= range.Previous.FromUtc && c.DocumentDate < range.Previous.ToUtc && c.Status == ContractStatus.Signed).SumAsync(c => (decimal?)c.TotalAmount) ?? 0;
         var customers = await _db.Customers.CountAsync(c => c.CreatedUtc >= range.FromUtc && c.CreatedUtc < range.ToUtc);
-        var previousCustomers = await _db.Customers.CountAsync(c => c.CreatedUtc >= range.Previous.FromUtc && c.CreatedUtc < range.FromUtc);
+        var previousCustomers = await _db.Customers.CountAsync(c => c.CreatedUtc >= range.Previous.FromUtc && c.CreatedUtc < range.Previous.ToUtc);
 
         var signed = contracts.Where(c => c.Status == ContractStatus.Signed).ToList();
         var payments = signed.SelectMany(c => DocumentJson.ParseContent(c.DocumentJson).Payments)
@@ -187,7 +246,7 @@ public sealed class ReportService
     private async Task<ContactReport> ContactAsync(ReportRange range)
     {
         var messages = await _db.ContactMessages.AsNoTracking().Where(m => m.CreatedUtc >= range.FromUtc && m.CreatedUtc < range.ToUtc).Select(m => new { m.CreatedUtc, m.Service }).ToListAsync();
-        var previous = await _db.ContactMessages.CountAsync(m => m.CreatedUtc >= range.Previous.FromUtc && m.CreatedUtc < range.FromUtc);
+        var previous = await _db.ContactMessages.CountAsync(m => m.CreatedUtc >= range.Previous.FromUtc && m.CreatedUtc < range.Previous.ToUtc);
         return new ContactReport(messages.Count, previous, await _db.ContactMessages.CountAsync(m => !m.IsRead),
             messages.GroupBy(m => string.IsNullOrWhiteSpace(m.Service) ? "Belirtilmedi" : m.Service!).Select(g => new { g.Key, Count = g.Count() }).OrderByDescending(x => x.Count).Take(10).Select(x => new BarRow(x.Key, x.Count, Count(x.Count))).ToList(),
             Chart(range, false, true, ("Mesaj", messages.Select(m => (m.CreatedUtc, 1m)))));
@@ -200,7 +259,7 @@ public sealed class ReportService
     {
         var events = await _db.AnalyticsEvents.AsNoTracking().Where(e => e.OccurredUtc >= range.FromUtc && e.OccurredUtc < range.ToUtc)
             .Select(e => new { e.OccurredUtc, e.Type, e.Path, e.ReferrerHost, e.UtmSource, e.Device, e.SessionId }).ToListAsync();
-        var previous = await _db.AnalyticsEvents.AsNoTracking().Where(e => e.OccurredUtc >= range.Previous.FromUtc && e.OccurredUtc < range.FromUtc).Select(e => new { e.Type, e.SessionId }).ToListAsync();
+        var previous = await _db.AnalyticsEvents.AsNoTracking().Where(e => e.OccurredUtc >= range.Previous.FromUtc && e.OccurredUtc < range.Previous.ToUtc).Select(e => new { e.Type, e.SessionId }).ToListAsync();
 
         var sessions = events.GroupBy(e => e.SessionId).Select(g =>
         {

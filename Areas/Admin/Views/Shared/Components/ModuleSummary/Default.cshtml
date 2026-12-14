@@ -1,0 +1,21 @@
+@model KarakusAluminyum.Web.Services.ModuleReport
+@{
+    var r = Model.Range;
+    var link = $"/yonetim/raporlar/modul/{Model.Module.Key}?{r.Query}";
+    ViewData["RangeAnchor"] = "#rapor-ozeti";
+}
+@* Liste üstündeki rapor özeti; kapalı başlıkta da temel sayılar görünür. *@
+<details class="module-summary" id="rapor-ozeti" open="@((bool)ViewData["Open"]!)">
+  <summary>
+    <span class="module-summary__title">Rapor özeti · @r.Label</span>
+    <span class="module-summary__brief">@foreach (var k in Model.Kpis.Take(3)) { <span>@k.Label: <strong>@k.Value</strong></span> }</span>
+  </summary>
+  <partial name="_RangePicker" model="r" />
+  <div class="report-kpis">@foreach (var k in Model.Kpis) { <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model="k" /> }</div>
+  <div class="admin-actions module-summary__actions">
+    <a class="admin-btn" href="@link">Ayrıntılı rapor</a>
+    <a class="admin-btn admin-btn--secondary" href="/yonetim/raporlar/modul/@Model.Module.Key/csv?@r.Query">CSV / Excel indir</a>
+    <a class="admin-btn admin-btn--secondary" href="@link&yazdir=1" target="_blank" rel="noopener">Yazdır / PDF</a>
+    <span class="admin-muted">Özet @Model.Module.DateNote hesaplanır; listedeki arama ve filtreler özeti değiştirmez.</span>
+  </div>
+</details>
