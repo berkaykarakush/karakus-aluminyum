@@ -20,7 +20,8 @@
   const parseJson = (text, fallback) => { try { return JSON.parse(text || "") ?? fallback; } catch { return fallback; } };
   const isWindow = (row) => !!CATEGORIES[row.category]?.window;
   const systemOf = (row) => systems.find((s) => s.id === row.profileSystemId);
-  const firstSystem = (category) => systems.find((s) => s.category === category && s.active);
+  // Seri adı markasıyla yazılır: "Winsa Safir 76".
+  const seriesLabel = (s) => (s.brandName && !s.name.toLowerCase().startsWith(s.brandName.toLowerCase()) ? `${s.brandName} ${s.name}` : s.name) + (s.kind ? ` (${s.kind})` : "");
   const mm = (input) => Math.round(Number(input.value) || 0);
 
   // Sunucudan gelen satırlar: layoutJson ve paramsJson nesneye çevrilir.
@@ -51,7 +52,7 @@
     const r = {
       category, name: "", widthMm: definition.width, heightMm: definition.height, quantity: 1, shape: "rect", shapeParamMm: 0,
       colorHex: base?.colorHex || DEFAULT_COLOR, brandId: base && base.category === category ? base.brandId : null,
-      profileSystemId: base && base.category === category ? base.profileSystemId : firstSystem(category)?.id ?? null,
+      profileSystemId: base && base.category === category ? base.profileSystemId : 0, // seri kendiliğinden seçilmez
       glassSpec: definition.window ? (base && isWindow(base) ? base.glassSpec : DEFAULT_GLASS) : null, notes: "", ...values
     };
     if (definition.window) r.root = r.root || WindowDrawing.templates.single();
@@ -88,7 +89,7 @@
     target.textContent = "";
     if (r.widthMm > 0 && r.heightMm > 0) WindowDrawing.render(target, drawingOf(r), { bare: true });
   }
-  const systemName = (r) => systemOf(r)?.name || "-";
+  const systemName = (r) => { const s = systemOf(r); return s ? seriesLabel({ ...s, kind: null }) : "-"; };
   const area = (r) => (r.widthMm * r.heightMm / 1e6);
   const fmtArea = (value) => value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -165,8 +166,7 @@
     $("pz-notes").value = r.notes || "";
     $("pz-shape").value = r.shape || "rect";
     $("pz-param").value = r.shapeParamMm || 0;
-    fillSelect($("pz-system"), systems.filter((s) => s.category === r.category && (s.active || s.id === r.profileSystemId)), r.profileSystemId, "Seçilmedi");
-    fillSelect($("pz-brand"), brands.filter((b) => b.category === r.category && (b.active || b.id === r.brandId)), r.brandId, "Marka yok");
+    fillChoices();
     document.querySelectorAll("#dl-editor [data-for]").forEach((panel) => {
       const target = panel.dataset.for;
       panel.hidden = target === "window" ? !win : target !== r.category;
@@ -175,16 +175,14 @@
       const value = r.params?.[input.dataset.param];
       if (value !== undefined && value !== null && input.closest("[data-for]").dataset.for === r.category) input.value = value;
     });
-    showBrand();
   }
 
-  function showBrand() {
-    const mark = $("wd-brand-mark"), brand = brands.find((b) => b.id === row().brandId);
-    mark.textContent = "";
-    mark.hidden = !brand;
-    if (!brand) return;
-    if (brand.logo) { const image = document.createElement("img"); image.src = brand.logo; image.alt = brand.name; mark.appendChild(image); }
-    else mark.textContent = brand.name;
+  // Marka seçilince seri listesinde yalnızca o markanın serileri ve markasız genel sistemler kalır.
+  function fillChoices() {
+    const r = row();
+    fillSelect($("pz-brand"), brands.filter((b) => b.category === r.category && (b.active || b.id === r.brandId)), r.brandId, "Marka yok");
+    const series = systems.filter((s) => s.category === r.category && (s.active || s.id === r.profileSystemId) && (!r.brandId || !s.brandId || s.brandId === r.brandId));
+    fillSelect($("pz-system"), series.map((s) => ({ id: s.id, name: seriesLabel(s) })), r.profileSystemId || null, "Seçilmedi");
   }
 
   function renderSelection() {
@@ -374,8 +372,22 @@
     fitRoot(row());
     update();
   }));
-  on("pz-system", "change", () => { row().profileSystemId = Number($("pz-system").value) || 0; update(); });
-  on("pz-brand", "change", () => { row().brandId = Number($("pz-brand").value) || null; showBrand(); changed(); });
+  on("pz-system", "change", () => {
+    const r = row();
+    r.profileSystemId = Number($("pz-system").value) || 0;
+    const brandId = systemOf(r)?.brandId;
+    if (brandId) r.brandId = brandId; // markanın serisi seçilince marka da o olur
+    fillChoices();
+    update();
+  });
+  on("pz-brand", "change", () => {
+    const r = row();
+    r.brandId = Number($("pz-brand").value) || null;
+    const series = systemOf(r);
+    if (series?.brandId && series.brandId !== r.brandId) r.profileSystemId = 0; // başka markanın serisi kalmasın
+    fillChoices();
+    update();
+  });
   const setColor = (hex) => { row().colorHex = hex; $("pz-color").value = hex; update(); };
   on("pz-color", "change", () => setColor($("pz-color").value));
   document.querySelectorAll("[data-color]").forEach((button) => button.addEventListener("click", () => setColor(button.dataset.color)));

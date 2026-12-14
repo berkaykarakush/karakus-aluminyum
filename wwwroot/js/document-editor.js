@@ -345,28 +345,21 @@
     updateStatus();
   }
 
+  // Çizimler yalnızca liste olarak seçilir: liste işaretlenince tüm pozları belgenin sonuna eklenir.
   function renderDesigns() {
     const box = document.getElementById("doc-designs-list");
     box.textContent = "";
-    if (!designs.length) { box.append(h("p", { className: "admin-muted", textContent: "Henüz çizim yok." })); return; }
-    // Çizimler listeleriyle gruplanır: liste başlığı içindeki tüm çizimleri seçer.
-    const lists = new Map();
-    designs.forEach((design) => { if (!lists.has(design.listId)) lists.set(design.listId, []); lists.get(design.listId).push(design); });
-    lists.forEach((items) => {
-      const allChecked = items.every((design) => content.designIds.includes(design.id));
-      box.append(h("label", { className: "doc-check" },
-        h("input", { type: "checkbox", checked: allChecked, onchange: (e) => {
-          const ids = items.map((design) => design.id);
-          content.designIds = content.designIds.filter((id) => !ids.includes(id)).concat(e.target.checked ? ids : []);
-          renderDesigns();
-        } }),
-        h("strong", { textContent: ` ${items[0].listName}` })));
-      items.forEach((design) => box.append(h("label", { className: "doc-check", style: "margin-left:18px" },
-        h("input", { type: "checkbox", checked: content.designIds.includes(design.id), onchange: (e) => {
-          content.designIds = e.target.checked ? content.designIds.concat(design.id) : content.designIds.filter((id) => id !== design.id);
-          renderDesigns();
-        } }),
-        ` ${design.name} (${Units.format(design.widthMm)} x ${Units.format(design.heightMm)} ${Units.code}, ${design.quantity} adet)`)));
+    if (!designs.length) { box.append(h("p", { className: "admin-muted", textContent: "Henüz çizim listesi yok." })); return; }
+    designs.forEach((list) => {
+      const chosen = list.ids.filter((id) => content.designIds.includes(id)).length;
+      const input = h("input", { type: "checkbox", checked: chosen === list.ids.length, onchange: (e) => {
+        content.designIds = content.designIds.filter((id) => !list.ids.includes(id)).concat(e.target.checked ? list.ids : []);
+        renderDesigns();
+      } });
+      input.indeterminate = chosen > 0 && chosen < list.ids.length; // eski belgede pozları tek tek seçilmiş liste
+      box.append(h("label", { className: "doc-check" }, input,
+        h("strong", { textContent: ` ${list.listName}` }),
+        ` (${list.customer ? list.customer + ", " : ""}${list.ids.length} poz, ${list.quantity} adet)`));
     });
   }
 

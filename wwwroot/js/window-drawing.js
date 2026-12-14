@@ -287,7 +287,7 @@ window.WindowDrawing = (() => {
           el(g, "rect", { x: gx, y: gy, width: gw, height: gh, fill: panel ? panelFill : glassFill, ...hair });
           symbol(el(g, "g"), node.opening, gx, gy, gw, gh, k, symbolColor);
           const top = clipped ? Math.max(gy, boundaryTop) : gy;
-          if (show.glass && !opts.bare && glassW > 0 && glassH > 0) {
+          if (show.glass && d.profile && !opts.bare && glassW > 0 && glassH > 0) { // cam ölçüsü yalnızca seri (profil sistemi) seçiliyken çıkar
             const size = `${label(glassW)}x${label(glassH)}`;
             const drawn = glassLabel(g, gx, top, gw, gy + gh - top, size, panel ? "Panel" : d.glass, k, clipped ? (yy) => glassSpan(d, gx, gw, yy, f) : null);
             // Ortak ölçekte küçük kalan pozun cam ölçüsü kaybolmasın: çizimin altında yazılsın diye bildirilir.

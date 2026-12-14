@@ -30,7 +30,7 @@
 <div class="admin-panel wd-noprint poz-options" aria-label="Çizim görünümü">
   <label><input type="checkbox" data-poz-option="inner" /> Ara ölçüler</label>
   <label><input type="checkbox" data-poz-option="outer" /> Dış ölçüler</label>
-  <label><input type="checkbox" data-poz-option="glass" /> Cam ölçüleri</label>
+  <label title="Yalnızca seri seçilmiş pozlarda"><input type="checkbox" data-poz-option="glass" /> Cam ölçüleri</label>
   <label><input type="checkbox" data-poz-option="lines" /> Açıklama</label>
   <label><input type="checkbox" data-poz-option="mono" /> Siyah-beyaz</label>
   <label>Ölçek <input type="range" min="0.6" max="1.6" step="0.1" data-poz-option="zoom" /></label>
@@ -65,13 +65,19 @@
     var link = (qr.Url, "/yonetim/cizim/baglantiyi-yenile/" + Model.Id);
     <div class="wd-noprint"><partial name="_DocumentLink" model="link" /></div>
   }
-  @if (withSystem.Count > 0)
-  {
-    <div class="admin-panel wd-noprint">
-      <h2>İmalat föyleri</h2>
-      <div class="admin-actions">@foreach (var poz in pozlar.Where(x => x.Design.ProfileSystemId is not null)) { <a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/imalat/@poz.Design.Id">Poz @poz.Position</a> }</div>
-    </div>
-  }
+  <div class="admin-panel wd-noprint">
+    <h2>Camlar</h2>
+    @if (materials.Glass.Count > 0)
+    {
+      <p class="admin-muted">Seri seçilmiş pozların cam ölçüleri cam listesine aktarılır. Camlar doğramadan ayrı listelenir ve ayrı fiyatlanır.</p>
+      <form class="admin-actions" method="post" action="/yonetim/camlar/cizim-listesinden/@Model.Id">
+        @Html.AntiForgeryToken()
+        <select name="listId" aria-label="Cam listesi" asp-items="(SelectList)ViewBag.GlassLists"><option value="">Yeni cam listesi oluştur</option></select>
+        <button class="admin-btn">Cam ölçülerini listeye aktar</button>
+      </form>
+    }
+    else { <p class="admin-muted">Cam ölçüsü yok. Cam ölçüleri seri (profil sistemi) seçilmiş pozlardan çıkar.</p> }
+  </div>
   @if (ViewBag.Orders is List<KarakusAluminyum.Web.Models.Production.ProductionOrder> orders && orders.Count > 0)
   {
     <div class="admin-panel wd-noprint">

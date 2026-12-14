@@ -343,6 +343,6 @@ public sealed class QuotesController : Controller
         ViewBag.DesignCosts = (await CostsAsync(listId)).Values.Select(c => new DesignCostOption(c.DesignId, c.BaseCost, c.GlassAreaM2, c.Problem)).ToList();
         ViewBag.Customers = await _db.Customers.AsNoTracking().Where(x => x.Status != CustomerStatus.Passive).OrderBy(x => x.Name).Select(x => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem { Value = x.Id.ToString(), Text = x.Name }).ToListAsync();
         ViewBag.Clauses = await _db.TemplateClauses.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder).ToListAsync();
-        ViewBag.Designs = await _db.WindowDesigns.AsNoTracking().OrderByDescending(x => x.DrawingList!.UpdatedUtc).ThenBy(x => x.DrawingListId).ThenBy(x => x.SortOrder).Take(200).Select(x => new { id = x.Id, listId = x.DrawingListId, listName = x.DrawingList!.Name, name = x.Name, widthMm = x.WidthMm, heightMm = x.HeightMm, quantity = x.Quantity }).ToListAsync();
+        ViewBag.Designs = await KarakusAluminyum.Web.Services.Documents.DocumentViews.DrawingListOptionsAsync(_db);
     }
 }

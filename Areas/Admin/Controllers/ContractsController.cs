@@ -308,6 +308,6 @@ public sealed class ContractsController : Controller
         // Şablon maddelerindeki değişkenler (ör. {{teslim_suresi}}) editörde doldurulabilsin.
         var template = await DocumentViews.CurrentTemplateAsync(_db, DocumentKinds.Contract);
         ViewBag.TemplateTexts = DocumentJson.ParseArticles(template.ArticlesJson).Select(a => a.Body ?? "").Append(template.SignOff ?? "").ToList();
-        ViewBag.Designs = await _db.WindowDesigns.AsNoTracking().OrderByDescending(x => x.DrawingList!.UpdatedUtc).ThenBy(x => x.DrawingListId).ThenBy(x => x.SortOrder).Take(200).Select(x => new { id = x.Id, listId = x.DrawingListId, listName = x.DrawingList!.Name, name = x.Name, widthMm = x.WidthMm, heightMm = x.HeightMm, quantity = x.Quantity }).ToListAsync();
+        ViewBag.Designs = await KarakusAluminyum.Web.Services.Documents.DocumentViews.DrawingListOptionsAsync(_db);
     }
 }

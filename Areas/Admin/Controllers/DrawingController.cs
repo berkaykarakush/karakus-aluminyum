@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KarakusAluminyum.Web.Areas.Admin.Controllers;
 
-// Çizim listeleri: her çizim bir listenin pozudur ve yalnızca listesinin içinde düzenlenir. Ölçüye göre şekildir; teklif ve sözleşmelere eklenir. Sistem seçilen çizimlerin malzeme ve kesim hesabı çıkar.
+// Çizim listeleri: tek başına çizim yoktur; her çizim bir listenin pozudur ve yalnızca listesinin içinde düzenlenir, basılır ve belgeye eklenir. Ölçüye göre şekildir; teklif ve sözleşmelere eklenir. Sistem seçilen çizimlerin malzeme ve kesim hesabı çıkar.
 [Area("Admin"), Authorize(Roles = "Admin,Editor"), Route("yonetim/cizim")]
 public sealed class DrawingController : Controller
 {
@@ -106,6 +106,7 @@ public sealed class DrawingController : Controller
         ViewBag.Materials = materials;
         ViewBag.Quotes = await _db.Quotes.AsNoTracking().Where(x => x.DrawingListId == id).OrderByDescending(x => x.CreatedUtc).ToListAsync();
         ViewBag.Orders = await _db.ProductionOrders.AsNoTracking().Where(x => x.DrawingListId == id).OrderByDescending(x => x.Id).ToListAsync();
+        ViewBag.GlassLists = new SelectList(await _db.GlassLists.AsNoTracking().OrderByDescending(x => x.UpdatedUtc).Take(100).Select(x => new { x.Id, x.Name }).ToListAsync(), "Id", "Name");
         ViewData["Qr"] = DocumentLinks.Qr(Request, DocumentLinks.Drawing, await DocumentLinks.EnsureDrawingAsync(_db, list.Id, list.PublicToken));
         return View(list);
     }
@@ -148,23 +149,12 @@ public sealed class DrawingController : Controller
         return calculation is null ? BadRequest(new { errors = new[] { "Profil sistemi veya çizim verisi geçersiz." } }) : Json(ToResponse(calculation));
     }
 
+    // Tek poz föyü yoktur: eski bağlantılar pozun listesini açar. Kesim, cam ve malzeme listenin kendisinden çıkar.
     [HttpGet("imalat/{id:int}")]
     public async Task<IActionResult> Manufacturing(int id)
     {
-        var row = await _db.WindowDesigns.AsNoTracking().Include(x => x.Customer).Include(x => x.ProfileSystem).Include(x => x.Brand).FirstOrDefaultAsync(x => x.Id == id);
-        if (row is null) return NotFound();
-        if (row.ProfileSystem is null)
-        {
-            TempData["Notice"] = "İmalat föyü için önce poza bir profil sistemi seçin.";
-            return Redirect($"/yonetim/cizim/duzenle/{row.DrawingListId}?poz={id}");
-        }
-        var calculation = DrawingCalculation.Calculate(row, row.ProfileSystem);
-        if (calculation is null) return BadRequest();
-
-        ViewBag.Calculation = calculation;
-        ViewBag.Plans = calculation.IsValid ? DrawingMaterials.Plans(new[] { (row, calculation) }, row.ProfileSystem) : new List<BarPlan>();
-        ViewBag.GlassLists = new SelectList(await _db.GlassLists.AsNoTracking().OrderByDescending(x => x.UpdatedUtc).Take(100).Select(x => new { x.Id, x.Name }).ToListAsync(), "Id", "Name");
-        return View(row);
+        var listId = await _db.WindowDesigns.Where(x => x.Id == id).Select(x => (int?)x.DrawingListId).FirstOrDefaultAsync();
+        return listId is null ? NotFound() : RedirectToAction(nameof(Details), new { id = listId });
     }
 
     // Birden çok çizimi aynı boy profillerinden keser; sistemler ayrı ayrı planlanır. Sistemsiz çizim atlanır.
@@ -237,8 +227,8 @@ public sealed class DrawingController : Controller
             ModelState.AddModelError(nameof(input.CustomerId), "Geçerli bir müşteri seçin.");
         if (!ModelState.IsValid) return false;
 
-        // Yeni satıra türünün ilk aktif sistemi atanır; çizimden değiştirilebilir.
-        var systems = (await _db.ProfileSystems.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync()).GroupBy(x => x.Category).ToDictionary(g => g.Key, g => g.First().Id);
+        // Seri (profil sistemi) kendiliğinden atanmaz: seçilmeyen pozda cam ölçüsü ve malzeme hesabı yoktur.
+        var systemBrands = await _db.ProfileSystems.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.BrandId);
         var brands = await _db.Brands.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Category);
         var existing = list.Items.ToDictionary(x => x.Id);
         var used = rows!.Where(x => !string.IsNullOrWhiteSpace(x.Name)).Select(x => x.Name!.Trim()).ToHashSet();
@@ -258,14 +248,13 @@ public sealed class DrawingController : Controller
             var window = ProductCategories.IsWindow(category);
             var shape = !window ? WindowShapes.Rect : string.IsNullOrEmpty(item.Shape) ? current?.Shape ?? WindowShapes.Rect : item.Shape;
             var shapeParam = shape == WindowShapes.Rect ? 0 : string.IsNullOrEmpty(item.Shape) ? current?.ShapeParamMm ?? 0 : item.ShapeParamMm;
-            // Sistem 0 gönderilirse poz sistemsiz kalır; boşsa kayıtlı sistemi, yeni pozda türün ilk aktif sistemini alır.
-            var systemId = item.ProfileSystemId == 0 ? null : item.ProfileSystemId ?? current?.ProfileSystemId ?? (systems.TryGetValue(category, out var found) ? found : null);
-            // Sistemsiz kaydedilmiş eski çizim, otomatik atanan sistemin kuralına uymuyor diye kaydı engellemez; sistemsiz kalır.
-            if (current is { ProfileSystemId: null } && item.ProfileSystemId is null && systemId is not null
-                && (await ErrorsAsync(category, item.WidthMm, item.HeightMm, shape, shapeParam, item.Quantity, item.LayoutJson, item.ParamsJson, systemId)).Count > 0) systemId = null;
+            // Sistem 0 gönderilirse poz sistemsiz kalır; boşsa kayıtlı sistemi korunur.
+            var systemId = item.ProfileSystemId == 0 ? null : item.ProfileSystemId ?? current?.ProfileSystemId;
 
             var errors = await ErrorsAsync(category, item.WidthMm, item.HeightMm, shape, shapeParam, item.Quantity, item.LayoutJson, item.ParamsJson, systemId);
-            if (item.BrandId is not null && (!brands.TryGetValue(item.BrandId.Value, out var brandCategory) || brandCategory != category)) errors.Add("Bu ürün türüne ait geçerli bir marka seçin.");
+            // Markanın serisi seçilince poz o markaya ait olur.
+            var brandId = systemId is int sid && systemBrands.TryGetValue(sid, out var seriesBrand) && seriesBrand is not null ? seriesBrand : item.BrandId;
+            if (brandId is not null && (!brands.TryGetValue(brandId.Value, out var brandCategory) || brandCategory != category)) errors.Add("Bu ürün türüne ait geçerli bir marka seçin.");
             if (!string.IsNullOrEmpty(item.ColorHex) && !Regex.IsMatch(item.ColorHex, "^#[0-9a-fA-F]{6}$")) errors.Add("Geçersiz renk.");
             if (item.Name?.Trim().Length > 160) errors.Add("Ad en fazla 160 karakter olabilir.");
             if (item.GlassSpec?.Trim().Length > 60) errors.Add("Cam tanımı en fazla 60 karakter olabilir.");
@@ -287,7 +276,7 @@ public sealed class DrawingController : Controller
             if (item.Notes is not null) row.Notes = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
             row.SortOrder = i;
             row.CustomerId = input.CustomerId;
-            row.BrandId = item.BrandId;
+            row.BrandId = brandId;
             row.ProfileSystemId = systemId;
             row.ColorHex = string.IsNullOrEmpty(item.ColorHex) ? input.ColorHex : item.ColorHex;
             row.WidthMm = item.WidthMm;
@@ -332,6 +321,6 @@ public sealed class DrawingController : Controller
     {
         ViewBag.Customers = new SelectList(await _db.Customers.AsNoTracking().Where(x => x.Status != CustomerStatus.Passive).OrderBy(x => x.Name).Select(x => new { x.Id, x.Name }).ToListAsync(), "Id", "Name");
         ViewBag.Brands = await _db.Brands.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.Name).ToListAsync();
-        ViewBag.Systems = await _db.ProfileSystems.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+        ViewBag.Systems = await _db.ProfileSystems.AsNoTracking().Include(x => x.Brand).OrderBy(x => x.Name).ToListAsync();
     }
 }

@@ -183,7 +183,7 @@ public static class PozSheet
     public static List<string> Describe(WindowDesign row)
     {
         var lines = new List<string>();
-        lines.Add(row.ProfileSystem?.Name ?? ProductCategories.Label(row.Category));
+        lines.Add(SeriesLabel(row) ?? ProductCategories.Label(row.Category));
         if (ProductCategories.IsWindow(row.Category))
         {
             var parts = Leaves(WindowLayout.Parse(row.LayoutJson))
@@ -206,6 +206,15 @@ public static class PozSheet
         if (color is not null) lines.Add(color);
         if (!string.IsNullOrWhiteSpace(row.Notes)) lines.Add(row.Notes.Trim());
         return lines;
+    }
+
+    // Pozun markası ve serisi: "Winsa Safir 76". Seri seçilmemişse yalnızca marka, ikisi de yoksa null.
+    public static string? SeriesLabel(WindowDesign row)
+    {
+        var brand = row.Brand?.Name ?? row.ProfileSystem?.Brand?.Name;
+        var series = row.ProfileSystem?.Name;
+        if (series is null) return brand;
+        return brand is null || series.StartsWith(brand, StringComparison.CurrentCultureIgnoreCase) ? series : $"{brand} {series}";
     }
 
     public static string OpeningLabel(string opening) => opening switch

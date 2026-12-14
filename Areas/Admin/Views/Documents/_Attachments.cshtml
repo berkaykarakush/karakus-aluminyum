@@ -3,12 +3,17 @@
     // Ekler Ercom'daki toplu resim listesi gibidir: pozlar aynı ölçekle akar, sayfa başlığı ve altlığı her sayfada tekrar eder.
     var template = (KarakusAluminyum.Web.Models.Documents.DocumentTemplate)ViewData["Template"]!;
     var culture = KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture;
+    // Marka logoları yalnızca sağ üstte basılır; pozların üstünde marka yazmaz.
+    var brands = Model.Items.Select(x => x.Design.Brand ?? x.Design.ProfileSystem?.Brand).Where(x => x is not null).DistinctBy(x => x!.Id).ToList();
 }
 <table class="doc-sheet doc-sheet--attachments">
   <thead><tr><td><partial name="~/Areas/Admin/Views/Documents/_DocumentHead.cshtml" model="template" /></td></tr></thead>
   <tfoot><tr><td><partial name="~/Areas/Admin/Views/Documents/_DocumentFoot.cshtml" model="template" /></td></tr></tfoot>
   <tbody><tr><td class="doc-body">
-    <h2 class="doc-attachments-title">Poz Listesi ve Çizimler</h2>
+    <div class="doc-attachments-head">
+      <h2 class="doc-attachments-title">Poz Listesi ve Çizimler</h2>
+      @if (brands.Count > 0) { <div class="poz-sheet__brands">@foreach (var brand in brands) { @if (!string.IsNullOrEmpty(brand!.LogoPath)) { <img src="@brand.LogoPath" alt="@brand.Name" /> } else { <span>@brand.Name</span> } }</div> }
+    </div>
     <div class="doc-attachments">
       <partial name="~/Areas/Admin/Views/Shared/_PozList.cshtml" model="Model.Items" view-data='new ViewDataDictionary(ViewData) { ["PozListWidthMm"] = 160 }' />
     </div>

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KarakusAluminyum.Web.Areas.Admin.Controllers;
 
-// Çizimlerin sağ üstünde görünen ürün markaları.
+// Ürün markaları: logosu çizim listesinin sağ üstünde basılır; her markanın serileri (profil sistemleri) vardır.
 [Area("Admin"), Authorize(Roles = "Admin,Editor"), Route("yonetim/markalar")]
 public sealed class BrandsController : Controller
 {
@@ -17,7 +17,11 @@ public sealed class BrandsController : Controller
     public BrandsController(AppDbContext db, IAuditService audit, IWebHostEnvironment env) { _db = db; _audit = audit; _env = env; }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index() => View(await _db.Brands.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.Name).ToListAsync());
+    public async Task<IActionResult> Index()
+    {
+        ViewBag.SeriesCounts = await _db.ProfileSystems.AsNoTracking().Where(x => x.BrandId != null).GroupBy(x => x.BrandId!.Value).ToDictionaryAsync(g => g.Key, g => g.Count());
+        return View(await _db.Brands.AsNoTracking().OrderBy(x => x.SortOrder).ThenBy(x => x.Name).ToListAsync());
+    }
 
     [HttpGet("ekle")]
     public IActionResult Create() => View("Edit", new Brand());
@@ -51,6 +55,8 @@ public sealed class BrandsController : Controller
         input.LogoPath = removeLogo ? null : row.LogoPath;
         if (input.Category != row.Category && await _db.WindowDesigns.AnyAsync(x => x.BrandId == id))
             ModelState.AddModelError(nameof(input.Category), "Bu markayı kullanan çizimler var; ürün türü değiştirilemez.");
+        else if (input.Category != row.Category && await _db.ProfileSystems.AnyAsync(x => x.BrandId == id))
+            ModelState.AddModelError(nameof(input.Category), "Bu markanın serileri var; ürün türü değiştirilemez.");
         if (!Check(input) || !await SaveLogoAsync(input, logoFile)) return View(input);
 
         row.Name = input.Name.Trim();

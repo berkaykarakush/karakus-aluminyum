@@ -3,7 +3,8 @@
 @{
     var editing = Model.Id != 0;
     var label = ProductCategories.Label(Model.Category);
-    ViewData["Title"] = (editing ? "Sistemi düzenle: " : "Yeni sistem: ") + label;
+    ViewData["Title"] = (editing ? "Seriyi düzenle: " : "Yeni seri: ") + label;
+    var brands = (List<Brand>)ViewBag.Brands;
     var action = editing ? $"/yonetim/cizim/sistemler/duzenle/{Model.Id}" : "/yonetim/cizim/sistemler/ekle";
     var settings = (ProductSettings)ViewBag.Settings;
     var isWindow = ProductCategories.IsWindow(Model.Category);
@@ -19,7 +20,23 @@
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="Category" />
     <div asp-validation-summary="All"></div>
-    <label asp-for="Name">Sistem adı</label><input asp-for="Name" required />
+    <div class="admin-grid">
+      <div><label asp-for="BrandId">Marka</label>
+        <select asp-for="BrandId"><option value="">Markasız (genel sistem)</option>@foreach (var b in brands) { <option value="@b.Id" selected="@(b.Id == Model.BrandId)">@b.Name</option> }</select></div>
+      <div><label asp-for="Name">Seri adı</label><input asp-for="Name" required placeholder="Örn. Safir 76" /></div>
+      <div><label asp-for="SeriesKind">Seri tipi</label><input asp-for="SeriesKind" list="series-kinds" placeholder="Açılır pencere ve kapı" />
+        <datalist id="series-kinds"><option value="Açılır pencere ve kapı"></option><option value="Sürme"></option><option value="Kaldır-sür"></option><option value="Kapı"></option><option value="Cephe"></option></datalist></div>
+    </div>
+    <h2>Seri bilgileri</h2>
+    <p class="admin-hint">Üreticinin sitesinde veya kataloğunda yazdığı gibi girin. Bu alanlar bilgi içindir; çizim ve kesim aşağıdaki ölçülerle hesaplanır.</p>
+    <div class="admin-grid">
+      <div><label asp-for="DepthText">Profil genişliği</label><input asp-for="DepthText" placeholder="Örn. 76 mm" /></div>
+      <div><label asp-for="ChambersText">Odacık</label><input asp-for="ChambersText" placeholder="Örn. 5" /></div>
+      <div><label asp-for="GasketsText">Conta</label><input asp-for="GasketsText" placeholder="Örn. 3 (orta contalı)" /></div>
+      <div><label asp-for="GlassText">Cam kalınlıkları</label><input asp-for="GlassText" placeholder="Örn. 24, 30, 36, 44 mm" /></div>
+      <div><label asp-for="ThermalText">Isı geçirgenliği</label><input asp-for="ThermalText" placeholder="Örn. Uf 0,92 W/m²K" /></div>
+      <div><label asp-for="SourceUrl">Kaynak (üretici sayfası)</label><input asp-for="SourceUrl" type="url" placeholder="https://" />@if (!string.IsNullOrEmpty(Model.SourceUrl)) { <a class="admin-hint" href="@Model.SourceUrl" target="_blank" rel="noopener noreferrer">Sayfayı aç</a> }</div>
+    </div>
     <label asp-for="PriceCurrency">Fiyat para birimi</label>
     <select asp-for="PriceCurrency" style="max-width:220px"><option value="TRY">TRY (₺)</option><option value="EUR">EUR (€)</option><option value="USD">USD ($)</option></select>
     <p class="admin-hint">Üretici fiyat listesi döviz ise birim fiyatları o para biriminde girin; çizim ve teklif fiyatları güncel kurla TL'ye çevrilir (kurlar: Tanımlar › Fiyat listeleri).</p>
