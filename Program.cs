@@ -33,6 +33,7 @@ builder.Services.Configure<SiteSettings>(builder.Configuration.GetSection("SiteS
 builder.Services.AddScoped<SeoService>();
 builder.Services.AddScoped<LengthUnits>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<ModuleReportService>();
 builder.Services.AddScoped<KarakusAluminyum.Web.Services.Production.OrderService>();
 builder.Services.AddScoped<KarakusAluminyum.Web.Services.Production.ServiceDesk>();
 builder.Services.AddScoped<KarakusAluminyum.Web.Services.Production.MaterialPlanning>();

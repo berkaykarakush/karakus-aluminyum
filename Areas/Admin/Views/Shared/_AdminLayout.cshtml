@@ -44,11 +44,11 @@
     if (accountantOnly) groups.Clear();
     if (seesAccounting) groups.Insert(accountantOnly ? 0 : 1, ("accounting", "Ön muhasebe", new()
     {
-        ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0),
-        ("Satış ve alış", "", "", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Fatura yükle", "/yonetim/muhasebe/faturalar/yukle", "/muhasebe/faturalar/yukle", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
-        ("Nakit", "", "", 0), ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0),
-        ("Gider ve stok", "", "", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0),
-        ("Analiz", "", "", 0), ("Raporlar", "/yonetim/muhasebe/raporlar/kar-zarar", "/muhasebe/raporlar", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
+        ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("Hızlı kayıt", "/yonetim/muhasebe/hizli", "/muhasebe/hizli", 0),
+        ("Satış ve alış", "", "", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
+        ("Para", "", "", 0), ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0),
+        ("Personel ve stok", "", "", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),
+        ("Rapor", "", "", 0), ("Raporlar", "/yonetim/muhasebe/raporlar", "/muhasebe/raporlar", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
     }));
     if (accountantOnly) groups[0].Links.Insert(5, ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount));
     bool Matches(string match) => match.EndsWith('$') ? currentPath == "/yonetim" + match.TrimEnd('$') : currentPath == "/yonetim" + match || currentPath.StartsWith("/yonetim" + match + "/");
@@ -89,7 +89,7 @@
 <aside class="admin-sidebar" aria-label="Yönetim menüsü">
   <a class="admin-brand" href="/yonetim"><img src="/images/transparent.webp" alt="Karakuş Alüminyum" width="190" height="58"/></a>
   <a class="admin-nav-home @(currentPath == "/yonetim" ? "active" : "")" href="/yonetim">@AdminIcons.Svg("home")Ana Sayfa</a>
-  @if (!accountantOnly) { <a class="admin-nav-home @(Active("/raporlar") ? "active" : "")" href="/yonetim/raporlar">@AdminIcons.Svg("chart")Raporlar</a> }
+  <a class="admin-nav-home @(Active("/raporlar") ? "active" : "")" href="/yonetim/raporlar">@AdminIcons.Svg("chart")Raporlar</a>
   @foreach (var group in groups)
   {
     var open = group.Links.Any(l => Active(l.Match));

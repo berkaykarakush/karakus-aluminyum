@@ -1,0 +1,35 @@
+@{
+    ViewData["Title"] = "Ön muhasebe raporları";
+    var groups = new[]
+    {
+        ("Dönem sonucu", new[]
+        {
+            ("Kapsamlı rapor", "/yonetim/raporlar?aralik=buay#muhasebe", "Ay, yıl veya istediğiniz tarih aralığı: gelir, gider, kâr, nakit, KDV, en çok satış/alış yapılan cariler; önceki dönemle karşılaştırma ve CSV."),
+            ("Dönem raporu (ay / yıl sonu)", "/yonetim/muhasebe/raporlar/donem", "Muhasebeciye verilecek ay veya yıl sonu belgesi: satış, alış, gider, KDV ve kasa özetleri tek çıktıda."),
+            ("Kâr / zarar", "/yonetim/muhasebe/raporlar/kar-zarar", "Seçilen aralıkta gelir eksi alış, gider ve maaş; gider kategorileri dağılımı."),
+            ("Aylık maliyet", "/yonetim/muhasebe/raporlar/aylik-maliyet", "Ay ay sabit ve değişken giderler; kira, maaş gibi her ay tekrarlayan kalemler.")
+        }),
+        ("Alacak, borç ve nakit", new[]
+        {
+            ("Alacak yaşlandırma", "/yonetim/muhasebe/raporlar/yaslandirma", "Kim ne kadar zamandır borçlu: vadesi geçmemiş, 1-30, 31-60, 61-90 ve 90+ gün."),
+            ("Borç yaşlandırma", "/yonetim/muhasebe/raporlar/yaslandirma?tur=borc", "Tedarikçilere ödenecekler, vadeye göre gruplanmış."),
+            ("Nakit akışı", "/yonetim/muhasebe/raporlar/nakit-akisi", "Önümüzdeki haftalarda beklenen tahsilat ve ödemeler; kasada ne kalır."),
+            ("Cari ekstre", "/yonetim/muhasebe/cariler", "Bir müşteri veya tedarikçinin tüm fatura, tahsilat ve ödemeleri; yazdırılabilir.")
+        }),
+        ("Vergi ve liste raporları", new[]
+        {
+            ("KDV", "/yonetim/muhasebe/raporlar/kdv", "Ay ay hesaplanan ve indirilecek KDV, tevkifat; beyanname öncesi kontrol."),
+            ("Fatura raporu", "/yonetim/raporlar/modul/faturalar", "Dönemin faturaları, türe ve cariye göre dağılım; CSV ve yazdır."),
+            ("Gider raporu", "/yonetim/raporlar/modul/giderler", "Dönemin giderleri; kategori, ödeme şekli ve projeye göre."),
+            ("Kasa ve banka raporu", "/yonetim/raporlar/modul/kasa-banka", "Dönemin tüm hareketleri; giriş/çıkış türleri ve hesaba göre net.")
+        })
+    };
+}
+<div class="admin-actions"><h1>Ön muhasebe raporları</h1></div>
+<partial name="_ReportNav" />
+<p class="admin-muted">Her rapor ay, yıl veya özel tarih aralığıyla açılır; tamamı yazdırılabilir ve CSV / Excel olarak indirilebilir.</p>
+@foreach (var (title, items) in groups)
+{
+  <h2 class="ac-hub-title">@title</h2>
+  <div class="ac-tasks">@foreach (var (name, url, text) in items) { <a href="@url"><strong>@name</strong><span>@text</span></a> }</div>
+}

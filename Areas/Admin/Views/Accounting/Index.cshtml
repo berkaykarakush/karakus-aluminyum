@@ -34,6 +34,21 @@
   </details>
 </div>
 
+@* Ne nerede: sık yapılan işler sade dille; her biri doğru forma gider. *@
+<h2 class="ac-hub-title">Ne yapmak istiyorsunuz?</h2>
+<div class="ac-tasks">
+  <a class="is-primary" href="/yonetim/muhasebe/hizli?tur=gelen"><strong>Para aldım</strong><span>Müşteriden tahsilat, kapora</span></a>
+  <a class="is-primary" href="/yonetim/muhasebe/hizli?tur=gider"><strong>Masraf yaptım</strong><span>Yakıt, kira, fatura, malzeme</span></a>
+  <a class="is-primary" href="/yonetim/muhasebe/hizli?tur=giden"><strong>Para ödedim</strong><span>Tedarikçiye, ustaya ödeme</span></a>
+  <a href="/yonetim/muhasebe/faturalar/ekle?tur=Sale"><strong>Fatura kestim</strong><span>Satış faturası</span></a>
+  <a href="/yonetim/muhasebe/faturalar/yukle"><strong>Fatura geldi</strong><span>Alış faturasını yükle veya gir</span></a>
+  <a href="/yonetim/muhasebe/vadeli/ekle?tur=Employee"><strong>Maaş / hakediş yazacağım</strong><span>Personel ücreti, sonra öde</span></a>
+  <a href="/yonetim/muhasebe/cek-senet/ekle"><strong>Çek veya senet aldım / verdim</strong><span>Vadesinde tahsil veya ödeme</span></a>
+  <a href="/yonetim/muhasebe/kasa-banka/yeni?tur=virman"><strong>Hesaplar arası para aktardım</strong><span>Kasadan bankaya, bankadan kasaya</span></a>
+  <a href="/yonetim/muhasebe/cariler"><strong>Kimin borcu var?</strong><span>Cari bakiyeler ve ekstre</span></a>
+  <a href="/yonetim/muhasebe/raporlar"><strong>Rapor almak istiyorum</strong><span>Ay, yıl, tarih aralığı; KDV, kâr</span></a>
+</div>
+
 <div class="ac-kpis">
   <div class="report-kpi ac-kpi--info"><span class="report-kpi__label">Kasa ve banka</span><strong class="report-kpi__value">@M(Model.CashTotal)</strong><span class="report-kpi__change"><a href="/yonetim/muhasebe/kasa-banka">@Model.Accounts.Count hesap</a></span></div>
   <div class="report-kpi ac-kpi--in"><span class="report-kpi__label">Alacak (cariler)</span><strong class="report-kpi__value ac-in">@M(Model.Receivable)</strong><span class="report-kpi__change">@if (Model.Overdue > 0) { <a class="ac-warn" href="/yonetim/muhasebe/raporlar/yaslandirma">@M(Model.Overdue) vadesi geçti</a> } else { <a href="/yonetim/muhasebe/cariler?bakiye=borclu">Borçlu cariler</a> }</span></div>

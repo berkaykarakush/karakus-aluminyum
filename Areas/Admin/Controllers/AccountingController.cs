@@ -100,6 +100,10 @@ public sealed class AccountingController : Controller
     }
 
     // Ay sonu / yıl sonu raporu: teklif, satış, ön muhasebe ve cari durum tek belgede; yazdırılır veya PDF kaydedilir.
+    // Rapor merkezi: hangi raporun ne işe yaradığı tek sayfada; seçilen dönemin özeti merkezi rapordan gelir.
+    [HttpGet("raporlar")]
+    public IActionResult Reports() => View();
+
     [HttpGet("raporlar/donem")]
     public async Task<IActionResult> Period(string? tur, string? ay, int? yil, int? detay, [FromServices] PeriodReportService reports)
     {

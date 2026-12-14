@@ -1,0 +1,36 @@
+@model KarakusAluminyum.Web.Services.ReportRange
+@{
+    // Rapor tarih seçici: hazır aralıklar, belirli ay, belirli yıl ve özel aralık. Sayfanın diğer sorgu değerleri (filtreler) korunur.
+    var r = Model;
+    var path = Context.Request.Path.Value;
+    var keep = Context.Request.Query.Where(q => q.Key is not ("aralik" or "bas" or "bit" or "sayfa")).SelectMany(q => q.Value.Select(v => (q.Key, Value: v ?? ""))).ToList();
+    string Url(string query) => path + "?" + string.Join("&", keep.Select(k => $"{Uri.EscapeDataString(k.Key)}={Uri.EscapeDataString(k.Value)}").Append(query));
+    var presets = new[] { ("buay", "Bu ay"), ("gecenay", "Geçen ay"), ("buyil", "Bu yıl"), ("gecenyil", "Geçen yıl"), ("30", "Son 30 gün"), ("90", "Son 90 gün"), ("365", "Son 12 ay") };
+    var thisYear = KarakusAluminyum.Web.Services.Documents.PrintDates.Today.Year;
+    var anchor = ViewData["RangeAnchor"] as string;
+}
+<div class="report-filter" data-range-picker>
+  <nav aria-label="Tarih aralığı">
+    @foreach (var (key, text) in presets) { <a class="@(r.Key == key ? "is-active" : "")" href="@(Url($"aralik={key}") + anchor)">@text</a> }
+  </nav>
+  <form method="get" action="@path@anchor" class="report-filter__form">
+    @foreach (var (k, v) in keep) { <input type="hidden" name="@k" value="@v" /> }
+    <input type="hidden" name="aralik" value="ay" />
+    <label>Ay <input type="month" name="bas" value="@(r.Key is "ay" or "buay" or "gecenay" ? r.FromDate.ToString("yyyy-MM") : "")" max="@KarakusAluminyum.Web.Services.Documents.PrintDates.Today.ToString("yyyy-MM")" required /></label>
+    <button class="admin-btn admin-btn--secondary">Göster</button>
+  </form>
+  <form method="get" action="@path@anchor" class="report-filter__form">
+    @foreach (var (k, v) in keep) { <input type="hidden" name="@k" value="@v" /> }
+    <input type="hidden" name="aralik" value="yil" />
+    <label>Yıl <select name="bas" onchange="this.form.submit()"><option value="" disabled selected="@(r.Key is not ("yil" or "buyil" or "gecenyil"))">Seçin</option>@for (var y = thisYear; y >= thisYear - 6; y--) { <option value="@y" selected="@(r.Key is "yil" or "buyil" or "gecenyil" && r.FromDate.Year == y)">@y</option> }</select></label>
+    <noscript><button class="admin-btn admin-btn--secondary">Göster</button></noscript>
+  </form>
+  <form method="get" action="@path@anchor" class="report-filter__form">
+    @foreach (var (k, v) in keep) { <input type="hidden" name="@k" value="@v" /> }
+    <input type="hidden" name="aralik" value="ozel" />
+    <label>Başlangıç <input type="date" name="bas" value="@r.FromText" /></label>
+    <label>Bitiş <input type="date" name="bit" value="@r.ToText" /></label>
+    <button class="admin-btn admin-btn--secondary">Uygula</button>
+  </form>
+  <span class="report-filter__label">Dönem: <strong>@r.Label</strong></span>
+</div>

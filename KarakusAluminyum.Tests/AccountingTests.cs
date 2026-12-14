@@ -1051,7 +1051,8 @@ public sealed class AccountingFlowTests(PostgresFixture postgres)
 
         var page = WebUtility.HtmlDecode(await accountant.GetStringAsync("/yonetim/muhasebe"));
         Assert.Contains("Ön muhasebe", page);
-        foreach (var hidden in new[] { "Site ayarları", "Galeri", "/yonetim/raporlar", "/yonetim/ara" }) Assert.DoesNotContain(hidden, page);
+        foreach (var hidden in new[] { "Site ayarları", "Galeri", "/yonetim/ara" }) Assert.DoesNotContain(hidden, page);
+        Assert.Contains("href=\"/yonetim/raporlar\"", page); // kapsamlı raporun ön muhasebe bölümü
         foreach (var denied in new[] { "/yonetim/ayarlar", "/yonetim/kullanicilar", "/yonetim/galeri", "/yonetim/crm/teklifler" }) Assert.Equal(HttpStatusCode.Redirect, (await accountant.GetAsync(denied)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await accountant.GetAsync("/yonetim/crm/musteriler")).StatusCode);
 

@@ -5,23 +5,58 @@
     ViewData["Title"] = "Raporlar";
     var r = Model.Range;
     var s = Model.Sales; var p = Model.Production; var c = Model.Contact; var w = Model.Web;
-    var ranges = new[] { ("7", "Son 7 gün"), ("30", "Son 30 gün"), ("90", "Son 90 gün"), ("365", "Son 12 ay") };
-    string Csv(string section) => $"/yonetim/raporlar/csv?bolum={section}&aralik={r.Key}&bas={r.FromText}&bit={r.ToText}";
+    var business = (bool)ViewBag.Business;
+    var o = Model.Operations; var a = Model.Accounting; var cv = Model.Conversion;
+    string Csv(string section) => $"/yonetim/raporlar/csv?bolum={section}&{r.Query}";
     string Percent(decimal? value) => value is null ? "-" : "%" + value.Value.ToString("0.#", TurkishNumbers.Culture);
 }
-<div class="admin-page-heading"><div><h1>Raporlar</h1><div class="admin-muted">Veriler bu sitenin veritabanından gelir. Yüzdeler bir önceki eşit dönemle karşılaştırılır.</div></div>@if (User.IsInRole("Admin") || User.IsInRole("Accountant")) { <a class="admin-btn" href="/yonetim/muhasebe/raporlar/donem">Ay / yıl sonu raporu (yazdır, PDF)</a> }</div>
-<form class="report-filter" method="get" action="/yonetim/raporlar">
-  <nav aria-label="Tarih aralığı">
-    @foreach (var (key, text) in ranges) { <a class="@(r.Key == key ? "is-active" : "")" href="/yonetim/raporlar?aralik=@key">@text</a> }
-  </nav>
-  <input type="hidden" name="aralik" value="ozel" />
-  <label>Başlangıç <input type="date" name="bas" value="@r.FromText" /></label>
-  <label>Bitiş <input type="date" name="bit" value="@r.ToText" /></label>
-  <button class="admin-btn admin-btn--secondary">Uygula</button>
-</form>
+<div class="admin-page-heading"><div><h1>Raporlar</h1><div class="admin-muted">@r.Label · @r.FromDate.ToString("dd.MM.yyyy") - @r.ToDate.ToString("dd.MM.yyyy"). Veriler bu sitenin veritabanından gelir; yüzdeler bir önceki dönemle karşılaştırılır.</div></div>
+  <div class="admin-actions"><button type="button" class="admin-btn admin-btn--secondary" onclick="window.print()">Yazdır / PDF</button>@if (a is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/raporlar/donem">Ay / yıl sonu belgesi</a> }</div></div>
+<partial name="_RangePicker" model="r" />
 
-<nav class="report-sections" aria-label="Rapor bölümleri"><a href="#satis">Satış</a><a href="#donusum">Dönüşüm</a><a href="#uretim">Çizim ve cam</a><a href="#iletisim">İletişim</a><a href="#web">Web sitesi</a></nav>
+<nav class="report-sections" aria-label="Rapor bölümleri">@if (business) { <a href="#satis">Satış</a><a href="#donusum">Dönüşüm</a><a href="#operasyon">Sipariş ve servis</a><a href="#uretim">Çizim ve cam</a><a href="#iletisim">İletişim</a><a href="#web">Web sitesi</a> }@if (a is not null) { <a href="#muhasebe">Ön muhasebe</a> }</nav>
 
+@if (a is not null)
+{
+<section id="muhasebe" class="report-section">
+  <div class="report-section__head"><h2>Ön muhasebe</h2><a class="admin-btn admin-btn--secondary" href="@Csv("muhasebe")">CSV indir</a></div>
+  <div class="report-kpis">
+    <partial name="_Kpi" model='new KpiVm("Gelir (KDV hariç)", TurkishNumbers.Money(a.Revenue), a.Revenue, a.PreviousRevenue)' />
+    <partial name="_Kpi" model='new KpiVm("Maliyet ve gider", TurkishNumbers.Money(a.Costs), a.Costs, a.PreviousCosts)' />
+    <partial name="_Kpi" model='new KpiVm("Kâr / zarar", TurkishNumbers.Money(a.Profit), a.Profit, a.PreviousProfit)' />
+    <partial name="_Kpi" model='new KpiVm("Nakit giriş", TurkishNumbers.Money(a.CashIn), a.CashIn, a.PreviousCashIn)' />
+    <partial name="_Kpi" model='new KpiVm("Nakit çıkış", TurkishNumbers.Money(a.CashOut), a.CashOut, a.PreviousCashOut)' />
+    <partial name="_Kpi" model='new KpiVm("KDV farkı (hesaplanan - indirilecek)", TurkishNumbers.Money(a.SaleVat - a.PurchaseVat), a.SaleVat - a.PurchaseVat, null)' />
+    <partial name="_Kpi" model='new KpiVm("Alacak (bugün)", TurkishNumbers.Money(a.Receivable), a.Receivable, null)' />
+    <partial name="_Kpi" model='new KpiVm("Borç (bugün)", TurkishNumbers.Money(a.Payable), a.Payable, null)' />
+  </div>
+  <div class="admin-columns">
+    <div class="admin-panel"><h3>Gelir ve gider</h3><partial name="_TimeChart" model="a.Chart" /></div>
+    <div class="admin-panel"><h3>Nakit giriş ve çıkış</h3><partial name="_TimeChart" model="a.CashChart" /></div>
+  </div>
+  <div class="admin-columns">
+    <div class="admin-panel"><h3>Gelir-gider tablosu</h3>
+      <table class="admin-table report-ledger"><tbody>
+        <tr><td>Satışlar</td><td class="num">@TurkishNumbers.Money(a.Sales)</td></tr><tr><td>Satış iadeleri</td><td class="num">-@TurkishNumbers.Money(a.SaleReturns)</td></tr>
+        <tr><td><strong>Gelir</strong></td><td class="num"><strong>@TurkishNumbers.Money(a.Revenue)</strong></td></tr>
+        <tr><td>Alışlar</td><td class="num">@TurkishNumbers.Money(a.Purchases)</td></tr><tr><td>Alış iadeleri</td><td class="num">-@TurkishNumbers.Money(a.PurchaseReturns)</td></tr>
+        <tr><td>Giderler</td><td class="num">@TurkishNumbers.Money(a.Expenses)</td></tr><tr><td>Maaş ve avans</td><td class="num">@TurkishNumbers.Money(a.Salaries)</td></tr>
+        <tr><td><strong>Kâr / zarar</strong></td><td class="num"><strong>@TurkishNumbers.Money(a.Profit)</strong></td></tr>
+        <tr><td>Hesaplanan KDV (satış)</td><td class="num">@TurkishNumbers.Money(a.SaleVat)</td></tr><tr><td>İndirilecek KDV (alış ve gider)</td><td class="num">@TurkishNumbers.Money(a.PurchaseVat)</td></tr>
+      </tbody></table>
+      <p class="admin-muted">Onaylı faturalar ve iptal edilmemiş giderler; tutarlar KDV hariç TL. Alışlar dönem alışıdır, satılan malın maliyeti değildir.</p>
+    </div>
+    <div class="admin-panel"><h3>Gider kategorileri</h3><partial name="_BarList" model="a.ExpensesByCategory" /></div>
+    <div class="admin-panel"><h3>En çok satış yapılan cariler</h3><partial name="_BarList" model="a.TopCustomers" /></div>
+    <div class="admin-panel"><h3>En çok alış yapılan cariler</h3><partial name="_BarList" model="a.TopSuppliers" /></div>
+    <div class="admin-panel"><h3>Nakit hareket türleri</h3><partial name="_BarList" model="a.CashByKind" /></div>
+  </div>
+  <p class="admin-muted">Ayrıntılı ön muhasebe raporları: <a href="/yonetim/muhasebe/raporlar">Ön muhasebe › Raporlar</a> (KDV, yaşlandırma, nakit akışı, aylık maliyet, cari ekstre).</p>
+</section>
+}
+
+@if (business)
+{
 <section id="satis" class="report-section">
   <div class="report-section__head"><h2>Satış</h2><a class="admin-btn admin-btn--secondary" href="@Csv("satis")">CSV indir</a></div>
   <div class="report-kpis">
@@ -41,7 +76,6 @@
   </div>
 </section>
 
-@{ var cv = Model.Conversion; }
 <section id="donusum" class="report-section">
   <div class="report-section__head"><h2>Satış dönüşümü</h2><a class="admin-btn admin-btn--secondary" href="@Csv("donusum")">CSV indir</a></div>
   <div class="report-kpis">
@@ -62,6 +96,27 @@
   <div class="admin-columns">
     <div class="admin-panel"><h3>Kayıp nedenleri</h3><partial name="_BarList" model="cv.LostReasons" /></div>
     <div class="admin-panel"><h3>Tercih edilen rakipler</h3><partial name="_BarList" model="cv.Competitors" /></div>
+  </div>
+</section>
+
+<section id="operasyon" class="report-section">
+  <div class="report-section__head"><h2>Sipariş, keşif ve servis</h2><a class="admin-btn admin-btn--secondary" href="@Csv("operasyon")">CSV indir</a></div>
+  <div class="report-kpis">
+    <partial name="_Kpi" model='new KpiVm("Yeni sipariş", o!.NewOrders.ToString(), o.NewOrders, o.PreviousNewOrders)' />
+    <partial name="_Kpi" model='new KpiVm("Yeni sipariş tutarı", TurkishNumbers.Money(o.NewOrderValue), o.NewOrderValue, null)' />
+    <partial name="_Kpi" model='new KpiVm("Teslim edilen", o.Delivered.ToString(), o.Delivered, o.PreviousDelivered)' />
+    <partial name="_Kpi" model='new KpiVm("Geciken açık sipariş (bugün)", o.LateOpen.ToString(), o.LateOpen, null)' />
+    <partial name="_Kpi" model='new KpiVm("Keşif / yapılan", $"{o.Surveys} / {o.SurveysDone}", o.Surveys, null)' />
+    <partial name="_Kpi" model='new KpiVm("Servis talebi", o.ServiceRequests.ToString(), o.ServiceRequests, o.PreviousServiceRequests)' />
+    <partial name="_Kpi" model='new KpiVm("Tamamlanan servis", o.ServicesCompleted.ToString(), o.ServicesCompleted, null)' />
+    <partial name="_Kpi" model='new KpiVm("Ortalama servis süresi", o.AverageServiceDays is decimal d ? d.ToString("0.#", TurkishNumbers.Culture) + " gün" : "-", o.AverageServiceDays ?? 0, null)' />
+  </div>
+  <div class="admin-panel"><h3>Yeni ve teslim edilen siparişler</h3><partial name="_TimeChart" model="o.Chart" /></div>
+  <div class="admin-columns">
+    <div class="admin-panel"><h3>Duruma göre yeni siparişler</h3><partial name="_BarList" model="o.OrdersByStatus" /></div>
+    <div class="admin-panel"><h3>Konuya göre servis talepleri</h3><partial name="_BarList" model="o.ServicesByCategory" /></div>
+    <div class="admin-panel"><h3>Garantiye göre servis</h3><partial name="_BarList" model="o.ServicesByWarranty" /></div>
+    <div class="admin-panel"><h3>Keşfe gidene göre</h3><partial name="_BarList" model="o.SurveysBySurveyor" /></div>
   </div>
 </section>
 
@@ -109,4 +164,5 @@
     <div class="admin-panel"><h3>Kaynağa göre form gönderimi</h3><partial name="_BarList" model="w.LeadsBySource" /></div>
   </div>
 </section>
+}
 <script src="~/js/reports.js" asp-append-version="true"></script>
