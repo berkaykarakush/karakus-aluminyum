@@ -17,3 +17,6 @@ wwwroot/uploads/
 
 # Veritabanı ve görsel yedekleri
 backups/
+
+# Müşteri teklif PDF'leri yalnızca yerelde tutulur
+formats/*.pdf
