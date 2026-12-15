@@ -6,7 +6,7 @@
 }
 <div class="admin-page-heading"><div><div class="page-pretitle"><a href="@Model.Module.ListUrl">@Model.Module.Title</a> · <a href="/yonetim/raporlar">Raporlar</a></div><h1>@Model.Module.Title raporu</h1>
   <div class="admin-muted">@r.Label · @r.FromDate.ToString("dd.MM.yyyy") - @r.ToDate.ToString("dd.MM.yyyy") · @Model.Module.DateNote. Yüzdeler bir önceki dönemle karşılaştırılır.</div></div>
-  <div class="admin-actions"><button type="button" class="admin-btn admin-btn--secondary" onclick="window.print()">Yazdır / PDF</button><a class="admin-btn admin-btn--secondary" href="/yonetim/raporlar/modul/@Model.Module.Key/csv?@r.Query">CSV / Excel indir</a><a class="admin-btn admin-btn--secondary" href="@Model.Module.ListUrl">Listeye dön</a></div></div>
+  <div class="admin-actions"><button type="button" class="admin-btn admin-btn--secondary" data-print-item onclick="window.print()">Yazdır / PDF</button><a class="admin-btn admin-btn--secondary" href="/yonetim/raporlar/modul/@Model.Module.Key/csv?@r.Query">CSV / Excel indir</a><a class="admin-btn admin-btn--secondary" href="@Model.Module.ListUrl">Listeye dön</a></div></div>
 <partial name="_RangePicker" model="r" />
 
 <div class="report-kpis">@foreach (var k in Model.Kpis) { <partial name="_Kpi" model="k" /> }</div>

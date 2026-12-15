@@ -11,9 +11,9 @@
 <div class="admin-actions">
   <h1>Servis talepleri</h1>
   <a class="admin-btn" href="/yonetim/servis/ekle">Yeni servis talebi</a>
-  <a class="admin-btn admin-btn--secondary" href="/yonetim/servis/bos-form" target="_blank" rel="noopener">Boş servis formu</a>
-@await Component.InvokeAsync("ModuleSummary", new { module = "servis" })
+  <a class="admin-btn admin-btn--secondary" data-print-item href="/yonetim/servis/bos-form" target="_blank" rel="noopener">Boş servis formu</a>
 </div>
+@await Component.InvokeAsync("ModuleSummary", new { module = "servis" })
 <div class="ui-toolbar">
   <nav class="ui-segment" aria-label="Durum">
   <a class="@(status is null && !all ? "active" : "")" href="/yonetim/servis" title="Açık ve ziyareti planlanmış talepler">Bekleyen <b>@(counts.GetValueOrDefault(ServiceStatus.Open) + counts.GetValueOrDefault(ServiceStatus.Scheduled))</b></a>

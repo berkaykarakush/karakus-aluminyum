@@ -18,8 +18,8 @@
 .poz-sheet__side{display:flex;align-items:flex-start;gap:4mm;justify-content:flex-end}
 .poz-sheet__qr{display:flex;flex-direction:column;align-items:center;gap:.5mm;color:#555;font:7pt Arial,Helvetica,sans-serif;text-decoration:none}
 .poz-sheet__qr svg{display:block;width:17mm;height:17mm}
-.poz-sheet__brands{display:flex;flex-wrap:wrap;gap:3mm;justify-content:flex-end;align-items:center;max-width:60mm}
-.poz-sheet__brands img{display:block;max-height:10mm;max-width:45mm;object-fit:contain}
+.poz-sheet__brands{display:flex;flex-direction:column;gap:2mm;align-items:flex-end;justify-content:center;max-width:60mm}
+.poz-sheet__brands img{display:block;height:9mm;width:auto;max-width:50mm;object-fit:contain;object-position:right center}
 .poz-sheet__brands span{font-weight:700;font-size:12pt}
 .poz-totals{display:flex;flex-wrap:wrap;gap:2mm 8mm;margin-top:5mm;font:9pt Arial,Helvetica,sans-serif;break-inside:avoid}
 .poz-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:13px}

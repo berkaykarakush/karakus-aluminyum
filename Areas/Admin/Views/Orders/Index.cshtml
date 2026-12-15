@@ -17,8 +17,8 @@
   <a class="admin-btn" href="/yonetim/siparisler/ekle">+ Yeni sipariş</a>
   <a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/planlama">Üretim planı</a>
   <a class="admin-btn admin-btn--secondary" href="/yonetim/siparisler/montajcilar">Montajcılar</a>
-@await Component.InvokeAsync("ModuleSummary", new { module = "siparisler" })
 </div>
+@await Component.InvokeAsync("ModuleSummary", new { module = "siparisler" })
 <p class="admin-muted">Kabul edilen tekliften veya sözleşmeden "Sipariş oluştur" ile de açılır. Ercom'daki gibi Plan → Onay → Üretim → Sevkiyat → Teslim akışıyla takip edilir.</p>
 <nav class="or-tabs" aria-label="Sipariş durumu">
   <a class="@(current is null && !(bool)ViewBag.Late ? "is-active" : "")" href="/yonetim/siparisler">Açık <b>@open</b></a>

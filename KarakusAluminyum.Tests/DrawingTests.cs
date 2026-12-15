@@ -682,7 +682,7 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
     });
 
     [Fact]
-    public async Task Seed_CreatesEstimatedExamples_AndBrandsWithoutLogos()
+    public async Task Seed_CreatesEstimatedExamples_AndBrandLogosWhereFound()
     {
         var app = postgres.Shared;
         app.NewClient();
@@ -699,7 +699,8 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
         var brands = await app.WithDbAsync(db => db.Brands.AsNoTracking().ToListAsync());
         Assert.Equal(ProductCategories.Aluminum, Assert.Single(brands, b => b.Name == "Linea Rossa").Category);
         foreach (var name in new[] { "Winer", "Egepen", "Winsa" }) Assert.Equal(ProductCategories.Pvc, Assert.Single(brands, b => b.Name == name).Category);
-        foreach (var name in new[] { "Linea Rossa", "Winer", "Egepen", "Winsa" }) Assert.Null(Assert.Single(brands, b => b.Name == name).LogoPath);
+        foreach (var name in new[] { "Linea Rossa", "Winer", "Winsa" }) Assert.Null(Assert.Single(brands, b => b.Name == name).LogoPath); // logosu bulunamayan marka adıyla basılır
+        Assert.Equal("/images/brands/egepen.svg", Assert.Single(brands, b => b.Name == "Egepen").LogoPath);
     }
 
     [Fact]
@@ -1429,7 +1430,7 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
         var expected = DrawingMaterials.Build(designs);
         var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/detay/{designs[0].DrawingListId}"));
 
-        foreach (var text in new[] { "data-print=\"drawings\"", "data-print=\"materials\"", "data-print=\"all\"", "Çizimi yazdır", "Malzemeleri yazdır", "Hepsini yazdır", "profil ihtiyacı", "kesim planı" })
+        foreach (var text in new[] { "data-print=\"drawings\"", "data-print=\"materials\"", "data-print=\"all\"", ">Çizimler<", ">Malzemeler<", ">Çizimler ve malzemeler<", "profil ihtiyacı", "kesim planı" })
             Assert.Contains(text, html);
         var plans = Assert.Single(expected.Systems).Plans;
         Assert.Contains($"<strong>{plans.Sum(p => p.Bars.Count)}</strong>", html);
@@ -2109,6 +2110,38 @@ public sealed class BrandSeriesTests(PostgresFixture postgres)
     }
 
     private static string Tag() => "S" + Guid.NewGuid().ToString("N")[..8];
+
+    [Fact]
+    public async Task Logos_AreSetForKnownBrands_AndOthersShowTheirName()
+    {
+        var app = postgres.Shared;
+        var brands = await app.WithDbAsync(db => db.Brands.AsNoTracking().ToListAsync());
+        Assert.Equal("/images/brands/egepen.svg", brands.First(b => b.Name == "Egepen").LogoPath);
+        Assert.Equal("/images/brands/firatpen.png", brands.First(b => b.Name == "Fıratpen").LogoPath);
+        Assert.Null(brands.First(b => b.Name == "Winsa").LogoPath);
+        var root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "wwwroot");
+        foreach (var file in BrandLogos.Files.Values) Assert.True(File.Exists(Path.Combine(root, file.TrimStart('/'))), file);
+
+        var (client, _) = await AdminAsync(app);
+        var html = await client.GetStringAsync("/yonetim/markalar");
+        Assert.Contains("src=\"/images/brands/egepen.svg\"", html);
+        Assert.Contains(">Winsa<", WebUtility.HtmlDecode(html)); // logosu yok: adı yazar
+    }
+
+    [Fact]
+    public async Task Logos_DoNotOverwriteAnUploadedLogo()
+    {
+        var app = postgres.Shared;
+        var name = "Egepen";
+        await app.WithDbAsync(async db =>
+        {
+            await db.SiteSettingRecords.Where(x => x.Key == BrandLogos.MarkerKey).ExecuteDeleteAsync();
+            return await db.Brands.Where(x => x.Name == name).ExecuteUpdateAsync(x => x.SetProperty(b => b.LogoPath, "/uploads/images/kendi.png"));
+        });
+        await app.WithDbAsync(async db => { await BrandLogos.ApplyAsync(db); return 0; });
+        Assert.Equal("/uploads/images/kendi.png", await app.WithDbAsync(db => db.Brands.Where(x => x.Name == name).Select(x => x.LogoPath).FirstAsync()));
+        await app.WithDbAsync(db => db.Brands.Where(x => x.Name == name).ExecuteUpdateAsync(x => x.SetProperty(b => b.LogoPath, "/images/brands/egepen.svg")));
+    }
 
     [Fact]
     public async Task Catalog_SeedsEachBrandsSeries_FromManufacturerSites()

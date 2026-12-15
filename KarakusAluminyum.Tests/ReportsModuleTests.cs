@@ -223,4 +223,15 @@ public sealed class ReportsModuleTests(PostgresFixture postgres)
         Assert.Contains("Alacak yaşlandırma", hub);
         Assert.Contains("/yonetim/raporlar/modul/giderler", hub);
     }
+
+    [Fact]
+    public async Task PrintOutputs_AreMarked_SoTheyStayOutOfTheMoreMenu()
+    {
+        var client = await AdminAsync(postgres.Shared);
+        foreach (var url in new[] { "/yonetim/raporlar", "/yonetim/raporlar/modul/teklifler", "/yonetim/servis", "/yonetim/kesif" })
+            Assert.Contains("data-print-item", await client.GetStringAsync(url));
+        var layout = await client.GetStringAsync("/yonetim/servis");
+        Assert.Contains("id=\"print-icon-tpl\"", layout);
+        Assert.Contains("ui-print", layout);
+    }
 }
