@@ -130,6 +130,7 @@
   <footer class="admin-footer">© @KarakusAluminyum.Web.Models.SiteSettings.CopyrightYears Karakuş Alüminyum</footer>
 </section>
 </div>
+<template id="print-icon-tpl">@AdminIcons.Svg("print")</template>
 <script>
 document.querySelectorAll('input[type=file][data-image-preview]').forEach(function(input){input.addEventListener('change',function(){const target=document.getElementById(input.dataset.imagePreview);if(!target||!input.files||!input.files[0])return;const reader=new FileReader();reader.onload=e=>{target.src=e.target.result;target.hidden=false};reader.readAsDataURL(input.files[0]);});});
 // Menü: aynı anda tek bölüm açık kalır (akordeon); bulunulan sayfanın bölümü her zaman açıktır, son açılan bölüm hatırlanır.
@@ -158,9 +159,33 @@ document.querySelectorAll('input[type=file][data-image-preview]').forEach(functi
   // 2) Başlıkta çok düğme varsa ilk ana düğme kalır, diğerleri "Diğer" menüsüne girer.
   const bar=header&&(header.classList.contains('admin-actions')?header:header.querySelector(':scope > .admin-actions'));
   if(bar){
+    // Yazdırma: data-print-item işaretli çıktılar "Diğer" menüsüne girmez; başlığın sağında her zaman görünen
+    // yazıcı simgeli "Yazdır" düğmesinde toplanır. Tek çıktı varsa düğmenin kendisi, birden çoksa açılır liste olur.
+    const prints=Array.from(bar.querySelectorAll(':scope > [data-print-item]'));
+    if(prints.length){
+      const icon=document.getElementById('print-icon-tpl').innerHTML;
+      const date=bar.querySelector(':scope > .print-date');
+      const group=document.createElement('div');group.className='ui-print';
+      if(prints.length===1){
+        const b=prints[0];b.className='admin-btn ui-print__btn';
+        b.innerHTML=icon+'<span>Yazdır</span>'+(/yazd[ıi]r|pdf/i.test(b.textContent)?'':'<small>'+b.textContent.trim()+'</small>');
+        b.title=b.title||'Yazdır veya PDF olarak kaydet';
+        group.appendChild(b);
+      }else{
+        const menu=document.createElement('details');menu.className='ui-menu ui-print__menu';
+        menu.innerHTML='<summary class="admin-btn ui-print__btn">'+icon+'<span>Yazdır</span></summary><div class="ui-menu__list"><div class="ui-menu__head">Yazdır / PDF</div></div>';
+        const list=menu.lastChild;
+        prints.forEach(b=>{b.className='ui-menu__btn';b.innerHTML='<strong>'+b.innerHTML+'</strong>';list.appendChild(b);});
+        // Menüden seçilen çıktı yazdırma başlatınca menü kapanır.
+        list.addEventListener('click',()=>menu.removeAttribute('open'));
+        group.appendChild(menu);
+      }
+      if(date)group.prepend(date);
+      bar.appendChild(group);
+    }
     // Başlıkta tek ana (mavi) düğme olur; ikinci ve sonrakiler ikincil görünür.
-    Array.from(bar.querySelectorAll(':scope > a.admin-btn, :scope > button.admin-btn, :scope > form > .admin-btn')).filter(b=>!b.matches('.admin-btn--secondary,.admin-btn--danger,.admin-btn--success,.admin-btn--ghost')).slice(1).forEach(b=>b.classList.add('admin-btn--secondary'));
-    const items=Array.from(bar.children).filter(el=>el!==h1&&(el.matches('a.admin-btn,button.admin-btn')||(el.matches('form')&&el.querySelector('.admin-btn'))));
+    Array.from(bar.querySelectorAll(':scope > a.admin-btn, :scope > button.admin-btn, :scope > form > .admin-btn')).filter(b=>!b.matches('.ui-print__btn,.admin-btn--secondary,.admin-btn--danger,.admin-btn--success,.admin-btn--ghost')).slice(1).forEach(b=>b.classList.add('admin-btn--secondary'));
+    const items=Array.from(bar.children).filter(el=>el!==h1&&!el.matches('.ui-print')&&(el.matches('a.admin-btn,button.admin-btn')||(el.matches('form')&&el.querySelector('.admin-btn'))));
     if(items.length>=3){
       const isPrimary=el=>{const b=el.matches('.admin-btn')?el:el.querySelector('.admin-btn');return !b.classList.contains('admin-btn--secondary')&&!b.classList.contains('admin-btn--danger');};
       const keep=items.find(isPrimary)||items[0];

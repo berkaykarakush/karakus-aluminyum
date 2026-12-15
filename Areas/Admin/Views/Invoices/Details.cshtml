@@ -21,10 +21,10 @@
     <form method="post" action="/yonetim/muhasebe/faturalar/onayla/@Model.Id" onsubmit="return confirm('Fatura onaylansın mı?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--success">Onayla</button></form>
   }
   @if (Model.Status == InvoiceStatus.Approved && left > 0) { <a class="admin-btn" href="/yonetim/muhasebe/kasa-banka/yeni?tur=@mode&cari=@Model.CustomerId&fatura=@Model.Id">@(mode == "tahsilat" ? "Tahsilat al" : "Ödeme yap")</a> }
+  <a class="admin-btn admin-btn--secondary" data-print-item href="/yonetim/muhasebe/faturalar/yazdir/@Model.Id" target="_blank" rel="noopener">Fatura</a>
   <details class="ui-menu">
     <summary class="admin-btn admin-btn--secondary">Diğer</summary>
     <div class="ui-menu__list">
-      <a href="/yonetim/muhasebe/faturalar/yazdir/@Model.Id" target="_blank" rel="noopener"><strong>Yazdır</strong><span>Fatura önizlemesi</span></a>
       <a href="/yonetim/muhasebe/cariler/@Model.CustomerId"><strong>Cari ekstre</strong><span>@Model.Customer?.Name</span></a>
       @foreach (var f in files) { <a href="/yonetim/muhasebe/faturalar/yukle/dosya/@f.Key" target="_blank" rel="noopener"><strong>Asıl dosya</strong><span>@f.Value</span></a> }
       <hr />

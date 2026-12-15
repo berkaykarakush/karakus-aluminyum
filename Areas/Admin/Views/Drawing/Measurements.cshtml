@@ -18,7 +18,7 @@
   <h1>Ölçü listesi</h1>
   <a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/detay/@Model.Id">Çizimlere dön</a>
   <partial name="_PrintDate" model="new KarakusAluminyum.Web.Services.Documents.PrintDateVm(printed)" />
-  <button class="admin-btn" type="button" onclick="window.print()">Yazdır / PDF kaydet</button>
+  <button class="admin-btn" type="button" data-print-item onclick="window.print()">Yazdır / PDF</button>
 </div>
 <style>@@page{size:A4;margin:10mm}</style>
 <div class="wd-sheet">

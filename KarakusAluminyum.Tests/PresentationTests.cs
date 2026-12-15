@@ -150,7 +150,7 @@ public sealed class PresentationTests(PostgresFixture postgres)
         Assert.Contains("Cephe işleri", withDeck);
         Assert.True(withDeck.IndexOf("class=\"pres-slide pres-cover\"", StringComparison.Ordinal) < withDeck.IndexOf("<table class=\"doc-sheet\"", StringComparison.Ordinal));
 
-        Assert.Contains("Sunumla PDF", await client.GetStringAsync($"/yonetim/crm/teklifler/detay/{id}"));
+        Assert.Contains("Kurumsal sunumla teklif", await client.GetStringAsync($"/yonetim/crm/teklifler/detay/{id}"));
     }
 
     [Fact]

@@ -11,7 +11,7 @@
     string Percent(decimal? value) => value is null ? "-" : "%" + value.Value.ToString("0.#", TurkishNumbers.Culture);
 }
 <div class="admin-page-heading"><div><h1>Raporlar</h1><div class="admin-muted">@r.Label · @r.FromDate.ToString("dd.MM.yyyy") - @r.ToDate.ToString("dd.MM.yyyy"). Veriler bu sitenin veritabanından gelir; yüzdeler bir önceki dönemle karşılaştırılır.</div></div>
-  <div class="admin-actions"><button type="button" class="admin-btn admin-btn--secondary" onclick="window.print()">Yazdır / PDF</button>@if (a is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/raporlar/donem">Ay / yıl sonu belgesi</a> }</div></div>
+  <div class="admin-actions"><button type="button" class="admin-btn admin-btn--secondary" data-print-item onclick="window.print()">Yazdır / PDF</button>@if (a is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/raporlar/donem">Ay / yıl sonu belgesi</a> }</div></div>
 <partial name="_RangePicker" model="r" />
 
 <nav class="report-sections" aria-label="Rapor bölümleri">@if (business) { <a href="#satis">Satış</a><a href="#donusum">Dönüşüm</a><a href="#operasyon">Sipariş ve servis</a><a href="#uretim">Çizim ve cam</a><a href="#iletisim">İletişim</a><a href="#web">Web sitesi</a> }@if (a is not null) { <a href="#muhasebe">Ön muhasebe</a> }</nav>

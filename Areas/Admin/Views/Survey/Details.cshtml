@@ -30,7 +30,7 @@
   <span class="admin-muted">@SurveyLabels.Label(Model.Status)</span>
   <a class="admin-btn admin-btn--secondary" href="/yonetim/kesif">Keşifler</a>
   <a class="admin-btn" href="/yonetim/kesif/duzenle/@Model.Id">Düzenle</a>
-  <a class="admin-btn admin-btn--secondary" href="/yonetim/kesif/yazdir/@Model.Id" target="_blank" rel="noopener">Keşif formu</a>
+  <a class="admin-btn admin-btn--secondary" data-print-item href="/yonetim/kesif/yazdir/@Model.Id" target="_blank" rel="noopener">Keşif formu</a>
   @if (phone is not null) { <a class="admin-btn admin-btn--secondary" href="tel:+@phone">Ara</a> }
   @if (!string.IsNullOrWhiteSpace(Model.Address)) { <a class="admin-btn admin-btn--secondary" href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(Model.Address)" target="_blank" rel="noopener noreferrer">Yol tarifi</a> }
 </div>

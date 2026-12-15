@@ -395,3 +395,13 @@ form.ui-stackform>select,form.ui-stackform>input{flex:1 1 100%!important;max-wid
   .admin-alerts .ui-menu__list{position:fixed;top:56px;left:12px;right:12px;min-width:0}
 }
 .admin-table.report-ledger{min-width:0;width:100%}
+/* Yazdır: başlığın sağında her zaman görünen yazıcı simgeli düğme (tek çıktı) veya açılır liste (birden çok çıktı) */
+.ui-print{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.ui-print .print-date{margin:0}
+.ui-print__btn{display:inline-flex!important;align-items:center;gap:6px;background:#fff!important;color:var(--ink)!important;border:1px solid var(--primary)!important;box-shadow:0 0 0 1px var(--primary) inset}
+.ui-print__btn:hover{background:var(--primary-lt)!important}
+.ui-print__btn .ui-icon{width:18px;height:18px;color:var(--primary)}
+.ui-print__btn small{font-weight:500;color:var(--muted)}
+.ui-print__menu>summary::after{content:"";width:6px;height:6px;margin-left:2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.ui-print__menu .ui-menu__list{right:0;left:auto;min-width:220px}
+@media print{.ui-print{display:none!important}}
