@@ -15,26 +15,30 @@
   <a class="admin-btn admin-btn--secondary" href="/yonetim/camlar">Cam listeleri</a>
   <a class="admin-btn" href="/yonetim/camlar/duzenle/@Model.Id">Düzenle</a>
   <partial name="~/Areas/Admin/Views/Shared/_PrintDate.cshtml" model="new KarakusAluminyum.Web.Services.Documents.PrintDateVm(printed)" />
-  <button class="admin-btn" type="button" data-print-item onclick="window.print()">Yazdır / PDF</button>
+  @* Fiyatsız çıktı camcıya sipariş içindir; çizimsiz çıktı yalnızca tabloyu basar. *@
+  <button class="admin-btn" type="button" data-print-item data-print-default data-print-parts="prices drawings" data-print-title="@Model.Name - Cam listesi">Fiyatlı, çizimli</button>
+  <button class="admin-btn" type="button" data-print-item data-print-parts="prices" data-print-title="@Model.Name - Cam listesi">Fiyatlı, çizimsiz</button>
+  <button class="admin-btn" type="button" data-print-item data-print-parts="drawings" data-print-title="@Model.Name - Cam siparişi">Fiyatsız, çizimli (camcıya)</button>
+  <button class="admin-btn" type="button" data-print-item data-print-parts="" data-print-title="@Model.Name - Cam siparişi">Fiyatsız, çizimsiz (camcıya)</button>
 </div>
 <div class="wd-sheet">
   <div class="admin-panel">
     <h2>@Model.Name</h2>
     <p class="admin-muted">@Model.Customer?.Name@(Model.Customer is null ? "" : " · ")Tarih: @printed.ToString("dd.MM.yyyy")</p>
     <table class="admin-table wd-table">
-      <thead><tr><th>Poz</th><th>Cam tipi</th><th>G × Y (@Units.Code)</th><th>Adet</th><th>m²</th><th>Tutar</th><th>Not</th></tr></thead>
+      <thead><tr><th>Poz</th><th>Cam tipi</th><th>G × Y (@Units.Code)</th><th>Adet</th><th>m²</th><th data-part="prices">Tutar</th><th>Not</th></tr></thead>
       <tbody>
       @foreach (var i in Model.Items)
       {
-        <tr><td>@i.Position</td><td>@i.GlassType?.Name @(i.Shaped ? "(şablon)" : "")</td><td>@Units.Size(i.WidthMm, i.HeightMm)</td><td>@i.Quantity</td><td>@GlassListsController.RowArea(i).ToString("N3", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture)</td><td>@GlassListsController.RowPrice(i).ToString("N2", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture) ₺</td><td>@i.Note</td></tr>
+        <tr><td>@i.Position</td><td>@i.GlassType?.Name @(i.Shaped ? "(şablon)" : "")</td><td>@Units.Size(i.WidthMm, i.HeightMm)</td><td>@i.Quantity</td><td>@GlassListsController.RowArea(i).ToString("N3", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture)</td><td data-part="prices">@GlassListsController.RowPrice(i).ToString("N2", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture) ₺</td><td>@i.Note</td></tr>
       }
       </tbody>
-      <tfoot><tr><td colspan="3"><strong>Toplam</strong></td><td><strong>@Model.Items.Sum(i => i.Quantity)</strong></td><td><strong>@Model.Items.Sum(GlassListsController.RowArea).ToString("N3", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture)</strong></td><td><strong>@GlassListsController.ListTotal(Model).ToString("N2", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture) ₺</strong></td><td></td></tr></tfoot>
+      <tfoot><tr><td colspan="3"><strong>Toplam</strong></td><td><strong>@Model.Items.Sum(i => i.Quantity)</strong></td><td><strong>@Model.Items.Sum(GlassListsController.RowArea).ToString("N3", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture)</strong></td><td data-part="prices"><strong>@GlassListsController.ListTotal(Model).ToString("N2", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture) ₺</strong></td><td></td></tr></tfoot>
     </table>
-    @if (Model.Items.Any(i => i.GlassType?.PricePerM2 == 0)) { <p class="wd-warnings" style="list-style:none">Bazı cam tiplerinin fiyatı girilmemiş.</p> }
+    @if (Model.Items.Any(i => i.GlassType?.PricePerM2 == 0)) { <p data-part="prices" class="wd-warnings" style="list-style:none">Bazı cam tiplerinin fiyatı girilmemiş.</p> }
     @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="u-pre">@Model.Notes</p> }
   </div>
-  <div class="admin-panel">
+  <div class="admin-panel" data-part="drawings">
     <h2>Cam çizimleri</h2>
     <div class="gl-drawings">
       @foreach (var i in Model.Items)
@@ -56,7 +60,7 @@
   </div>
   @if (plans is not null)
   {
-  <div class="admin-panel">
+  <div class="admin-panel" data-part="drawings">
     <h2>Plaka yerleşimi</h2>
     <p class="admin-muted">Kesim için tahmini yerleşimdir; camcının optimizasyonu daha iyi sonuç verebilir. Şablonlu camlar dikdörtgen olarak hesaplanır.</p>
     @foreach (var (type, plan) in plans)

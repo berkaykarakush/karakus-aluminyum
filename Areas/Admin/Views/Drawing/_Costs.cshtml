@@ -1,0 +1,25 @@
+@model KarakusAluminyum.Web.Services.Drawing.MaterialList
+@using KarakusAluminyum.Web.Services.Documents
+@* Maliyet listesi: malzeme ve montaj çıktılarından ayrıdır, yalnızca "Maliyet" ile basılır. *@
+@if (Model.Calculated.Count == 0)
+{
+  <div class="admin-panel"><p class="admin-muted">Maliyet hesaplanamadı. Maliyet seri (profil sistemi) seçilmiş pozlardan çıkar.</p></div>
+}
+else
+{
+  string Money(decimal value) => value.ToString("N2", TurkishNumbers.Culture) + " ₺";
+  <div class="admin-panel">
+    <h3>Maliyet (camlar hariç)</h3>
+    <table class="admin-table wd-table">
+      <tbody>
+        <tr><td>Profil</td><td>@Money(Model.Cost.Profile)</td></tr>
+        @if (Model.Cost.Panel > 0) { <tr><td>Panel</td><td>@Money(Model.Cost.Panel)</td></tr> }
+        <tr><td>Donanım</td><td>@Money(Model.Cost.Hardware)</td></tr>
+        <tr><td>İşçilik</td><td>@Money(Model.Cost.Labor)</td></tr>
+        <tr><td>Toplam maliyet</td><td>@Money(Model.Cost.Cost)</td></tr>
+        <tr><td><strong>Toplam satış</strong></td><td><strong>@Money(Model.Cost.Price)</strong></td></tr>
+      </tbody>
+    </table>
+    @if (Model.WithoutSystem.Count + Model.Invalid.Count > 0) { <p class="admin-muted">Sistemsiz ve hesaplanamayan çizimler toplama dahil değildir.</p> }
+  </div>
+}

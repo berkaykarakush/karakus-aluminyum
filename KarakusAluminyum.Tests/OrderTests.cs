@@ -208,6 +208,10 @@ public sealed class OrderTests(PostgresFixture postgres)
         Assert.Contains("İŞ EMRİ", work);
         Assert.Contains("Poz : 1 / Ad : 3 - Salon", work);
         Assert.DoesNotContain("TL", work); // fiyat yok
+        // Çizimli ve çizimsiz basılır; çizimsizde pozlar tablo olur.
+        Assert.Contains("data-print-parts=\"drawings\">Çizimli yazdır", work);
+        Assert.Contains("data-print-parts=\"\">Çizimsiz yazdır", work);
+        Assert.Contains("data-part=\"!drawings\"", work);
 
         var handover = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/siparisler/teslim-tutanagi/{order.Id}"));
         Assert.Contains("TESLİM TUTANAĞI", handover);

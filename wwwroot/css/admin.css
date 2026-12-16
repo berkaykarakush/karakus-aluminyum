@@ -405,3 +405,7 @@ form.ui-stackform>select,form.ui-stackform>input{flex:1 1 100%!important;max-wid
 .ui-print__menu>summary::after{content:"";width:6px;height:6px;margin-left:2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
 .ui-print__menu .ui-menu__list{right:0;left:auto;min-width:220px}
 @media print{.ui-print{display:none!important}}
+/* Bölüm seçerek yazdırma (print-parts.js): seçilmeyen bölüm basılmaz; "!" ile başlayan bölüm yalnızca baskıdadır. */
+@media screen{[data-part^="!"]{display:none!important}}
+@media print{.print-skip{display:none!important}}
+.doc-toolbar [data-print-parts]+[data-print-parts]{margin-left:6px}
