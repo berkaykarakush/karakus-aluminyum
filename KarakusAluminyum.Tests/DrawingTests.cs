@@ -644,14 +644,22 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
         Assert.Contains($"/yonetim/cizim/olcu-listesi/{id}", await client.GetStringAsync($"/yonetim/cizim/detay/{id}"));
         var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/olcu-listesi/{id}"));
 
-        Assert.Contains("window.print()", html);
         Assert.Contains("3 çizim · 6 adet", html);
         Assert.Contains("1500 × 1200", html);
         Assert.Contains("Kemer yüksekliği 200 mm", html);
         Assert.True(html.IndexOf("Salon", StringComparison.Ordinal) < html.IndexOf("Mutfak", StringComparison.Ordinal));
         Assert.True(html.IndexOf("Mutfak", StringComparison.Ordinal) < html.IndexOf("Banyo", StringComparison.Ordinal));
-        Assert.DoesNotContain("data-drawing", html);
         Assert.DoesNotContain("Liste notu burada", html);
+        // Montaj listesi: çizimli/çizimsiz basılır, fiyat ve maliyet yazmaz.
+        Assert.Contains("data-print-default data-print-parts=\"\"", html);
+        Assert.Contains("data-print-parts=\"drawings\"", html);
+        Assert.Contains("data-part=\"drawings\"", html);
+        Assert.Contains("data-poz=", html);
+        Assert.Contains("<th>Not</th>", html);
+        var start = html.IndexOf("class=\"wd-sheet\"", StringComparison.Ordinal);
+        var sheet = html[start..html.IndexOf("</table>", start, StringComparison.Ordinal)];
+        Assert.DoesNotContain("₺", sheet);
+        Assert.DoesNotContain("Maliyet", sheet);
     }
 
     [Fact]
@@ -765,6 +773,10 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
         Assert.Contains("Poz : 1 / Ad : 2 - ", page);
         Assert.Contains("Malzeme listesi", page);
         Assert.Contains("Maliyet (camlar hariç)", page);
+        Assert.Contains("data-print-parts=\"costs\"", page);
+        // Malzeme çıktısında fiyat yoktur; maliyet ayrı bölümdedir.
+        var materialsHtml = page[page.IndexOf("class=\"wd-materials\"", StringComparison.Ordinal)..page.IndexOf("class=\"wd-costs\"", StringComparison.Ordinal)];
+        Assert.DoesNotContain("₺", materialsHtml);
         Assert.Contains(name, WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/cizim")));
 
         var designId = await DrawingLists.DesignIdAsync(app, name);
@@ -1049,6 +1061,9 @@ public sealed class GlassListTests(PostgresFixture postgres)
         Assert.Contains("P1", html);
         Assert.Contains("1000 × 1000", html); // ölçüler hep mm
         Assert.Contains("Plaka yerleşimi", html);
+        // Fiyatlı/fiyatsız ve çizimli/çizimsiz basılır; fiyatsız çıktı camcıya gider.
+        foreach (var parts in new[] { "prices drawings", "prices", "drawings", "" }) Assert.Contains($"data-print-parts=\"{parts}\"", html);
+        Assert.Contains("<th data-part=\"prices\">Tutar</th>", html);
         // 3 m² + 2 m² = 5 m² x 500 = 2500; 1 m² x 1000 = 1000; toplam 3500
         var list = await app.WithDbAsync(db => db.GlassLists.AsNoTracking().Include(g => g.Items).ThenInclude(i => i.GlassType).SingleAsync(g => g.Id == id));
         Assert.Equal(3, list.Items.Count);
@@ -1430,7 +1445,7 @@ public sealed class ProductionDetailsTests(PostgresFixture postgres)
         var expected = DrawingMaterials.Build(designs);
         var html = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/detay/{designs[0].DrawingListId}"));
 
-        foreach (var text in new[] { "data-print=\"drawings\"", "data-print=\"materials\"", "data-print=\"all\"", ">Çizimler<", ">Malzemeler<", ">Çizimler ve malzemeler<", "profil ihtiyacı", "kesim planı" })
+        foreach (var text in new[] { "data-print-parts=\"drawings\"", "data-print-parts=\"materials\"", "data-print-parts=\"cutplan\"", "data-print-parts=\"drawings materials cutplan\"", "data-print-parts=\"costs\"", ">Çizimler<", ">Malzemeler<", ">Kesim planı<", ">Çizimler ve malzemeler<", ">Maliyet<", "profil ihtiyacı", "kesim planı" })
             Assert.Contains(text, html);
         var plans = Assert.Single(expected.Systems).Plans;
         Assert.Contains($"<strong>{plans.Sum(p => p.Bars.Count)}</strong>", html);

@@ -450,6 +450,10 @@ public sealed class ContractTests(PostgresFixture postgres)
         Assert.Contains("Toplam alan: 9.90 m²", html.Replace(",", "."));
         Assert.Contains("Ünite adedi: 2", html);
         Assert.Contains("data-poz=", html);
+        // Sözleşme çizimli veya çizimsiz basılır: çizimler data-part="drawings" bölümündedir.
+        Assert.Contains("data-print-parts=\"drawings\">Çizimli yazdır", html);
+        Assert.Contains("data-print-parts=\"\">Çizimsiz yazdır", html);
+        Assert.Contains("<div data-part=\"drawings\">", html);
         Assert.Contains("data-width-mm=\"160\"", html);
     }
 

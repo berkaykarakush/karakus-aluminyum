@@ -109,15 +109,15 @@ table.wd-page{display:table;border-collapse:separate}
   .wd-page-notes{max-width:none;margin:0;padding:0;border:0;break-before:page}
 }
 .wd-measure-table tr,.wd-materials tr{break-inside:avoid}
-.wd-materials{max-width:1000px}
+.wd-materials,.wd-costs{max-width:1000px}
 .wd-materials__head{margin:0 0 12px}
 .wd-materials__head h2{margin:0}
 .wd-bar span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{
-  .wd-materials{display:none;max-width:none}
-  html[data-print-mode=materials] .wd-page,html[data-print-mode=materials] .wd-page-notes{display:none}
-  html[data-print-mode=materials] .wd-materials,html[data-print-mode=all] .wd-materials{display:block}
-  html[data-print-mode=all] .wd-materials{break-before:page}
+  .wd-materials,.wd-costs{max-width:none}
+  .wd-materials,.wd-costs{break-before:page}
   .wd-materials .wd-cutplan{break-inside:auto}
   .wd-bar{break-before:avoid;break-inside:avoid}
 }
+/* Montaj listesi: çizim sütunu yalnızca "Çizimli" yazdırılınca basılır (print-parts.js). */
+.wd-measure-table td.ml-draw svg{display:block;width:auto;height:auto;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}

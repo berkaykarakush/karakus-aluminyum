@@ -1,8 +1,13 @@
 @model KarakusAluminyum.Web.Models.Drawing.DrawingList
 @using KarakusAluminyum.Web.Models.Drawing
+@using KarakusAluminyum.Web.Services.Drawing
+@using System.Text.Json
 @{
-    ViewData["Title"] = Model.Name + " ölçü listesi";
-    var items = Model.Items.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToList();
+    // Montaj (ölçü) listesi: yalnızca ürün adı, ölçü, adet ve not yazar; fiyat ve maliyet bu çıktıda hiç yoktur.
+    // Çizimli ve çizimsiz basılabilir: ekranda çizimler görünür, çizimsiz baskıda çizim sütunu basılmaz.
+    ViewData["Title"] = Model.Name + " montaj listesi";
+    var pozlar = PozSheet.Build(Model.Items.OrderBy(x => x.SortOrder).ThenBy(x => x.Id));
+    var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
     // Kemerli ve eğimli çizimlerde dış ölçü tek başına yetmez; şekle ait ölçü de yazılır.
     string? ShapeNote(WindowDesign item) => item.Shape switch
     {
@@ -14,33 +19,38 @@
     var printed = KarakusAluminyum.Web.Services.Documents.PrintDates.From(Context.Request);
 }
 <link rel="stylesheet" href="~/css/window-designer.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/poz-list.css" asp-append-version="true" />
 <div class="admin-actions wd-noprint">
-  <h1>Ölçü listesi</h1>
+  <h1>Montaj listesi</h1>
   <a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/detay/@Model.Id">Çizimlere dön</a>
   <partial name="_PrintDate" model="new KarakusAluminyum.Web.Services.Documents.PrintDateVm(printed)" />
-  <button class="admin-btn" type="button" data-print-item onclick="window.print()">Yazdır / PDF</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-default data-print-parts="" data-print-title="@Model.Name - Montaj listesi">Çizimsiz</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="drawings" data-print-title="@Model.Name - Montaj listesi (çizimli)">Çizimli</button>
 </div>
 <style>@@page{size:A4;margin:10mm}</style>
 <div class="wd-sheet">
   <div class="admin-panel">
     <h2>@Model.Name</h2>
-    <p class="admin-muted">@(Model.Customer is null ? "" : Model.Customer.Name + " · ")@items.Count çizim · @items.Sum(x => x.Quantity) adet@(ViewBag.Surveyors is string surveyors ? " · Ölçüyü alan: " + surveyors : "") · Tarih: @printed.ToString("dd.MM.yyyy")</p>
-    <table class="admin-table wd-table wd-measure-table">
-      <thead><tr><th>Sıra</th><th>Çizim</th><th>Ürün</th><th>G × Y (@Units.Code)</th><th>Adet</th></tr></thead>
+    <p class="admin-muted">@(Model.Customer is null ? "" : Model.Customer.Name + " · ")@pozlar.Count çizim · @pozlar.Sum(x => x.Design.Quantity) adet@(ViewBag.Surveyors is string surveyors ? " · Ölçüyü alan: " + surveyors : "") · Tarih: @printed.ToString("dd.MM.yyyy")</p>
+    <table class="admin-table wd-table wd-measure-table" data-poz-list data-width-mm="100">
+      <thead><tr><th>Sıra</th><th class="ml-draw" data-part="drawings">Çizim</th><th>Ürün</th><th>G × Y (@Units.Code)</th><th>Adet</th><th>Not</th></tr></thead>
       <tbody>
-      @for (var i = 0; i < items.Count; i++)
+      @foreach (var poz in pozlar)
       {
-        var item = items[i];
-        var note = ShapeNote(item);
+        var item = poz.Design;
+        var shape = ShapeNote(item);
         <tr>
-          <td>@(i + 1)</td>
-          <td>@item.Name</td>
-          <td>@ProductCategories.Label(item.Category)</td>
-          <td>@Units.Size(item.WidthMm, item.HeightMm)@if (note is not null) { <div class="admin-muted">@note</div> }</td>
+          <td>@poz.Position</td>
+          <td class="ml-draw" data-part="drawings"><svg data-poz="@JsonSerializer.Serialize(poz.Drawing, json)" role="img" aria-label="@item.Name çizimi"></svg></td>
+          <td>@item.Name<div class="admin-muted">@ProductCategories.Label(item.Category)</div></td>
+          <td>@Units.Size(item.WidthMm, item.HeightMm)@if (shape is not null) { <div class="admin-muted">@shape</div> }</td>
           <td>@item.Quantity</td>
+          <td class="u-pre">@item.Notes</td>
         </tr>
       }
       </tbody>
     </table>
   </div>
 </div>
+<script src="~/js/window-drawing.js" asp-append-version="true"></script>
+<script src="~/js/poz-list.js" asp-append-version="true"></script>

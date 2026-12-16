@@ -124,7 +124,8 @@ public sealed class DrawingController : Controller
     [HttpGet("olcu-listesi/{id:int}")]
     public async Task<IActionResult> Measurements(int id)
     {
-        var list = await _db.DrawingLists.AsNoTracking().Include(x => x.Customer).Include(x => x.Items).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
+        var list = await _db.DrawingLists.AsNoTracking().Include(x => x.Customer).Include(x => x.Items).ThenInclude(x => x.Brand)
+            .Include(x => x.Items).ThenInclude(x => x.ProfileSystem).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id);
         if (list is null) return NotFound();
         ViewBag.Surveyors = await DocumentPeople.SurveyorsAsync(_db, id, Array.Empty<int>());
         return View(list);

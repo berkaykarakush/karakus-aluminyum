@@ -21,11 +21,14 @@
   <a class="admin-btn admin-btn--secondary" href="/yonetim/cizim">Çizim listeleri</a>
   <a class="admin-btn" href="/yonetim/cizim/duzenle/@Model.Id">Pozları düzenle</a>
   @if (withSystem.Count > 0) { <a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/optimizasyon?@string.Join("&", withSystem.Select(x => $"ids={x.Id}"))">Birlikte optimize et</a> }
-  <a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/olcu-listesi/@Model.Id">Ölçü listesi</a>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/olcu-listesi/@Model.Id">Montaj listesi</a>
   <partial name="_PrintDate" model='new KarakusAluminyum.Web.Services.Documents.PrintDateVm(head.Date, head.LastChanged, "Son değişiklik")' />
-  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print="drawings" data-print-title="@Model.Name - Çizimler">Çizimler</button>
-  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print="materials" data-print-title="@Model.Name - Malzemeler">Malzemeler</button>
-  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print="all" data-print-title="@Model.Name - Çizimler ve malzemeler">Çizimler ve malzemeler</button>
+  @* Yazdır menüsü: her seçenek yalnızca kendi bölümlerini basar. Maliyet hiçbir başka çıktıya girmez; Ctrl+P yalnızca çizimleri basar. *@
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-default data-print-parts="drawings" data-print-title="@Model.Name - Çizimler">Çizimler</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="materials" data-print-title="@Model.Name - Malzemeler">Malzemeler</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="cutplan" data-print-title="@Model.Name - Kesim planı">Kesim planı</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="drawings materials cutplan" data-print-title="@Model.Name - Çizimler ve malzemeler">Çizimler ve malzemeler</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="costs" data-print-title="@Model.Name - Maliyet">Maliyet</button>
 </div>
 <div class="admin-panel wd-noprint poz-options" aria-label="Çizim görünümü">
   <label><input type="checkbox" data-poz-option="inner" /> Ara ölçüler</label>
@@ -38,7 +41,7 @@
 <style>@@page{size:A4;margin:10mm}</style>
 <div class="poz-print-foot"><partial name="_BrandFoot" /></div>
 <div class="wd-sheet wd-pages">
-  <table class="poz-sheet wd-page">
+  <table class="poz-sheet wd-page" data-part="drawings">
     <thead><tr><td>
       <partial name="_PozSheetHead" model="head" />
     </td></tr></thead>
@@ -54,7 +57,7 @@
   </table>
   @if (!string.IsNullOrWhiteSpace(Model.Notes) || itemNotes.Count > 0)
   {
-    <section class="wd-page-notes">
+    <section class="wd-page-notes" data-part="drawings">
       <h2>Notlar</h2>
       @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="u-pre">@Model.Notes</p> }
       @foreach (var item in itemNotes) { <p class="u-pre"><strong>@item.Name:</strong> @item.Notes</p> }
@@ -102,7 +105,7 @@
       </table>
     }
   </div>
-  @* Yazdırma seçilen moda göre çizimleri, malzemeleri veya ikisini basar; Ctrl+P yalnızca çizimleri basar. *@
+  @* Yazdırma seçilen moda göre çizimleri, malzemeleri, ikisini veya yalnızca maliyeti basar; maliyet başka hiçbir çıktıya girmez; Ctrl+P yalnızca çizimleri basar. *@
   <div class="wd-materials">
     <header class="wd-materials__head">
       <h2>Malzeme listesi</h2>
@@ -110,13 +113,13 @@
     </header>
     <partial name="_Materials" model="materials" />
   </div>
+  <div class="wd-costs" data-part="costs">
+    <header class="wd-materials__head">
+      <h2>Maliyet listesi</h2>
+      <div class="admin-muted">@Model.Name@(Model.Customer is null ? "" : " · " + Model.Customer.Name) · @items.Count poz · @items.Sum(x => x.Quantity) adet · Tarih: @head.Date.ToString("dd.MM.yyyy")</div>
+    </header>
+    <partial name="_Costs" model="materials" />
+  </div>
 </div>
 <script src="~/js/window-drawing.js" asp-append-version="true"></script>
 <script src="~/js/poz-list.js" asp-append-version="true"></script>
-<script>document.querySelectorAll("[data-print]").forEach((button) => button.addEventListener("click", () => {
-  const root = document.documentElement, title = document.title;
-  root.dataset.printMode = button.dataset.print;
-  document.title = button.dataset.printTitle; // kaydedilen PDF'in önerilen adı
-  addEventListener("afterprint", () => { delete root.dataset.printMode; document.title = title; }, { once: true });
-  window.print();
-}));</script>
