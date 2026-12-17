@@ -246,6 +246,9 @@ public sealed class WindowCalculator
             AddHardware(node.Opening);
         }
 
+        // Çıta cam yuvasının (kanat veya kasa içi) boyunda kesilir; cam, yuvadan her kenarda cam payı kadar küçüktür.
+        var rebateW = fillW;
+        var rebateH = fillH;
         fillW = Round(fillW - 2 * _system.GlassClearanceMm);
         fillH = Round(fillH - 2 * _system.GlassClearanceMm);
         if (fillW <= 0 || fillH <= 0)
@@ -254,8 +257,8 @@ public sealed class WindowCalculator
             return;
         }
 
-        AddCut(BeadProfile, "Çıta yatay", fillW, 2, "90°/90°");
-        AddCut(BeadProfile, "Çıta dikey", fillH, 2, "90°/90°");
+        AddCut(BeadProfile, "Çıta yatay", rebateW, 2, "90°/90°");
+        AddCut(BeadProfile, "Çıta dikey", rebateH, 2, "90°/90°");
 
         var area = fillW * fillH / 1_000_000m;
         if (node.Fill == "panel")

@@ -133,13 +133,16 @@ public sealed class WindowCalculatorTests
         var c = Calc(Leaf(WindowOpenings.Left), quantity: 3);
         // Kasa 4 x 1006 mm = 4,024 m x 100 = 402,40
         // Kanat 4 x 882 mm = 3,528 m x 120 = 423,36
-        // Çıta 4 x 706 mm = 2,824 m x 10 = 28,24
-        Assert.Equal(939.40m, c.ProfileCost); // 854,00 x 1,10
+        // Çıta cam yuvası boyunda: 4 x 716 mm (cam 706 + 2 x 5 cam payı) = 2,864 m x 10 = 28,64
+        Assert.Equal(939.84m, c.ProfileCost); // 854,40 x 1,10
         Assert.Equal(300m, c.HardwareCost);
-        Assert.Equal(247.88m, c.LaborCost);   // 1239,40 x 0,20
-        Assert.Equal(1487.28m, c.UnitCost);
-        Assert.Equal(2230.92m, c.UnitPrice);  // cam fiyatı dahil değildir
-        Assert.Equal(6692.76m, c.TotalPrice);
+        Assert.Equal(247.97m, c.LaborCost);   // 1239,84 x 0,20
+        Assert.Equal(1487.81m, c.UnitCost);
+        Assert.Equal(2231.72m, c.UnitPrice);  // cam fiyatı dahil değildir
+        Assert.Equal(6695.16m, c.TotalPrice);
+        var bead = c.Cuts.Where(x => x.Profile == WindowCalculator.BeadProfile).ToList();
+        Assert.All(bead, x => Assert.Equal(716m, x.LengthMm));
+        Assert.Equal(706m, Assert.Single(c.Glass).WidthMm);
     }
 
     [Fact]
@@ -2167,8 +2170,13 @@ public sealed class BrandSeriesTests(PostgresFixture postgres)
         Assert.Equal(("76 mm", "5", "2"), (safir.DepthText, safir.ChambersText, safir.GasketsText));
         Assert.StartsWith("https://www.winsa.com.tr/", safir.SourceUrl);
         Assert.Equal(0, safir.FramePricePerM); // fiyat uydurulmaz, kullanıcı girer
-        var seeded = await app.WithDbAsync(db => db.ProfileSystems.CountAsync(p => p.BrandId != null && p.Brand!.Category == ProductCategories.Pvc));
+        var seeded = await app.WithDbAsync(db => db.ProfileSystems.CountAsync(p => p.BrandId != null));
         Assert.True(seeded >= BrandSeriesCatalog.All.Length);
+        // Katalog beş ürün türünü de kapsar; seri, markasıyla aynı ürün türündedir.
+        foreach (var category in ProductCategories.All)
+            Assert.True(await app.WithDbAsync(db => db.ProfileSystems.AnyAsync(p => p.BrandId != null && p.Category == category && p.Brand!.Category == category)), category);
+        var winstor = await app.WithDbAsync(db => db.ProfileSystems.AsNoTracking().SingleAsync(p => p.Name == "Winstor"));
+        Assert.Equal(37m, WindowDrawings.ParseSettings(winstor.SettingsJson).LamellaHeightMm);
 
         var (client, _) = await AdminAsync(app);
         var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/sistemler?marka={safir.BrandId}"));

@@ -25,7 +25,7 @@
         <select asp-for="BrandId"><option value="">Markasız (genel sistem)</option>@foreach (var b in brands) { <option value="@b.Id" selected="@(b.Id == Model.BrandId)">@b.Name</option> }</select></div>
       <div><label asp-for="Name">Seri adı</label><input asp-for="Name" required placeholder="Örn. Safir 76" /></div>
       <div><label asp-for="SeriesKind">Seri tipi</label><input asp-for="SeriesKind" list="series-kinds" placeholder="Açılır pencere ve kapı" />
-        <datalist id="series-kinds"><option value="Açılır pencere ve kapı"></option><option value="Sürme"></option><option value="Kaldır-sür"></option><option value="Kapı"></option><option value="Cephe"></option></datalist></div>
+        <datalist id="series-kinds"><option value="Açılır pencere ve kapı"></option><option value="Sürme"></option><option value="Kaldır-sür"></option><option value="Kapı"></option><option value="Katlanır"></option><option value="Blok pencere"></option><option value="Yalıtımsız açılır"></option><option value="Cephe"></option></datalist></div>
     </div>
     <h2>Seri bilgileri</h2>
     <p class="admin-hint">Üreticinin sitesinde veya kataloğunda yazdığı gibi girin. Bu alanlar bilgi içindir; çizim ve kesim aşağıdaki ölçülerle hesaplanır.</p>

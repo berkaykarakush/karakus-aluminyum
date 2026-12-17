@@ -27,11 +27,12 @@
   if (brand is null && rows.Count == 0) { continue; }
   <div class="admin-panel">
     <div class="admin-actions"><h2 class="u-m0">@ProductCategories.Label(category)</h2><a class="admin-btn" href="@(brand is null ? $"/yonetim/cizim/sistemler/ekle?tur={category}" : $"/yonetim/cizim/sistemler/ekle?marka={brand.Id}")">+ Yeni seri</a></div>
-    <table class="admin-table"><thead><tr><th>Marka</th><th>Seri</th><th>Tip</th><th>Profil genişliği</th><th>Odacık</th><th>Cam</th><th>Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>
+    @{ var (depthHead, secondHead) = category switch { ProductCategories.Shutter => ("Lamel", "Kutu"), ProductCategories.Railing or ProductCategories.GlassBalcony => ("Profil", "Et kalınlığı"), _ => ("Profil genişliği", "Odacık") }; }
+    <table class="admin-table"><thead><tr><th>Marka</th><th>Seri</th><th>Tip</th><th>@depthHead</th><th>@secondHead</th><th>Cam</th><th>Isı / ses</th><th>Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>
     @foreach (var x in rows)
     {
       <tr><td>@(x.Brand?.Name ?? "Genel")</td><td>@if (!string.IsNullOrEmpty(x.SourceUrl)) { <a href="@x.SourceUrl" target="_blank" rel="noopener noreferrer" title="Üretici sayfası">@x.Name</a> } else { @x.Name }</td>
-        <td>@x.SeriesKind</td><td>@x.DepthText</td><td>@x.ChambersText</td><td>@x.GlassText</td>
+        <td>@x.SeriesKind</td><td>@x.DepthText</td><td>@x.ChambersText</td><td>@x.GlassText</td><td>@x.ThermalText</td>
         <td>@x.PriceCurrency@if (x.FramePricePerM == 0 && ProductCategories.IsWindow(x.Category)) { <span class="admin-muted"> (fiyat girilmedi)</span> } else if (x.PriceCurrency != "TRY" && x.RateToTry is null) { <span class="admin-muted"> (kur yok)</span> }</td><td>@(x.IsActive ? "Aktif" : "Pasif")</td>
         <td><div class="admin-actions"><a class="admin-btn" href="/yonetim/cizim/sistemler/duzenle/@x.Id">Düzenle</a><form method="post" action="/yonetim/cizim/sistemler/sil/@x.Id" onsubmit="return confirm('Bu seri silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form></div></td></tr>
     }
