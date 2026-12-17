@@ -709,9 +709,10 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
 
         var brands = await app.WithDbAsync(db => db.Brands.AsNoTracking().ToListAsync());
         Assert.Equal(ProductCategories.Aluminum, Assert.Single(brands, b => b.Name == "Linea Rossa").Category);
-        foreach (var name in new[] { "Winer", "Egepen", "Winsa" }) Assert.Equal(ProductCategories.Pvc, Assert.Single(brands, b => b.Name == name).Category);
-        foreach (var name in new[] { "Linea Rossa", "Winer", "Winsa" }) Assert.Null(Assert.Single(brands, b => b.Name == name).LogoPath); // logosu bulunamayan marka adıyla basılır
-        Assert.Equal("/images/brands/egepen.svg", Assert.Single(brands, b => b.Name == "Egepen").LogoPath);
+        // Winsa ve Egepen seri kataloğuyla panjur / cam balkon markası olarak da eklenir; PVC kaydı her birinde tektir.
+        foreach (var name in new[] { "Winer", "Egepen", "Winsa" }) Assert.Single(brands, b => b.Name == name && b.Category == ProductCategories.Pvc);
+        foreach (var name in new[] { "Linea Rossa", "Winer", "Winsa" }) Assert.All(brands.Where(b => b.Name == name), b => Assert.Null(b.LogoPath)); // logosu bulunamayan marka adıyla basılır
+        Assert.All(brands.Where(b => b.Name == "Egepen"), b => Assert.Equal("/images/brands/egepen.svg", b.LogoPath));
     }
 
     [Fact]
@@ -1944,7 +1945,7 @@ public sealed class BrandTests(PostgresFixture postgres)
             await first.WithDbAsync(async db =>
             {
                 db.Brands.RemoveRange(db.Brands.Where(b => !new[] { "Linea Rossa", "Winer", "Egepen", "Winsa" }.Contains(b.Name)));
-                (await db.Brands.SingleAsync(b => b.Name == "Egepen")).LogoPath = "/uploads/images/egepen.png";
+                (await db.Brands.SingleAsync(b => b.Name == "Egepen" && b.Category == ProductCategories.Pvc)).LogoPath = "/uploads/images/egepen.png";
                 (await db.SiteSettingRecords.SingleAsync(r => r.Key == "BrandsSeeded")).Value = "true";
                 return await db.SaveChangesAsync();
             });
@@ -1957,7 +1958,7 @@ public sealed class BrandTests(PostgresFixture postgres)
             var brands = await second.WithDbAsync(db => db.Brands.AsNoTracking().ToListAsync());
             total = brands.Count;
             Assert.Contains(brands, b => b.Name == "Fıratpen");
-            Assert.Equal("/uploads/images/egepen.png", Assert.Single(brands, b => b.Name == "Egepen").LogoPath); // tekrar eklenmez, logo korunur
+            Assert.Equal("/uploads/images/egepen.png", Assert.Single(brands, b => b.Name == "Egepen" && b.Category == ProductCategories.Pvc).LogoPath); // tekrar eklenmez, logo korunur
 
             await second.WithDbAsync(async db =>
             {
@@ -2219,7 +2220,7 @@ public sealed class BrandSeriesTests(PostgresFixture postgres)
         var app = postgres.Shared;
         var (client, _) = await AdminAsync(app);
         var token = await client.GetTokenAsync("/yonetim/cizim/sistemler/ekle?tur=pvc");
-        var winsa = await app.WithDbAsync(db => db.Brands.Where(b => b.Name == "Winsa").Select(b => b.Id).SingleAsync());
+        var winsa = await app.WithDbAsync(db => db.Brands.Where(b => b.Name == "Winsa" && b.Category == ProductCategories.Pvc).Select(b => b.Id).SingleAsync());
         var aluminum = await app.WithDbAsync(db => db.Brands.Where(b => b.Category == ProductCategories.Aluminum).Select(b => b.Id).FirstAsync());
         Assert.Contains($"value=\"{winsa}\" selected", await client.GetStringAsync($"/yonetim/cizim/sistemler/ekle?marka={winsa}"));
 

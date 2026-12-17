@@ -1,0 +1,46 @@
+@model KarakusAluminyum.Web.Models.Accounting.StockCount
+@using KarakusAluminyum.Web.Models.Accounting
+@{
+    ViewData["Title"] = $"Stok sayımı #{Model.Id}";
+    var applied = Model.Status == StockCountStatus.Applied;
+    var tr = KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture;
+    string N(decimal? v) => v?.ToString("#,0.###", tr) ?? "";
+}
+<div class="admin-actions">
+  <h1>Stok sayımı #@Model.Id</h1>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/urunler/sayim">Sayımlar</a>
+  @* Kör sayım formu: kayıtlı miktar basılmaz, sayan kişi yalnızca bulduğunu yazar. *@
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-default data-print-parts="" data-print-title="Stok sayım formu #@Model.Id">Sayım formu (kör)</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="expected" data-print-title="Stok sayım formu #@Model.Id">Sayım formu (kayıtlı miktarlı)</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="expected counted" data-print-title="Stok sayım sonucu #@Model.Id">Sayım sonucu ve farklar</button>
+  @if (!applied) { <form method="post" action="/yonetim/muhasebe/urunler/sayim/sil/@Model.Id" onsubmit="return confirm('Taslak sayım silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form> }
+</div>
+<p class="admin-muted">Tarih: @Model.Date.ToString("dd.MM.yyyy") · @(applied ? $"Onaylandı ({Model.AppliedUtc?.AddHours(3):dd.MM.yyyy HH:mm})" : "Taslak")@(Model.Note is null ? "" : " · " + Model.Note)</p>
+<form method="post" action="/yonetim/muhasebe/urunler/sayim/@Model.Id">
+  @Html.AntiForgeryToken()
+  <div class="admin-panel u-scroll">
+    <table class="admin-table">
+      <thead><tr><th>Kod</th><th>Ürün</th><th>Birim</th><th class="num" data-part="expected">Kayıtlı</th><th class="num">Sayılan</th><th class="num" data-part="counted">Fark</th></tr></thead>
+      <tbody>
+      @foreach (var l in Model.Lines)
+      {
+        var diff = applied ? l.Applied : l.Counted - l.Expected;
+        <tr>
+          <td>@l.Product?.Code</td><td>@l.Product?.Name</td><td>@l.Product?.Unit</td>
+          <td class="num" data-part="expected">@N(l.Expected)</td>
+          <td class="num">@if (applied) { @N(l.Counted) } else { <input name="sayilan_@l.Id" value="@(l.Counted?.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))" inputmode="decimal" style="max-width:120px" aria-label="@l.Product?.Name sayılan" /> }</td>
+          <td class="num" data-part="counted">@if (diff is decimal d && d != 0) { <strong class="@(d < 0 ? "ui-late" : "")">@(d > 0 ? "+" : "")@N(d)</strong> }</td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  </div>
+  @if (!applied)
+  {
+    <div class="admin-actions wd-noprint">
+      <button class="admin-btn admin-btn--secondary">Kaydet</button>
+      <button class="admin-btn" name="onayla" value="true" onclick="return confirm('Sayım onaylansın mı? Farklar stoğa işlenir ve sayım değiştirilemez.')">Onayla ve stoğa işle</button>
+    </div>
+    <p class="admin-muted wd-noprint">Boş bırakılan satır sayılmamış kabul edilir; stoğu değişmez.</p>
+  }
+</form>

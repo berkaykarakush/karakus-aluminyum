@@ -1,0 +1,80 @@
+@model List<KarakusAluminyum.Web.Models.Accounting.EmployeeLeave>
+@using KarakusAluminyum.Web.Models.Accounting
+@using KarakusAluminyum.Web.Areas.Admin.Controllers
+@{
+    ViewData["Title"] = "Personel izinleri";
+    var balances = (List<LeavesController.Balance>)ViewBag.Balances;
+    var onLeave = (List<EmployeeLeave>)ViewBag.OnLeave;
+    var year = (int)ViewBag.Year;
+    var employee = ViewBag.Employee as int?;
+    var today = KarakusAluminyum.Web.Services.Documents.PrintDates.Today;
+    string D(DateOnly d) => d.ToString("dd.MM.yyyy");
+}
+<div class="admin-actions">
+  <h1>Personel izinleri</h1>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/personel">Personel</a>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item onclick="window.print()">İzin bakiyeleri</button>
+</div>
+<p class="admin-muted">Yıllık izin hakkı İş Kanunu 53. maddeye göre personel kartındaki işe başlama tarihinden hesaplanır: 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 iş günü. 18 yaşından küçük ve 50 yaşından büyükler için en az 20 gün kuralı ile resmi tatiller elle dikkate alınır.</p>
+@if (onLeave.Count > 0)
+{
+  <div class="admin-panel"><strong>Bugün izinde:</strong> @string.Join(", ", onLeave.Select(x => $"{x.Employee?.Name} ({x.Kind}, {D(x.EndDate)} dahil)"))</div>
+}
+<div class="admin-panel u-scroll">
+  <h2>İzin bakiyeleri</h2>
+  <table class="admin-table">
+    <thead><tr><th>Personel</th><th>İşe başlama</th><th>Hizmet yılı</th><th>Hak edilen yıllık izin</th><th>Kullanılan</th><th>Kalan</th><th>Bu yıl diğer izinler</th></tr></thead>
+    <tbody>
+    @foreach (var b in balances)
+    {
+      <tr>
+        <td><a href="/yonetim/muhasebe/personel/izinler?personel=@b.Employee.Id">@b.Employee.Name</a></td>
+        <td>@(b.Employee.StartDate?.ToString("dd.MM.yyyy") ?? "girilmemiş")</td>
+        <td>@b.Years</td><td>@b.Earned gün</td><td>@b.Used.ToString("0.#") gün</td>
+        <td><strong class="@(b.Remaining < 0 ? "ui-late" : "")">@b.Remaining.ToString("0.#") gün</strong></td>
+        <td>@b.OtherDays.ToString("0.#") gün</td>
+      </tr>
+    }
+    </tbody>
+  </table>
+  @if (balances.Any(b => b.Employee.StartDate is null)) { <p class="admin-muted">İşe başlama tarihi girilmemiş personelin hakkı hesaplanamaz; personel kartından girin.</p> }
+</div>
+<div class="admin-panel wd-noprint">
+  <h2>İzin kaydet</h2>
+  <form class="admin-form" method="post" action="/yonetim/muhasebe/personel/izinler/ekle">
+    @Html.AntiForgeryToken()
+    <div class="admin-grid">
+      <div><label>Personel</label><select name="EmployeeId" required asp-items="(SelectList)ViewBag.Employees"><option value="">Seçin</option></select></div>
+      <div><label>Tür</label><select name="Kind">@foreach (var k in LeaveLabels.Kinds) { <option>@k</option> }</select></div>
+      <div><label>Başlangıç</label><input name="StartDate" type="date" required value="@today.ToString("yyyy-MM-dd")" /></div>
+      <div><label>Bitiş (dahil)</label><input name="EndDate" type="date" required value="@today.ToString("yyyy-MM-dd")" /></div>
+      <div><label>İş günü</label><input name="Days" type="number" step="0.5" min="0" value="0" /><small class="admin-muted">0 bırakılırsa pazar hariç günler sayılır; resmi tatil varsa düzeltin.</small></div>
+    </div>
+    <label>Not</label><input name="Note" />
+    <div class="admin-actions"><button class="admin-btn">Kaydet</button></div>
+  </form>
+</div>
+<div class="admin-panel u-scroll">
+  <div class="admin-actions">
+    <h2 class="u-m0">@year yılı izinleri</h2>
+    <form method="get" class="admin-actions wd-noprint">
+      <select name="personel" asp-items="(SelectList)ViewBag.Employees" aria-label="Personel"><option value="">Tüm personel</option></select>
+      <input name="yil" type="number" value="@year" min="2000" max="2100" aria-label="Yıl" style="max-width:110px" />
+      <button class="admin-btn admin-btn--secondary">Göster</button>
+    </form>
+  </div>
+  @if (Model.Count == 0) { <div class="ui-empty">Kayıt yok.</div> }
+  else
+  {
+    <table class="admin-table">
+      <thead><tr><th>Personel</th><th>Tür</th><th>Tarih</th><th>İş günü</th><th>Not</th><th class="wd-noprint"></th></tr></thead>
+      <tbody>
+      @foreach (var x in Model)
+      {
+        <tr><td>@x.Employee?.Name</td><td>@x.Kind</td><td>@D(x.StartDate) - @D(x.EndDate)</td><td>@x.Days.ToString("0.#")</td><td>@x.Note</td>
+          <td class="wd-noprint"><div class="admin-actions"><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/personel/izinler/belge/@x.Id" target="_blank" rel="noopener">İzin formu</a><form method="post" action="/yonetim/muhasebe/personel/izinler/sil/@x.Id" onsubmit="return confirm('İzin kaydı silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--ghost">Sil</button></form></div></td></tr>
+      }
+      </tbody>
+    </table>
+  }
+</div>

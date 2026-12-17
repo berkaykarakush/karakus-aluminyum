@@ -1123,6 +1123,7 @@ public sealed class AccountingFlowTests(PostgresFixture postgres)
                     DROP TABLE IF EXISTS "InvoiceFiles"; DROP TABLE "InvoiceLines"; DROP TABLE "Invoices";
                     DROP TABLE IF EXISTS "ProductionScans", "DeliveryNoteLines", "DeliveryNotes", "OrderEvents", "ProductionOrders", "Installers";
                     DROP TABLE "ProjectCostItems"; DROP TABLE "CostProjects";
+                    DROP TABLE IF EXISTS "StockCountLines", "StockCounts", "EmployeeLeaves", "AssetLogs", "Assets";
                     DROP TABLE "Products"; DROP TABLE "FinanceAccounts"; DROP TABLE "Employees"; DROP TABLE "CariAdjustments"; DROP TABLE "AccountingSequences";
                     ALTER TABLE "Customers" DROP COLUMN "PartyType";
                     DELETE FROM "SiteSettingRecords" WHERE "Key" = 'AccountingSeeded';

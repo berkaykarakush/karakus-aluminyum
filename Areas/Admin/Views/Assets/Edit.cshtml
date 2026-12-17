@@ -1,0 +1,36 @@
+@model KarakusAluminyum.Web.Models.Production.Asset
+@using KarakusAluminyum.Web.Models.Production
+@{
+    var editing = Model.Id != 0;
+    ViewData["Title"] = editing ? "Demirbaşı düzenle" : "Yeni demirbaş / araç";
+    var action = editing ? $"/yonetim/demirbaslar/duzenle/{Model.Id}" : "/yonetim/demirbaslar/ekle";
+}
+<h1>@ViewData["Title"]</h1>
+<div class="admin-panel">
+  <form class="admin-form" method="post" action="@action">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All"></div>
+    <div class="admin-grid">
+      <div><label asp-for="Name">Ad</label><input asp-for="Name" required placeholder="ör. Ford Transit, Özçelik çift kafa kesim" /></div>
+      <div><label asp-for="Kind">Tür</label><select asp-for="Kind">@foreach (var k in AssetLabels.Kinds) { <option>@k</option> }</select></div>
+      <div><label asp-for="Code">Plaka / demirbaş no</label><input asp-for="Code" /></div>
+      <div><label asp-for="BrandModel">Marka / model</label><input asp-for="BrandModel" /></div>
+      <div><label asp-for="SerialNo">Seri / şasi no</label><input asp-for="SerialNo" /></div>
+      <div><label asp-for="PurchaseDate">Alış tarihi</label><input asp-for="PurchaseDate" type="date" /></div>
+      <div><label asp-for="PurchaseCost">Alış değeri (₺)</label><input asp-for="PurchaseCost" type="number" step="0.01" min="0" /></div>
+      <div><label asp-for="EmployeeId">Zimmetli personel</label><select asp-for="EmployeeId" asp-items="(SelectList)ViewBag.Employees"><option value="">Yok</option></select></div>
+      <div><label asp-for="Location">Yer</label><input asp-for="Location" placeholder="ör. Atölye, şantiye" /></div>
+      <div><label asp-for="Km">Kilometre</label><input asp-for="Km" type="number" min="0" /></div>
+    </div>
+    <h2>Takip tarihleri</h2>
+    <div class="admin-grid">
+      <div><label asp-for="InspectionDue">Muayene</label><input asp-for="InspectionDue" type="date" /></div>
+      <div><label asp-for="InsuranceDue">Trafik sigortası bitişi</label><input asp-for="InsuranceDue" type="date" /></div>
+      <div><label asp-for="CascoDue">Kasko bitişi</label><input asp-for="CascoDue" type="date" /></div>
+      <div><label asp-for="ServiceDue">Sonraki bakım</label><input asp-for="ServiceDue" type="date" /></div>
+    </div>
+    <label asp-for="Notes">Not</label><textarea asp-for="Notes" rows="2"></textarea>
+    <label class="admin-check"><input asp-for="IsActive" /> Kullanımda (pasif kayıtlar uyarı vermez)</label>
+    <div class="admin-actions"><button class="admin-btn">Kaydet</button><a href="@(editing ? $"/yonetim/demirbaslar/detay/{Model.Id}" : "/yonetim/demirbaslar")">İptal</a></div>
+  </form>
+</div>

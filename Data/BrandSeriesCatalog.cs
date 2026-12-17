@@ -117,9 +117,9 @@ public static class BrandSeriesCatalog
         new("Schüco", "ASE 80.HI", LiftSlide, null, null, null, null, null, "https://www.schueco.com/tr/ev-sahipleri/suerme-kapilar/alueminyum-suerme-kapilar", Al),
 
         // Panjur: lamel ve kutu ölçüleri sitedeki seçeneklerdir; çizimde ilk lamel ve kutu ölçüsü kullanılır.
-        new("Winsa", "Winstor", "Monoblok PVC panjur, manuel/motorlu", "Lamel 37 / 55 mm", "Kutu 185×185, 220×220, 185×220, 220×225", null, null, null, "https://www.winsa.com.tr/panjur-ve-kepenk-sistemleri/winstor", Sh, 37, 185),
-        new("Pimapen", "Storbox", "PVC panjur, manuel/motorlu", "Lamel 37 / 55 mm", "Kutu 165×165, 200×200, 165×200, 200×235", null, null, null, "https://www.pimapen.com.tr/panjur-sistemleri/storbox-panjur", Sh, 37, 165),
-        new("Egepen", "Storbox", "Doğrama üstü PVC panjur", "Ege ve mini lamel", "Kutu 185×220, 220×255", null, null, null, "https://www.egepen.com.tr/storbox-panjur-sistemi-130", Sh, 37, 185),
+        new("Winsa", "Winstor", "Monoblok PVC panjur", "Lamel 37 / 55 mm", "Kutu 185×185, 220×220, 185×220, 220×225", null, null, null, "https://www.winsa.com.tr/panjur-ve-kepenk-sistemleri/winstor", Sh, 37, 185),
+        new("Pimapen", "Storbox", "PVC panjur", "Lamel 37 / 55 mm", "Kutu 165×165, 200×200, 165×200, 200×235", null, null, null, "https://www.pimapen.com.tr/panjur-sistemleri/storbox-panjur", Sh, 37, 165),
+        new("Egepen", "Storbox", "Doğrama üstü panjur", "Ege ve mini lamel", "Kutu 185×220, 220×255", null, null, null, "https://www.egepen.com.tr/storbox-panjur-sistemi-130", Sh, 37, 185),
 
         // Korkuluk
         new("Alutem", "Bazalı Küpeşte", "Alüminyum korkuluk", null, null, null, "8-12 mm güvenlik camı", null, "https://www.alutem.com.tr/bazali-kupeste", Ra),

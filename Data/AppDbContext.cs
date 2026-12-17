@@ -66,6 +66,11 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ServicePart> ServiceParts => Set<ServicePart>();
     public DbSet<ServiceVisitPhoto> ServiceVisitPhotos => Set<ServiceVisitPhoto>();
     public DbSet<PunchItem> PunchItems => Set<PunchItem>();
+    public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<AssetLog> AssetLogs => Set<AssetLog>();
+    public DbSet<EmployeeLeave> EmployeeLeaves => Set<EmployeeLeave>();
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
+    public DbSet<StockCountLine> StockCountLines => Set<StockCountLine>();
     public DbSet<SiteSurvey> SiteSurveys => Set<SiteSurvey>();
     public DbSet<OrderInstallment> OrderInstallments => Set<OrderInstallment>();
     public DbSet<SurveyLine> SurveyLines => Set<SurveyLine>();
@@ -216,6 +221,14 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<PunchItem>().HasOne(x => x.ProductionOrder).WithMany().HasForeignKey(x => x.ProductionOrderId).OnDelete(DeleteBehavior.Cascade);
         builder.Entity<PunchItem>().HasOne(x => x.WindowDesign).WithMany().HasForeignKey(x => x.WindowDesignId).OnDelete(DeleteBehavior.SetNull);
         builder.Entity<LabelPrinter>().Property(x => x.GapMm).HasColumnType("numeric(5,2)");
+        builder.Entity<Asset>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<AssetLog>().HasOne(x => x.Asset).WithMany(x => x.Logs).HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<AssetLog>().HasIndex(x => new { x.AssetId, x.Date });
+        builder.Entity<EmployeeLeave>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<EmployeeLeave>().HasIndex(x => new { x.EmployeeId, x.StartDate });
+        builder.Entity<StockCountLine>().HasOne(x => x.StockCount).WithMany(x => x.Lines).HasForeignKey(x => x.StockCountId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<StockCountLine>().HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<StockCountLine>().HasIndex(x => new { x.StockCountId, x.ProductId }).IsUnique();
         builder.Entity<ExchangeRate>().HasIndex(x => new { x.Currency, x.Date }).IsUnique();
         builder.Entity<StockMovement>().HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         builder.Entity<StockMovement>().HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
