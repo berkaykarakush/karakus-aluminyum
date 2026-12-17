@@ -1,0 +1,57 @@
+@model KarakusAluminyum.Web.Models.Accounting.EmployeeLeave
+@using KarakusAluminyum.Web.Areas.Admin.Controllers
+@{
+    // İzin formu: personelin ve işverenin imzalayacağı izin belgesi; yıllık izinde kalan hak da yazılır.
+    Layout = null;
+    var t = (KarakusAluminyum.Web.Models.Documents.DocumentTemplate)ViewBag.Template;
+    var balance = (LeavesController.Balance)ViewBag.Balance;
+    var printed = KarakusAluminyum.Web.Services.Documents.PrintDates.From(Context.Request);
+    var head = new KarakusAluminyum.Web.Services.Documents.BrandHeadVm("İZİN FORMU", printed.ToString("dd.MM.yyyy"));
+    string D(DateOnly d) => d.ToString("dd.MM.yyyy");
+    var annual = Model.Kind == KarakusAluminyum.Web.Models.Accounting.LeaveLabels.Annual;
+}
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>İzin formu - @Model.Employee?.Name</title>
+  <link rel="stylesheet" href="~/css/document-print.css" asp-append-version="true" />
+  <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
+</head>
+<body class="doc doc--proforma">
+  <partial name="~/Areas/Admin/Views/Shared/_BrandLayer.cshtml" />
+  <div class="doc-toolbar"><a class="doc-toolbar__link" href="/yonetim/muhasebe/personel/izinler?personel=@Model.EmployeeId">İzinlere dön</a><partial name="~/Areas/Admin/Views/Shared/_PrintDate.cshtml" model="new KarakusAluminyum.Web.Services.Documents.PrintDateVm(printed)" /><button type="button" onclick="window.print()">Yazdır / PDF kaydet</button></div>
+  <table class="doc-sheet">
+    <thead><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandHead.cshtml" model="head" /></td></tr></thead>
+    <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
+    <tbody><tr><td class="doc-body">
+      <div class="pf-parties">
+        <section class="pf-party"><h3>İşveren</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong></section>
+        <section class="pf-party"><h3>Personel</h3><strong>@Model.Employee?.Name</strong>@if (!string.IsNullOrWhiteSpace(Model.Employee?.Position)) { <div>@Model.Employee.Position</div> }@if (Model.Employee?.StartDate is DateOnly start) { <div>İşe başlama: @D(start)</div> }</section>
+      </div>
+      <table class="pf-lines">
+        <tbody>
+          <tr><th>İzin türü</th><td>@Model.Kind</td></tr>
+          <tr><th>Başlangıç</th><td>@D(Model.StartDate)</td></tr>
+          <tr><th>Bitiş (dahil)</th><td>@D(Model.EndDate)</td></tr>
+          <tr><th>İşe dönüş</th><td>@D(Model.EndDate.AddDays(Model.EndDate.DayOfWeek == DayOfWeek.Saturday ? 2 : 1))</td></tr>
+          <tr><th>Süre</th><td>@Model.Days.ToString("0.#") iş günü</td></tr>
+          @if (annual)
+          {
+            <tr><th>Hak edilen yıllık izin</th><td>@balance.Earned gün (@balance.Years hizmet yılı)</td></tr>
+            <tr><th>Bu izin dahil kullanılan</th><td>@balance.Used.ToString("0.#") gün</td></tr>
+            <tr><th>Kalan</th><td>@balance.Remaining.ToString("0.#") gün</td></tr>
+          }
+          @if (!string.IsNullOrWhiteSpace(Model.Note)) { <tr><th>Not</th><td>@Model.Note</td></tr> }
+        </tbody>
+      </table>
+      <p>Yukarıda belirtilen tarihlerde izin kullanmak istiyorum. İzin bitiminde belirtilen tarihte işe başlayacağımı beyan ederim.</p>
+      <table class="pf-sign"><tbody><tr>
+        <td><strong>Personel</strong><div class="pf-sign__field">Ad Soyad: @Model.Employee?.Name</div><div class="pf-sign__field">Tarih:</div><div class="pf-sign__line">İmza</div></td>
+        <td><strong>İşveren / yetkili</strong><div class="pf-sign__field">Ad Soyad:</div><div class="pf-sign__field">Tarih:</div><div class="pf-sign__line">Kaşe / İmza</div></td>
+      </tr></tbody></table>
+    </td></tr></tbody>
+  </table>
+  <div class="doc-print-foot"><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></div>
+</body>
+</html>

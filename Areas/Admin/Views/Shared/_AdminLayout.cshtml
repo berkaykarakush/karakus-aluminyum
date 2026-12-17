@@ -24,13 +24,15 @@
     // Ödeme planında vadesi geçmiş, ödenmemiş taksitler (README 7.19).
     var lateCount = User.IsInRole("Admin") || User.IsInRole("Editor") || User.IsInRole("Accountant")
         ? (await KarakusAluminyum.Web.Areas.Admin.Controllers.PaymentsController.DueAsync(Db, followUpDay)).Count(r => r.Status.State == KarakusAluminyum.Web.Models.Production.InstallmentState.Late) : 0;
+    // Muayene, sigorta, kasko veya bakım tarihi 30 gün içinde dolan ya da geçmiş demirbaş ve araçlar.
+    var assetDue = await KarakusAluminyum.Web.Areas.Admin.Controllers.AssetsController.AttentionCountAsync(Db, followUpDay);
     var groups = new List<(string Key, string Title, List<(string Text, string Url, string Match, int Count)> Links)>
     {
         ("sales", "Satış", new() { ("Müşteri bulma", "", "", 0), ("Arama listesi", "/yonetim/crm/arama-listesi", "/crm/arama-listesi", callCount), ("Firma havuzu", "/yonetim/crm/firmalar", "/crm/firmalar", 0), ("İletişim mesajları", "/yonetim/mesajlar", "/mesajlar", unread),
             ("Teklif ve sözleşme", "", "", 0), ("Keşifler", "/yonetim/kesif", "/kesif", dueSurveys), ("Teklifler", "/yonetim/crm/teklifler", "/crm/teklifler", 0), ("Kurumsal sunum", "/yonetim/sunum", "/sunum", 0), ("Sözleşmeler", "/yonetim/sozlesmeler", "/sozlesmeler", 0),
             ("Müşteri ve ödeme", "", "", 0), ("Müşteriler", "/yonetim/crm/musteriler", "/crm/musteriler", 0), ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount) }),
         ("production", "Üretim", new() { ("Siparişler", "/yonetim/siparisler", "/siparisler", lateOrders), ("Üretim planı", "/yonetim/siparisler/planlama", "/siparisler/planlama", 0), ("Çizim listeleri", "/yonetim/cizim", "/cizim", 0), ("Cam listeleri", "/yonetim/camlar", "/camlar", 0), ("Eksikler", "/yonetim/eksikler", "/eksikler", openPunch), ("Malzeme ihtiyacı", "/yonetim/uretim/malzeme-ihtiyaci", "/uretim/malzeme-ihtiyaci", 0), ("Barkod okut", "/yonetim/uretim/okut", "/uretim/okut", 0) }),
-        ("field", "Saha ve servis", new() { ("İş panosu", "/yonetim/isler", "/isler", lateTasks), ("Servis", "/yonetim/servis", "/servis", openServices), ("Personel takvimi", "/yonetim/takvim", "/takvim", 0), ("Montajcılar", "/yonetim/siparisler/montajcilar", "/siparisler/montajcilar", 0) }),
+        ("field", "Saha ve servis", new() { ("İş panosu", "/yonetim/isler", "/isler", lateTasks), ("Servis", "/yonetim/servis", "/servis", openServices), ("Personel takvimi", "/yonetim/takvim", "/takvim", 0), ("Montajcılar", "/yonetim/siparisler/montajcilar", "/siparisler/montajcilar", 0), ("Demirbaş ve araçlar", "/yonetim/demirbaslar", "/demirbaslar", assetDue) }),
         ("definitions", "Tanımlar", new() { ("İş türleri", "/yonetim/isler/turler", "/isler/turler", 0), ("Profil sistemleri", "/yonetim/cizim/sistemler", "/cizim/sistemler", 0), ("Fiyat listeleri", "/yonetim/fiyat-listeleri", "/fiyat-listeleri", 0), ("Markalar", "/yonetim/markalar", "/markalar", 0), ("Barkod yazıcıları", "/yonetim/uretim/yazicilar", "/uretim/yazicilar", 0), ("Kesim makineleri", "/yonetim/uretim/makineler", "/uretim/makineler", 0) }),
         ("content", "Site içeriği", new() { ("Hizmetler", "/yonetim/hizmetler", "/hizmetler", 0), ("Projeler", "/yonetim/projeler", "/projeler", 0), ("Referanslar", "/yonetim/referanslar", "/referanslar", 0), ("Sosyal medya", "/yonetim/sosyal-medya", "/sosyal-medya", 0), ("Galeri", "/yonetim/galeri", "/galeri", 0), ("Sık sorulan sorular", "/yonetim/sss", "/sss", 0) })
     };
@@ -47,10 +49,11 @@
         ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("Hızlı kayıt", "/yonetim/muhasebe/hizli", "/muhasebe/hizli", 0),
         ("Satış ve alış", "", "", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
         ("Para", "", "", 0), ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0),
-        ("Personel ve stok", "", "", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),
+        ("Personel ve stok", "", "", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("İzinler", "/yonetim/muhasebe/personel/izinler", "/muhasebe/personel/izinler", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Stok sayımı", "/yonetim/muhasebe/urunler/sayim", "/muhasebe/urunler/sayim", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),
         ("Rapor", "", "", 0), ("Raporlar", "/yonetim/muhasebe/raporlar", "/muhasebe/raporlar", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
     }));
     if (accountantOnly) groups[0].Links.Insert(5, ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount));
+    if (accountantOnly) groups[0].Links.Add(("Demirbaş ve araçlar", "/yonetim/demirbaslar", "/demirbaslar", assetDue));
     bool Matches(string match) => match.EndsWith('$') ? currentPath == "/yonetim" + match.TrimEnd('$') : currentPath == "/yonetim" + match || currentPath.StartsWith("/yonetim" + match + "/");
     // Aynı öneki paylaşan bağlantılardan (Siparişler / Üretim planı) yalnızca en özel olanı seçili görünür.
     // Url'si boş girdiler menüde ara başlıktır (ör. Ön muhasebe > Nakit); bağlantı değildir.
@@ -65,7 +68,7 @@
     {
         ("Okunmamış mesaj", "/yonetim/mesajlar", accountantOnly ? 0 : unread), ("Aranacak firma ve teklif", "/yonetim/crm/arama-listesi", callCount), ("Bugün veya geçmiş günlü keşif", "/yonetim/kesif", dueSurveys),
         ("Geciken taksit", "/yonetim/odemeler?goster=geciken", lateCount), ("Sevk tarihi geçen sipariş", "/yonetim/siparisler?geciken=true", lateOrders), ("Planı geçen iş", "/yonetim/isler", lateTasks),
-        ("Açık servis talebi", "/yonetim/servis", openServices), ("Giderilmemiş eksik", "/yonetim/eksikler", openPunch), ("Vadesi geçen vadeli kayıt", "/yonetim/muhasebe/vadeli?durum=geciken", lateDues)
+        ("Açık servis talebi", "/yonetim/servis", openServices), ("Giderilmemiş eksik", "/yonetim/eksikler", openPunch), ("Vadesi geçen vadeli kayıt", "/yonetim/muhasebe/vadeli?durum=geciken", lateDues), ("Tarihi yaklaşan demirbaş / araç", "/yonetim/demirbaslar?uyari=true", assetDue)
     };
     alerts = alerts.Where(a => a.Count > 0).ToList();
     // Sayfa başlığının üstünde bulunulan bölümün adı yazılır (Tabler "page-pretitle").

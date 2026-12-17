@@ -1,0 +1,33 @@
+@model List<KarakusAluminyum.Web.Models.Accounting.StockCount>
+@using KarakusAluminyum.Web.Models.Accounting
+@{ ViewData["Title"] = "Stok sayımı"; }
+<div class="admin-actions">
+  <h1>Stok sayımı</h1>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/urunler">Ürün ve stok</a>
+</div>
+<p class="admin-muted">Sayım açıldığında her aktif stok kartının kayıtlı miktarı yazılır. Sayım formunu basıp depoda sayın, sayılan miktarları girin ve onaylayın: farklar "Düzeltme" hareketi olarak stoğa işlenir.</p>
+<div class="admin-panel">
+  <form class="admin-actions" method="post" action="/yonetim/muhasebe/urunler/sayim/ac">
+    @Html.AntiForgeryToken()
+    <input name="date" type="date" value="@KarakusAluminyum.Web.Services.Documents.PrintDates.Today.ToString("yyyy-MM-dd")" aria-label="Sayım tarihi" />
+    <input name="note" placeholder="Not (ör. yıl sonu sayımı)" aria-label="Not" style="max-width:320px" />
+    <button class="admin-btn">Yeni sayım aç</button>
+  </form>
+</div>
+<div class="admin-panel u-scroll">
+  @if (Model.Count == 0) { <div class="ui-empty">Henüz sayım yok.</div> }
+  else
+  {
+    <table class="admin-table">
+      <thead><tr><th>No</th><th>Tarih</th><th>Not</th><th>Kalem</th><th>Sayılan</th><th>Farklı</th><th>Durum</th></tr></thead>
+      <tbody>
+      @foreach (var x in Model)
+      {
+        <tr><td><a href="/yonetim/muhasebe/urunler/sayim/@x.Id">#@x.Id</a></td><td>@x.Date.ToString("dd.MM.yyyy")</td><td>@x.Note</td><td>@x.Lines.Count</td><td>@x.Lines.Count(l => l.Counted is not null)</td>
+          <td>@(x.Status == StockCountStatus.Applied ? x.Lines.Count(l => l.Applied is decimal d && d != 0) : x.Lines.Count(l => l.Counted is decimal c && c != l.Expected))</td>
+          <td>@(x.Status == StockCountStatus.Applied ? "Onaylandı" : "Taslak")</td></tr>
+      }
+      </tbody>
+    </table>
+  }
+</div>

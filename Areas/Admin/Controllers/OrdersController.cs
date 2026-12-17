@@ -610,6 +610,16 @@ public sealed class OrdersController : Controller
     [HttpGet("teslim-tutanagi/{id:int}")]
     public Task<IActionResult> Handover(int id) => PrintWithPozlar(id, "HandoverPrint");
 
+    // Garanti belgesi: teslim edilen ürünler, garanti süresi ve bitiş tarihi, kapsam dışı haller ve servis için takip QR kodu.
+    [HttpGet("garanti-belgesi/{id:int}")]
+    public async Task<IActionResult> Warranty(int id)
+    {
+        var order = await _db.ProductionOrders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (order is null) return NotFound();
+        ViewBag.WarrantyYears = await KarakusAluminyum.Web.Services.Production.ServiceDesk.WarrantyYearsAsync(_db, order);
+        return await PrintWithPozlar(id, "WarrantyPrint");
+    }
+
     private async Task<IActionResult> PrintWithPozlar(int id, string view)
     {
         var order = await _db.ProductionOrders.AsNoTracking().Include(x => x.Customer).Include(x => x.Installer).Include(x => x.GlassSupplier).Include(x => x.DrawingList).Include(x => x.Contract).FirstOrDefaultAsync(x => x.Id == id);

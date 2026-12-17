@@ -9,7 +9,7 @@ namespace KarakusAluminyum.Web.Data;
 public static class BrandLogos
 {
     public const string MarkerKey = "BrandLogosSeeded";
-    public const string Version = "2026-12";
+    public const string Version = "2026-12b";
 
     // Marka adı → logo dosyası. Winsa, Pimapen, Rehau siteleri otomatik indirmeyi engelliyor; Gealan, Reynaers ve
     // Çuhadaroğlu sitelerinde yalnızca koyu zemin için beyaz logo var. Bunlar panelden (Markalar) yüklenebilir.

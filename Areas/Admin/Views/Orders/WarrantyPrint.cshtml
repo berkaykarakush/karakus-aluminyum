@@ -1,0 +1,66 @@
+@model KarakusAluminyum.Web.Models.Production.ProductionOrder
+@using KarakusAluminyum.Web.Services.Drawing
+@{
+    // Garanti belgesi: müşteriye teslimde verilir. Süre sözleşmedeki "garanti_suresi" değişkeninden (yoksa şablondan) gelir,
+    // teslim tarihinden başlar. Teslim tarihi girilmemişse elle doldurulacak boşluk basılır.
+    Layout = null;
+    var t = (KarakusAluminyum.Web.Models.Documents.DocumentTemplate)ViewBag.Template;
+    var pozlar = (List<PozView>)ViewBag.Pozlar;
+    var years = (int)ViewBag.WarrantyYears;
+    string D(DateOnly? d) => KarakusAluminyum.Web.Areas.Admin.Controllers.OrdersController.Date(d);
+    var printed = KarakusAluminyum.Web.Services.Documents.PrintDates.From(Context.Request);
+    var head = new KarakusAluminyum.Web.Services.Documents.BrandHeadVm("GARANTİ BELGESİ", D(printed));
+    var ends = KarakusAluminyum.Web.Services.Production.ServiceDesk.WarrantyEnds(Model.DeliveredOn, years);
+    var trackingQr = (KarakusAluminyum.Web.Services.Documents.DocumentQr)ViewBag.TrackingQr;
+}
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Garanti belgesi - @Model.OrderNumber</title>
+  <link rel="stylesheet" href="~/css/document-print.css" asp-append-version="true" />
+  <link rel="stylesheet" href="~/css/brand.css" asp-append-version="true" />
+</head>
+<body class="doc doc--proforma">
+  <partial name="~/Areas/Admin/Views/Shared/_BrandLayer.cshtml" />
+  <div class="doc-toolbar"><a class="doc-toolbar__link" href="/yonetim/siparisler/detay/@Model.Id">Siparişe dön</a><partial name="~/Areas/Admin/Views/Shared/_PrintDate.cshtml" model='new KarakusAluminyum.Web.Services.Documents.PrintDateVm(printed, Model.DeliveredOn, "Teslim tarihi")' /><button type="button" onclick="window.print()">Yazdır / PDF kaydet</button></div>
+  <table class="doc-sheet">
+    <thead><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandHead.cshtml" model="head" /></td></tr></thead>
+    <tfoot><tr><td><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></td></tr></tfoot>
+    <tbody><tr><td class="doc-body">
+      <div class="pf-parties">
+        <section class="pf-party"><h3>Satıcı / üretici</h3><strong>@(t.SellerLegalName ?? t.SellerName)</strong>@if (!string.IsNullOrWhiteSpace(t.SellerAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(t.SellerAddress)</div> }@if (!string.IsNullOrWhiteSpace(t.Phone)) { <div>Tel: @t.Phone</div> }</section>
+        <section class="pf-party"><h3>Alıcı</h3><strong>@Model.Customer?.Name</strong>@if (!string.IsNullOrWhiteSpace(Model.InstallAddress)) { <div>@KarakusAluminyum.Web.Services.Documents.PrintText.Address(Model.InstallAddress)</div> }</section>
+        <dl class="pf-info"><dt>Sipariş</dt><dd>@Model.OrderNumber</dd><dt>Teslim</dt><dd>@(Model.DeliveredOn is null ? "____/____/______" : D(Model.DeliveredOn))</dd><dt>Garanti</dt><dd>@years yıl@(ends is null ? "" : $" ({D(ends)} tarihine kadar)")</dd></dl>
+      </div>
+      <table class="pf-lines">
+        <thead><tr><th class="pf-no">Poz</th><th>Ürün</th><th>Marka / seri</th><th class="pf-num">Ölçü (mm)</th><th class="pf-num">Adet</th></tr></thead>
+        <tbody>
+        @foreach (var poz in pozlar)
+        {
+          <tr><td class="pf-no">@poz.Position</td><td>@poz.Design.Name<div style="font-size:.85em;color:#555">@KarakusAluminyum.Web.Models.Drawing.ProductCategories.Label(poz.Design.Category)</div></td><td>@(PozSheet.SeriesLabel(poz.Design) ?? "-")</td><td class="pf-num">@poz.Design.WidthMm × @poz.Design.HeightMm</td><td class="pf-num">@poz.Design.Quantity</td></tr>
+        }
+        @if (pozlar.Count == 0) { <tr><td class="pf-no">1</td><td>@Model.Title</td><td>-</td><td class="pf-num"></td><td class="pf-num"></td></tr> }
+        </tbody>
+      </table>
+      <h3>Garanti şartları</h3>
+      <ol style="margin:0 0 3mm 5mm;padding:0;font-size:9.5pt">
+        <li>Garanti süresi teslim tarihinden başlar ve @years yıldır. Bu süre içinde malzeme, imalat ve montaj kaynaklı arızalar ücretsiz giderilir.</li>
+        <li>Arıza bildirimi telefonla, yazılı olarak veya aşağıdaki QR kodla açılan servis talebi sayfasından yapılabilir. Onarım süresi bildirimden itibaren en fazla 20 iş günüdür.</li>
+        <li>Garanti süresi içinde onarımda geçen süre garanti süresine eklenir.</li>
+        <li>Kullanım kılavuzuna aykırı kullanım, darbe, kırılma, yetkisiz kişilerin müdahalesi, yapısal hareketler (oturma, çatlak), sel, yangın, deprem gibi doğal afetler ve bakım eksikliğinden doğan arızalar garanti kapsamı dışındadır.</li>
+        <li>Camlarda sonradan oluşan kırık ve çizikler, menteşe ve kilitlerin ayarı gibi kullanıma bağlı işler ile sarf malzemeleri (conta, fırça, fitil) garanti kapsamında değildir; ücretli servis olarak yapılır.</li>
+        <li>Tüketici hakları 6502 sayılı Tüketicinin Korunması Hakkında Kanun kapsamında saklıdır; uyuşmazlıklarda Tüketici Hakem Heyetine veya Tüketici Mahkemesine başvurulabilir.</li>
+      </ol>
+      <h3>Bakım önerileri</h3>
+      <p style="font-size:9.5pt">Profil ve camları yumuşak bez ve sabunlu suyla temizleyin; aşındırıcı ve çözücü kullanmayın. Yılda bir kez menteşe, kilit ve sürme raylarını temizleyip yağlayın, su tahliye deliklerinin açık olduğunu kontrol edin.</p>
+      <div style="display:flex;gap:4mm;align-items:center;margin:0 0 4mm;page-break-inside:avoid"><div style="width:22mm;flex:none">@Html.Raw(trackingQr.Svg)</div><div style="font-size:9pt">Servis veya bakım talebi için QR kodu okutun ya da şu adrese gidin:<br /><span style="word-break:break-all">@trackingQr.Url</span></div></div>
+      <table class="pf-sign"><tbody><tr>
+        <td><strong>Satıcı</strong><div>@(t.SellerLegalName ?? t.SellerName)</div><div class="pf-sign__line">Kaşe / İmza</div></td>
+        <td><strong>Alıcı</strong><div>@Model.Customer?.Name</div><div class="pf-sign__line">İmza</div></td>
+      </tr></tbody></table>
+    </td></tr></tbody>
+  </table>
+  <div class="doc-print-foot"><partial name="~/Areas/Admin/Views/Shared/_BrandFoot.cshtml" /></div>
+</body>
+</html>

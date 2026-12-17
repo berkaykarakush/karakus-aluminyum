@@ -133,13 +133,16 @@ public sealed class WindowCalculatorTests
         var c = Calc(Leaf(WindowOpenings.Left), quantity: 3);
         // Kasa 4 x 1006 mm = 4,024 m x 100 = 402,40
         // Kanat 4 x 882 mm = 3,528 m x 120 = 423,36
-        // Çıta 4 x 706 mm = 2,824 m x 10 = 28,24
-        Assert.Equal(939.40m, c.ProfileCost); // 854,00 x 1,10
+        // Çıta cam yuvası boyunda: 4 x 716 mm (cam 706 + 2 x 5 cam payı) = 2,864 m x 10 = 28,64
+        Assert.Equal(939.84m, c.ProfileCost); // 854,40 x 1,10
         Assert.Equal(300m, c.HardwareCost);
-        Assert.Equal(247.88m, c.LaborCost);   // 1239,40 x 0,20
-        Assert.Equal(1487.28m, c.UnitCost);
-        Assert.Equal(2230.92m, c.UnitPrice);  // cam fiyatı dahil değildir
-        Assert.Equal(6692.76m, c.TotalPrice);
+        Assert.Equal(247.97m, c.LaborCost);   // 1239,84 x 0,20
+        Assert.Equal(1487.81m, c.UnitCost);
+        Assert.Equal(2231.72m, c.UnitPrice);  // cam fiyatı dahil değildir
+        Assert.Equal(6695.16m, c.TotalPrice);
+        var bead = c.Cuts.Where(x => x.Profile == WindowCalculator.BeadProfile).ToList();
+        Assert.All(bead, x => Assert.Equal(716m, x.LengthMm));
+        Assert.Equal(706m, Assert.Single(c.Glass).WidthMm);
     }
 
     [Fact]
@@ -706,9 +709,10 @@ public sealed class DrawingPageTests(PostgresFixture postgres)
 
         var brands = await app.WithDbAsync(db => db.Brands.AsNoTracking().ToListAsync());
         Assert.Equal(ProductCategories.Aluminum, Assert.Single(brands, b => b.Name == "Linea Rossa").Category);
-        foreach (var name in new[] { "Winer", "Egepen", "Winsa" }) Assert.Equal(ProductCategories.Pvc, Assert.Single(brands, b => b.Name == name).Category);
-        foreach (var name in new[] { "Linea Rossa", "Winer", "Winsa" }) Assert.Null(Assert.Single(brands, b => b.Name == name).LogoPath); // logosu bulunamayan marka adıyla basılır
-        Assert.Equal("/images/brands/egepen.svg", Assert.Single(brands, b => b.Name == "Egepen").LogoPath);
+        // Winsa ve Egepen seri kataloğuyla panjur / cam balkon markası olarak da eklenir; PVC kaydı her birinde tektir.
+        foreach (var name in new[] { "Winer", "Egepen", "Winsa" }) Assert.Single(brands, b => b.Name == name && b.Category == ProductCategories.Pvc);
+        foreach (var name in new[] { "Linea Rossa", "Winer", "Winsa" }) Assert.All(brands.Where(b => b.Name == name), b => Assert.Null(b.LogoPath)); // logosu bulunamayan marka adıyla basılır
+        Assert.All(brands.Where(b => b.Name == "Egepen"), b => Assert.Equal("/images/brands/egepen.svg", b.LogoPath));
     }
 
     [Fact]
@@ -1941,7 +1945,7 @@ public sealed class BrandTests(PostgresFixture postgres)
             await first.WithDbAsync(async db =>
             {
                 db.Brands.RemoveRange(db.Brands.Where(b => !new[] { "Linea Rossa", "Winer", "Egepen", "Winsa" }.Contains(b.Name)));
-                (await db.Brands.SingleAsync(b => b.Name == "Egepen")).LogoPath = "/uploads/images/egepen.png";
+                (await db.Brands.SingleAsync(b => b.Name == "Egepen" && b.Category == ProductCategories.Pvc)).LogoPath = "/uploads/images/egepen.png";
                 (await db.SiteSettingRecords.SingleAsync(r => r.Key == "BrandsSeeded")).Value = "true";
                 return await db.SaveChangesAsync();
             });
@@ -1954,7 +1958,7 @@ public sealed class BrandTests(PostgresFixture postgres)
             var brands = await second.WithDbAsync(db => db.Brands.AsNoTracking().ToListAsync());
             total = brands.Count;
             Assert.Contains(brands, b => b.Name == "Fıratpen");
-            Assert.Equal("/uploads/images/egepen.png", Assert.Single(brands, b => b.Name == "Egepen").LogoPath); // tekrar eklenmez, logo korunur
+            Assert.Equal("/uploads/images/egepen.png", Assert.Single(brands, b => b.Name == "Egepen" && b.Category == ProductCategories.Pvc).LogoPath); // tekrar eklenmez, logo korunur
 
             await second.WithDbAsync(async db =>
             {
@@ -2167,8 +2171,13 @@ public sealed class BrandSeriesTests(PostgresFixture postgres)
         Assert.Equal(("76 mm", "5", "2"), (safir.DepthText, safir.ChambersText, safir.GasketsText));
         Assert.StartsWith("https://www.winsa.com.tr/", safir.SourceUrl);
         Assert.Equal(0, safir.FramePricePerM); // fiyat uydurulmaz, kullanıcı girer
-        var seeded = await app.WithDbAsync(db => db.ProfileSystems.CountAsync(p => p.BrandId != null && p.Brand!.Category == ProductCategories.Pvc));
+        var seeded = await app.WithDbAsync(db => db.ProfileSystems.CountAsync(p => p.BrandId != null));
         Assert.True(seeded >= BrandSeriesCatalog.All.Length);
+        // Katalog beş ürün türünü de kapsar; seri, markasıyla aynı ürün türündedir.
+        foreach (var category in ProductCategories.All)
+            Assert.True(await app.WithDbAsync(db => db.ProfileSystems.AnyAsync(p => p.BrandId != null && p.Category == category && p.Brand!.Category == category)), category);
+        var winstor = await app.WithDbAsync(db => db.ProfileSystems.AsNoTracking().SingleAsync(p => p.Name == "Winstor"));
+        Assert.Equal(37m, WindowDrawings.ParseSettings(winstor.SettingsJson).LamellaHeightMm);
 
         var (client, _) = await AdminAsync(app);
         var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/yonetim/cizim/sistemler?marka={safir.BrandId}"));
@@ -2211,7 +2220,7 @@ public sealed class BrandSeriesTests(PostgresFixture postgres)
         var app = postgres.Shared;
         var (client, _) = await AdminAsync(app);
         var token = await client.GetTokenAsync("/yonetim/cizim/sistemler/ekle?tur=pvc");
-        var winsa = await app.WithDbAsync(db => db.Brands.Where(b => b.Name == "Winsa").Select(b => b.Id).SingleAsync());
+        var winsa = await app.WithDbAsync(db => db.Brands.Where(b => b.Name == "Winsa" && b.Category == ProductCategories.Pvc).Select(b => b.Id).SingleAsync());
         var aluminum = await app.WithDbAsync(db => db.Brands.Where(b => b.Category == ProductCategories.Aluminum).Select(b => b.Id).FirstAsync());
         Assert.Contains($"value=\"{winsa}\" selected", await client.GetStringAsync($"/yonetim/cizim/sistemler/ekle?marka={winsa}"));
 

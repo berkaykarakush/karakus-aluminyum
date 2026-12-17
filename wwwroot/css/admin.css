@@ -409,3 +409,9 @@ form.ui-stackform>select,form.ui-stackform>input{flex:1 1 100%!important;max-wid
 @media screen{[data-part^="!"]{display:none!important}}
 @media print{.print-skip{display:none!important}}
 .doc-toolbar [data-print-parts]+[data-print-parts]{margin-left:6px}
+/* Tanım listesi (demirbaş detay vb.) ve yaklaşan tarih vurgusu */
+.ui-dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+.ui-dl dt{color:var(--muted)}
+.ui-dl dd{margin:0;font-weight:600}
+.ui-soon{color:#b45309;font-weight:600}
+.ui-late{color:#b91c1c;font-weight:700}

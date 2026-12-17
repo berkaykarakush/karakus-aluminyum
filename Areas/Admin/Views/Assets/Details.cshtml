@@ -1,0 +1,71 @@
+@model KarakusAluminyum.Web.Models.Production.Asset
+@using KarakusAluminyum.Web.Models.Production
+@{
+    ViewData["Title"] = Model.Name;
+    var today = KarakusAluminyum.Web.Services.Documents.PrintDates.Today;
+    var tr = KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture;
+    string D(DateOnly? d) => d?.ToString("dd.MM.yyyy") ?? "-";
+}
+<div class="admin-actions">
+  <h1>@Model.Name</h1>
+  <a class="admin-btn admin-btn--secondary" href="/yonetim/demirbaslar">Demirbaş listesi</a>
+  <a class="admin-btn" href="/yonetim/demirbaslar/duzenle/@Model.Id">Düzenle</a>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-default data-print-parts="costs" data-print-title="@Model.Name - Bakım geçmişi">Bakım geçmişi (masraflı)</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="" data-print-title="@Model.Name - Bakım geçmişi">Bakım geçmişi (masrafsız)</button>
+  <form method="post" action="/yonetim/demirbaslar/sil/@Model.Id" onsubmit="return confirm('Kayıt ve bakım geçmişi silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--danger">Sil</button></form>
+</div>
+<div class="admin-panel">
+  <dl class="ui-dl">
+    <dt>Tür</dt><dd>@Model.Kind</dd>
+    <dt>Plaka / no</dt><dd>@(Model.Code ?? "-")</dd>
+    <dt>Marka / model</dt><dd>@(Model.BrandModel ?? "-")</dd>
+    <dt>Seri / şasi no</dt><dd>@(Model.SerialNo ?? "-")</dd>
+    <dt>Zimmet / yer</dt><dd>@(Model.Employee?.Name ?? "-") @(Model.Location is null ? "" : "· " + Model.Location)</dd>
+    <dt>Kilometre</dt><dd>@(Model.Km?.ToString("N0", tr) ?? "-")</dd>
+    <dt>Alış</dt><dd>@D(Model.PurchaseDate)<span data-part="costs"> · @Model.PurchaseCost.ToString("N2", tr) ₺</span></dd>
+    <dt>Durum</dt><dd>@(Model.IsActive ? "Kullanımda" : "Pasif")</dd>
+  </dl>
+  @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="u-pre">@Model.Notes</p> }
+</div>
+<div class="admin-panel">
+  <h2>Takip tarihleri</h2>
+  @if (!AssetLabels.Dues(Model).Any()) { <p class="admin-muted">Tarih girilmemiş.</p> }
+  <ul>
+  @foreach (var (name, date) in AssetLabels.Dues(Model).OrderBy(x => x.Date))
+  {
+    <li>@name: <strong class="@(date < today ? "ui-late" : date <= today.AddDays(AssetLabels.WarnDays) ? "ui-soon" : "")">@D(date)</strong>@if (date < today) { <span> (geçti)</span> } else if (date <= today.AddDays(AssetLabels.WarnDays)) { <span> (@((date.DayNumber - today.DayNumber)) gün kaldı)</span> }</li>
+  }
+  </ul>
+</div>
+<div class="admin-panel">
+  <h2>Bakım, onarım ve giderler</h2>
+  @if (Model.Logs.Count == 0) { <p class="admin-muted">Kayıt yok.</p> }
+  else
+  {
+    <table class="admin-table">
+      <thead><tr><th>Tarih</th><th>Tür</th><th>Açıklama</th><th>Km</th><th>Sonraki tarih</th><th data-part="costs">Masraf</th><th class="wd-noprint"></th></tr></thead>
+      <tbody>
+      @foreach (var l in Model.Logs.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id))
+      {
+        <tr><td>@D(l.Date)</td><td>@l.Kind</td><td class="u-pre">@l.Description</td><td>@l.Km?.ToString("N0", tr)</td><td>@D(l.NextDue)</td><td data-part="costs">@l.Cost.ToString("N2", tr) ₺</td>
+          <td class="wd-noprint"><form method="post" action="/yonetim/demirbaslar/kayit-sil/@l.Id" onsubmit="return confirm('Kayıt silinsin mi?')">@Html.AntiForgeryToken()<button class="admin-btn admin-btn--ghost">Sil</button></form></td></tr>
+      }
+      </tbody>
+      <tfoot data-part="costs"><tr><td colspan="5"><strong>Toplam masraf</strong></td><td><strong>@Model.Logs.Sum(x => x.Cost).ToString("N2", tr) ₺</strong></td><td></td></tr></tfoot>
+    </table>
+  }
+  <form class="admin-form wd-noprint u-mt" method="post" action="/yonetim/demirbaslar/kayit/@Model.Id">
+    @Html.AntiForgeryToken()
+    <h3>Kayıt ekle</h3>
+    <div class="admin-grid">
+      <div><label>Tarih</label><input name="Date" type="date" value="@today.ToString("yyyy-MM-dd")" /></div>
+      <div><label>Tür</label><select name="Kind">@foreach (var k in AssetLabels.LogKinds) { <option>@k</option> }</select></div>
+      <div><label>Masraf (₺)</label><input name="Cost" type="number" step="0.01" min="0" value="0" /></div>
+      <div><label>Km</label><input name="Km" type="number" min="0" /></div>
+      <div><label>Sonraki tarih</label><input name="NextDue" type="date" /><small class="admin-muted">Muayene, sigorta, kasko veya bakım tarihini günceller.</small></div>
+    </div>
+    <label>Açıklama</label><input name="Description" required placeholder="ör. Periyodik bakım, yağ ve filtre değişimi" />
+    <div class="admin-actions"><button class="admin-btn">Ekle</button></div>
+  </form>
+  <p class="admin-muted wd-noprint">Masraf muhasebeye otomatik işlenmez; ödemeyi Ön muhasebe &gt; Giderler bölümünden kaydedin.</p>
+</div>

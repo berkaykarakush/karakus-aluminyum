@@ -1,0 +1,49 @@
+@model List<KarakusAluminyum.Web.Models.Production.Asset>
+@using KarakusAluminyum.Web.Models.Production
+@{
+    ViewData["Title"] = "Demirbaş ve araçlar";
+    var today = KarakusAluminyum.Web.Services.Documents.PrintDates.Today;
+    var kind = ViewBag.Kind as string;
+    var passive = (bool)ViewBag.Passive;
+    var warn = (bool)ViewBag.Warn;
+    var tr = KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture;
+}
+<div class="admin-actions">
+  <h1>Demirbaş ve araçlar</h1>
+  <a class="admin-btn" href="/yonetim/demirbaslar/ekle">+ Yeni kayıt</a>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-default data-print-parts="costs" data-print-title="Demirbaş listesi">Demirbaş listesi (değerli)</button>
+  <button class="admin-btn admin-btn--secondary" type="button" data-print-item data-print-parts="" data-print-title="Demirbaş listesi">Demirbaş listesi (değersiz)</button>
+</div>
+<p class="admin-muted">Araçların muayene, trafik sigortası ve kasko tarihleri ile makinelerin bakım tarihleri burada izlenir; @AssetLabels.WarnDays gün içinde dolan tarihler uyarı verir.</p>
+<div class="ui-toolbar">
+  <nav class="ui-segment" aria-label="Süz">
+    <a class="@(kind is null && !warn ? "active" : "")" href="/yonetim/demirbaslar">Tümü</a>
+    <a class="@(warn ? "active" : "")" href="/yonetim/demirbaslar?uyari=true">Tarihi yaklaşan</a>
+    @foreach (var k in AssetLabels.Kinds) { <a class="@(kind == k ? "active" : "")" href="/yonetim/demirbaslar?tur=@Uri.EscapeDataString(k)">@k</a> }
+  </nav>
+  <a class="admin-btn admin-btn--ghost" href="/yonetim/demirbaslar?pasif=@(!passive)">@(passive ? "Pasifleri gizle" : "Pasifleri de göster")</a>
+</div>
+<div class="admin-panel u-scroll">
+  @if (Model.Count == 0) { <div class="ui-empty">Kayıt yok. Araç, makine ve aletleri ekleyerek tarihlerini takip edin.</div> }
+  else
+  {
+    <table class="admin-table">
+      <thead><tr><th>Ad</th><th>Tür</th><th>Plaka / no</th><th>Zimmet</th><th>Yaklaşan tarih</th><th data-part="costs">Alış değeri</th><th data-part="costs">Bakım masrafı</th></tr></thead>
+      <tbody>
+      @foreach (var x in Model)
+      {
+        var next = AssetLabels.Dues(x).OrderBy(d => d.Date).FirstOrDefault();
+        <tr>
+          <td><a href="/yonetim/demirbaslar/detay/@x.Id">@x.Name</a>@if (!string.IsNullOrWhiteSpace(x.BrandModel)) { <div class="admin-muted">@x.BrandModel</div> }@if (!x.IsActive) { <span class="ui-badge">Pasif</span> }</td>
+          <td>@x.Kind</td>
+          <td>@x.Code</td>
+          <td>@(x.Employee?.Name ?? x.Location)</td>
+          <td>@if (next.Name is not null) { <span class="@(next.Date < today ? "ui-late" : next.Date <= today.AddDays(AssetLabels.WarnDays) ? "ui-soon" : "")">@next.Name: @next.Date.ToString("dd.MM.yyyy")</span> } else { <span class="admin-muted">-</span> }</td>
+          <td data-part="costs">@x.PurchaseCost.ToString("N2", tr) ₺</td>
+          <td data-part="costs">@x.Logs.Sum(l => l.Cost).ToString("N2", tr) ₺</td>
+        </tr>
+      }
+      </tbody>
+    </table>
+  }
+</div>
