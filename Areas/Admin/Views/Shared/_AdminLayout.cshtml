@@ -46,7 +46,7 @@
     if (accountantOnly) groups.Clear();
     if (seesAccounting) groups.Insert(accountantOnly ? 0 : 1, ("accounting", "Ön muhasebe", new()
     {
-        ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("Hızlı kayıt", "/yonetim/muhasebe/hizli", "/muhasebe/hizli", 0),
+        ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("İşlem ekle", "/yonetim/muhasebe/hizli", "/muhasebe/hizli", 0),
         ("Satış ve alış", "", "", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
         ("Para", "", "", 0), ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0),
         ("Personel ve stok", "", "", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("İzinler", "/yonetim/muhasebe/personel/izinler", "/muhasebe/personel/izinler", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Stok sayımı", "/yonetim/muhasebe/urunler/sayim", "/muhasebe/urunler/sayim", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),

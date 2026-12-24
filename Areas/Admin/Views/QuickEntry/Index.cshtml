@@ -1,24 +1,42 @@
 @model KarakusAluminyum.Web.Areas.Admin.Controllers.QuickEntryVm
 @using KarakusAluminyum.Web.Areas.Admin.Controllers
+@using KarakusAluminyum.Web.Areas.Admin.Models
 @using KarakusAluminyum.Web.Models.Accounting
 @using KarakusAluminyum.Web.Services.Documents
 @{
-    ViewData["Title"] = "Hızlı kayıt";
+    ViewData["Title"] = "İşlem ekle";
     var accounts = (Dictionary<int, string>)ViewBag.Accounts;
     var customers = (Dictionary<int, string>)ViewBag.Customers;
+    var employees = (List<QuickEmployee>)ViewBag.Employees;
     var categories = (Dictionary<int, string>)ViewBag.Categories;
     var recent = (List<QuickRecent>)ViewBag.Recent;
-    var modes = new[] { ("gelen", "Para geldi", "Müşteriden tahsilat veya başka bir giriş"), ("gider", "Masraf yaptım", "Yakıt, kira, fatura, malzeme…"), ("giden", "Para ödedim", "Tedarikçiye, ustaya veya başka bir çıkış") };
+    var dues = (List<QuickDue>)ViewBag.Dues;
+    var today = (DateOnly)ViewBag.Today;
+    var modes = new[] { ("gelen", "Para geldi", "Tahsilat, kapora"), ("giden", "Para ödedim", "Tedarikçi, usta"), ("gider", "Masraf", "Yakıt, kira, malzeme"), ("personel", "Personel", "Ücret, hakediş"), ("virman", "Aktarım", "Kasa ↔ banka") };
     var inv = System.Globalization.CultureInfo.InvariantCulture;
 }
-<div class="admin-actions"><h1>Hızlı kayıt</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe">Genel bakış</a></div>
-<p class="admin-muted">En sık yapılan üç kayıt tek formda. Fatura kesmek, çek/senet, personel hakedişi veya dövizli işlem için <a href="/yonetim/muhasebe">Genel bakış</a> sayfasındaki "Ne yapmak istiyorsunuz?" listesini kullanın.</p>
+@* Tek form: türü seç, tutarı ve tarihi yaz. Tarihin yanındaki saat düğmesi işlemi vadeli yapar (şimdi kasaya işlenmez, vade gününde ödenir). *@
+<div class="admin-actions"><h1>İşlem ekle</h1>
+  <details class="ui-menu">
+    <summary class="admin-btn admin-btn--secondary">Diğer işlemler</summary>
+    <div class="ui-menu__list">
+      <div class="ui-menu__head">Fatura</div>
+      <a href="/yonetim/muhasebe/faturalar/ekle?tur=Sale"><strong>Satış faturası</strong><span>Müşteriye fatura kes</span></a>
+      <a href="/yonetim/muhasebe/faturalar/ekle?tur=Purchase"><strong>Alış faturası</strong><span>Tedarikçi belgesini gir</span></a>
+      <a href="/yonetim/muhasebe/faturalar/yukle"><strong>Fatura yükle</strong><span>XML, PDF veya ZIP</span></a>
+      <div class="ui-menu__head">Diğer</div>
+      <a href="/yonetim/muhasebe/cek-senet/ekle"><strong>Çek / senet</strong><span>Alınan veya verilen</span></a>
+      <a href="/yonetim/muhasebe/vadeli/ekle?tur=Other"><strong>Vergi, SGK, kredi taksiti</strong><span>Ayrıntılı vadeli kayıt</span></a>
+      <a href="/yonetim/muhasebe/kasa-banka/yeni?tur=tahsilat"><strong>Dövizli / faturaya bağlı</strong><span>Kasa ve banka formu</span></a>
+    </div>
+  </details>
+</div>
 
 <div class="qe-layout">
 <form class="admin-panel admin-form qe-form" method="post" action="/yonetim/muhasebe/hizli" data-quick-entry>
   @Html.AntiForgeryToken()
   <div asp-validation-summary="All" class="wd-errors"></div>
-  <fieldset class="qe-modes"><legend>Ne oldu?</legend>
+  <fieldset class="qe-modes"><legend class="sr-only">İşlem türü</legend>
     @foreach (var (key, title, hint) in modes)
     {
       <label class="qe-mode"><input type="radio" name="Mode" value="@key" checked="@(Model.Mode == key)" /><strong>@title</strong><span>@hint</span></label>
@@ -27,8 +45,18 @@
 
   <div class="ac-grid">
     <div><label for="Amount">Tutar (TL) <span data-show="gider">KDV dahil</span></label><input id="Amount" name="Amount" type="number" step="0.01" min="0.01" inputmode="decimal" required autofocus value="@Model.Amount?.ToString(inv)" /></div>
-    <div><label for="Date">Tarih</label><input id="Date" name="Date" type="date" required value="@Model.Date.ToString("yyyy-MM-dd")" /></div>
+    <div><label for="Date"><span data-now>Tarih</span><span data-later hidden><span data-show="gelen">Tahsil edileceği gün</span><span data-show="giden gider personel">Ödeneceği gün</span></span></label>
+      <div class="qe-date">
+        <input id="Date" name="Date" type="date" required value="@Model.Date.ToString("yyyy-MM-dd")" data-today="@today.ToString("yyyy-MM-dd")" />
+        <input type="hidden" name="Later" value="@(Model.Later ? "true" : "false")" data-later-value />
+        <button type="button" class="qe-due" aria-pressed="@(Model.Later ? "true" : "false")" data-due-toggle title="Vadeli: şimdi kasaya işlenmesin, sonra ödensin / tahsil edilsin">@AdminIcons.Svg("clock")<span>Vadeli</span></button>
+      </div>
+      <div class="qe-quickdates" data-later hidden>
+        <button type="button" data-add-days="7">1 hafta</button><button type="button" data-add-days="15">15 gün</button><button type="button" data-add-days="30">1 ay</button><button type="button" data-add-days="60">2 ay</button>
+      </div>
+    </div>
   </div>
+  <p class="qe-later-note" data-later hidden>@AdminIcons.Svg("clock") <span><strong>Vadeli işlem.</strong> Kasaya / bankaya şimdi işlenmez; <span data-show="gelen">alacak</span><span data-show="giden gider personel">borç</span> olarak yazılır, vade gününde <a href="/yonetim/muhasebe/vadeli">Vadeli işlemler</a>de görünür ve <span data-show="gelen">tahsil edildiğinde</span><span data-show="giden gider personel">ödendiğinde</span> oradan düşülür.</span></p>
 
   <div data-show="gider">
     <div class="ac-grid">
@@ -37,36 +65,64 @@
       <div><label for="VatRate">KDV</label><select id="VatRate" name="VatRate">@foreach (var r in AccountingLabels.VatRates) { <option value="@r.ToString(inv)" selected="@(Model.VatRate == r)">%@r.ToString("0")</option> }</select></div>
     </div>
     <p class="admin-hint" data-vat-hint></p>
-    <label class="qe-check"><input type="checkbox" name="Later" value="true" checked="@Model.Later" data-later /> Henüz ödenmedi, sonra ödeyeceğim</label>
-    <div data-later-only><label for="DueDate">Ödeneceği gün</label><input id="DueDate" name="DueDate" type="date" value="@Model.DueDate?.ToString("yyyy-MM-dd")" /></div>
   </div>
 
-  <div data-account><label for="AccountId"><span data-show="gelen">Paranın girdiği</span><span data-show="gider giden">Paranın çıktığı</span> kasa / banka</label>
-    <select id="AccountId" name="AccountId"><option value="">Seçin</option>@foreach (var a in accounts) { <option value="@a.Key" selected="@(Model.AccountId == a.Key || (Model.AccountId is null && accounts.Count == 1))">@a.Value</option> }</select>
-    @if (accounts.Count == 0) { <p class="admin-hint">TL hesabı yok. <a href="/yonetim/muhasebe/kasa-banka/hesap/ekle">Kasa veya banka hesabı ekleyin.</a></p> }</div>
+  <div data-show="personel"><label for="EmployeeId">Personel</label>
+    <select id="EmployeeId" name="EmployeeId"><option value="">Seçin</option>@foreach (var e in employees) { <option value="@e.Id" data-salary="@e.NetSalary.ToString(inv)" selected="@(Model.EmployeeId == e.Id)">@e.Name</option> }</select>
+    @if (employees.Count == 0) { <p class="admin-hint">Personel yok. <a href="/yonetim/muhasebe/personel">Personel ekleyin.</a></p> }</div>
 
   <div data-show="gelen giden"><label for="CustomerId"><span data-show="gelen">Kimden</span><span data-show="giden">Kime</span> (cari, isteğe bağlı)</label>
     <select id="CustomerId" name="CustomerId"><option value="">Cari yok (diğer giriş / çıkış)</option>@foreach (var c in customers) { <option value="@c.Key" selected="@(Model.CustomerId == c.Key)">@c.Value</option> }</select>
-    <p class="admin-hint">Cari seçerseniz tutar carinin bakiyesinden ve en eski açık faturasından düşülür.</p></div>
+    <p class="admin-hint" data-now>Cari seçerseniz tutar carinin bakiyesinden ve en eski açık faturasından düşülür.</p></div>
+
+  <div class="ac-grid" data-now>
+    <div><label for="AccountId"><span data-show="gelen">Paranın girdiği hesap</span><span data-show="giden gider personel">Paranın çıktığı hesap</span><span data-show="virman">Çıkan hesap</span></label>
+      <select id="AccountId" name="AccountId"><option value="">Seçin</option>@foreach (var a in accounts) { <option value="@a.Key" selected="@(Model.AccountId == a.Key || (Model.AccountId is null && accounts.Count == 1))">@a.Value</option> }</select>
+      @if (accounts.Count == 0) { <p class="admin-hint">TL hesabı yok. <a href="/yonetim/muhasebe/kasa-banka/hesap/ekle">Kasa veya banka hesabı ekleyin.</a></p> }</div>
+    <div data-show="virman"><label for="ToAccountId">Giren hesap</label>
+      <select id="ToAccountId" name="ToAccountId"><option value="">Seçin</option>@foreach (var a in accounts) { <option value="@a.Key" selected="@(Model.ToAccountId == a.Key)">@a.Value</option> }</select></div>
+  </div>
+
+  <div class="ac-grid" data-later data-show="gelen giden personel" hidden>
+    <div><label for="Repeat">Tekrar</label><select id="Repeat" name="Repeat">
+      <option value="None" selected="@(Model.Repeat == Recurrence.None)">Tek sefer</option>
+      <option value="Weekly" selected="@(Model.Repeat == Recurrence.Weekly)">Her hafta</option>
+      <option value="Monthly" selected="@(Model.Repeat == Recurrence.Monthly)">Her ay</option></select></div>
+    <div data-repeat><label for="Count">Kaç kez</label><input id="Count" name="Count" type="number" min="1" max="52" value="@Model.Count" /></div>
+  </div>
 
   <div class="ac-grid">
     <div><label for="Description">Açıklama</label><input id="Description" name="Description" maxlength="300" value="@Model.Description" placeholder="Ör. Kapora, akaryakıt, cam alımı" /></div>
     <div data-show="gider"><label for="DocumentNumber">Fiş / belge no (isteğe bağlı)</label><input id="DocumentNumber" name="DocumentNumber" maxlength="60" value="@Model.DocumentNumber" /></div>
   </div>
-  <div class="admin-actions"><button class="admin-btn">Kaydet</button><span class="admin-muted">Kaydettikten sonra form yeni kayıt için boşalır; seçtiğiniz hesap hatırlanır.</span></div>
+  <div class="admin-actions"><button class="admin-btn"><span data-now>Kaydet</span><span data-later hidden>Vadeli kaydet</span></button><span class="admin-muted">Kaydettikten sonra form aynı türde boş açılır; seçtiğiniz hesap hatırlanır.</span></div>
 </form>
 
-<div class="admin-panel qe-recent">
-  <div class="ac-panel-head"><h2>Son hareketler</h2><a href="/yonetim/muhasebe/kasa-banka">Tümü</a></div>
-  @if (recent.Count == 0) { <div class="ui-empty">Henüz hareket yok.</div> }
-  else
-  {
-    <ul class="qe-list">@foreach (var x in recent)
+<div>
+  <div class="admin-panel qe-recent">
+    <div class="ac-panel-head"><h2>Yaklaşan vadeler</h2><a href="/yonetim/muhasebe/vadeli">Tümü</a></div>
+    @if (dues.Count == 0) { <div class="ui-empty ui-empty--sm">Açık vadeli kayıt yok. Saat düğmesiyle vadeli işlem ekleyebilirsiniz.</div> }
+    else
     {
-      <li><div><strong>@(x.Party ?? x.Description ?? x.Kind)</strong><span>@x.Date.ToString("dd.MM.yyyy") · @x.Kind@(x.Party is not null && x.Description is not null ? " · " + x.Description : "") · <a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.AccountId">@x.Account</a></span></div>
-        <b class="@(x.IsIn ? "ac-in" : "ac-out")">@(x.IsIn ? "+" : "-")@TurkishNumbers.Money(x.Amount)</b></li>
-    }</ul>
-  }
+      <ul class="qe-list">@foreach (var x in dues)
+      {
+        <li><div><strong><a href="/yonetim/muhasebe/vadeli/detay/@x.Id">@(x.Party ?? x.Description)</a></strong><span class="@(x.DueDate < today ? "ac-warn" : "")">@(x.DueDate < today ? "Gecikti · " : x.DueDate == today ? "Bugün · " : "")@x.DueDate.ToString("dd.MM.yyyy")@(x.Party is null ? "" : " · " + x.Description)</span></div>
+          <b class="@(x.IsIn ? "ac-in" : "ac-out")">@(x.IsIn ? "+" : "-")@TurkishNumbers.Money(x.Amount)</b></li>
+      }</ul>
+    }
+  </div>
+  <div class="admin-panel qe-recent">
+    <div class="ac-panel-head"><h2>Son hareketler</h2><a href="/yonetim/muhasebe/kasa-banka">Tümü</a></div>
+    @if (recent.Count == 0) { <div class="ui-empty ui-empty--sm">Henüz hareket yok.</div> }
+    else
+    {
+      <ul class="qe-list">@foreach (var x in recent)
+      {
+        <li><div><strong>@(x.Party ?? x.Description ?? x.Kind)</strong><span>@x.Date.ToString("dd.MM.yyyy") · @x.Kind@(x.Party is not null && x.Description is not null ? " · " + x.Description : "") · <a href="/yonetim/muhasebe/kasa-banka/hareketler/@x.AccountId">@x.Account</a></span></div>
+          <b class="@(x.IsIn ? "ac-in" : "ac-out")">@(x.IsIn ? "+" : "-")@TurkishNumbers.Money(x.Amount)</b></li>
+      }</ul>
+    }
+  </div>
 </div>
 </div>
 <script>
@@ -74,23 +130,49 @@
   const form = document.querySelector('[data-quick-entry]');
   if (!form) return;
   const amount = form.querySelector('#Amount'), vat = form.querySelector('#VatRate'), hint = form.querySelector('[data-vat-hint]');
-  const later = form.querySelector('[data-later]'), money = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
+  const date = form.querySelector('#Date'), laterValue = form.querySelector('[data-later-value]'), toggle = form.querySelector('[data-due-toggle]');
+  const employee = form.querySelector('#EmployeeId'), repeat = form.querySelector('#Repeat');
+  const money = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const plusDays = n => { const d = new Date(date.dataset.today + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); };
+  const mode = () => form.querySelector('[name=Mode]:checked')?.value || 'gelen';
+  const isLater = () => laterValue.value === 'true';
+  const show = (el, on) => { el.hidden = !on; el.querySelectorAll('select,input:not([type=hidden])').forEach(i => i.disabled = !on); };
   const apply = () => {
-    const mode = form.querySelector('[name=Mode]:checked')?.value || 'gelen';
-    form.querySelectorAll('[data-show]').forEach(el => {
-      const on = el.dataset.show.split(' ').includes(mode);
-      el.hidden = !on;
-      el.querySelectorAll('select,input').forEach(i => i.disabled = !on);
+    const m = mode(), later = isLater() && m !== 'virman';
+    toggle.hidden = m === 'virman';
+    toggle.setAttribute('aria-pressed', later);
+    form.classList.toggle('is-later', later);
+    // Önce kip (vadeli / şimdi), sonra tür: iki koşul da tutmalı.
+    form.querySelectorAll('[data-now],[data-later],[data-show]').forEach(el => {
+      const byTime = el.hasAttribute('data-later') ? later : el.hasAttribute('data-now') ? !later : true;
+      const byMode = el.dataset.show ? el.dataset.show.split(' ').includes(m) : true;
+      el.hidden = !(byTime && byMode);
     });
-    const deferred = mode === 'gider' && later.checked;
-    form.querySelectorAll('[data-later-only]').forEach(el => { el.hidden = !deferred; el.querySelectorAll('input').forEach(i => i.disabled = !deferred); });
-    const account = form.querySelector('[data-account]');
-    account.hidden = deferred; account.querySelector('select').disabled = deferred;
-    form.querySelector('#CategoryId').required = mode === 'gider';
-    account.querySelector('select').required = !deferred;
+    form.querySelectorAll('select,input:not([type=hidden])').forEach(i => i.disabled = !!i.closest('[hidden]'));
+    const repeating = later && repeat.value !== 'None';
+    form.querySelectorAll('[data-repeat]').forEach(el => show(el, repeating && !el.parentElement.closest('[hidden]')));
+    form.querySelector('#CategoryId').required = m === 'gider';
+    employee.required = m === 'personel';
+    form.querySelector('#AccountId').required = !later;
+    form.querySelector('#ToAccountId').required = m === 'virman';
     const total = parseFloat(amount.value), rate = parseFloat(vat.value);
-    hint.textContent = mode === 'gider' && total > 0 ? `KDV hariç ${money(total / (1 + rate / 100))}, KDV ${money(total - total / (1 + rate / 100))}` : '';
+    hint.textContent = m === 'gider' && total > 0 ? `KDV hariç ${money(total / (1 + rate / 100))}, KDV ${money(total - total / (1 + rate / 100))}` : '';
   };
+  toggle.addEventListener('click', () => {
+    const later = !isLater();
+    laterValue.value = later;
+    // Vadeli açılınca bugünkü tarih öne alınır (personelde 1 hafta, diğerlerinde 1 ay); kapanınca bugüne döner.
+    if (later && date.value <= date.dataset.today) date.value = plusDays(mode() === 'personel' ? 7 : 30);
+    if (!later && date.value > date.dataset.today) date.value = date.dataset.today;
+    apply();
+  });
+  form.querySelectorAll('[data-add-days]').forEach(b => b.addEventListener('click', () => { date.value = plusDays(+b.dataset.addDays); }));
+  employee.addEventListener('change', () => {
+    const salary = parseFloat(employee.selectedOptions[0]?.dataset.salary);
+    if (!amount.value && salary > 0) amount.value = salary;
+    apply();
+  });
   form.addEventListener('change', apply);
   amount.addEventListener('input', apply);
   apply();

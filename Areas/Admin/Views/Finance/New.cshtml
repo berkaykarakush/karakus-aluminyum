@@ -1,4 +1,5 @@
 @model KarakusAluminyum.Web.Areas.Admin.Controllers.CashFormVm
+@using KarakusAluminyum.Web.Areas.Admin.Models
 @using KarakusAluminyum.Web.Models.Accounting
 @using KarakusAluminyum.Web.Services.Accounting
 @using KarakusAluminyum.Web.Services.Documents
@@ -18,11 +19,7 @@
   @if (Model.Mode != "virman")
   {
     var isIn = Model.Mode is "tahsilat" or "giris";
-    <div class="ac-choice" data-when>
-      <label><input type="radio" name="vadeli" value="false" checked /> Şimdi @(isIn ? "tahsil edildi" : "ödendi") (kasaya/bankaya işlensin)</label>
-      <label><input type="radio" name="vadeli" value="true" /> Vadeli: sonra @(isIn ? "tahsil edilecek" : "ödenecek")</label>
-    </div>
-    <p class="ac-note" data-later hidden>Hesaba şimdi işlenmez. Tutar @(withCari ? "carinin bakiyesine" : "") @(isIn ? "alacak" : "borç") olarak yazılır ve vade gününde "Vadeli işlemler"de görünür; @(isIn ? "tahsil edildiğinde" : "ödendiğinde") oradan düşülür.</p>
+    <p class="qe-later-note" data-later hidden>@AdminIcons.Svg("clock") <span><strong>Vadeli işlem.</strong> Hesaba şimdi işlenmez. Tutar @(withCari ? "carinin bakiyesine" : "") @(isIn ? "alacak" : "borç") olarak yazılır ve vade gününde "Vadeli işlemler"de görünür; @(isIn ? "tahsil edildiğinde" : "ödendiğinde") oradan düşülür.</span></p>
   }
   @if (withCari)
   {
@@ -41,7 +38,13 @@
   }
   <div data-now><label for="accountId">@(Model.Mode == "virman" ? "Kaynak hesap" : "Hesap")</label><select id="accountId" name="accountId" required>@foreach (var a in accounts) { <option value="@a.Id">@a.Name (@a.Currency)</option> }</select></div>
   @if (Model.Mode == "virman") { <label for="toAccountId">Hedef hesap</label><select id="toAccountId" name="toAccountId" required>@foreach (var a in accounts) { <option value="@a.Id">@a.Name (@a.Currency)</option> }</select> }
-  <div class="ac-grid"><div><label for="date">Tarih</label><input id="date" type="date" name="date" value="@today" required /></div>
+  <div class="ac-grid"><div><label for="date">Tarih</label>
+    @if (Model.Mode != "virman")
+    {
+      <div class="qe-date"><input id="date" type="date" name="date" value="@today" required /><input type="hidden" name="vadeli" value="false" data-later-value />
+        <button type="button" class="qe-due" aria-pressed="false" data-due-toggle title="Vadeli: şimdi kasaya işlenmesin, sonra ödensin / tahsil edilsin">@AdminIcons.Svg("clock")<span>Vadeli</span></button></div>
+    }
+    else { <input id="date" type="date" name="date" value="@today" required /> }</div>
   <div data-later hidden><label for="dueDate">Vade (ödeneceği gün)</label><input id="dueDate" type="date" name="dueDate" value="@today" /></div></div>
   <label for="amount">Tutar <span data-now>(hesabın para biriminde)</span><span data-later hidden>(TL)</span></label><input id="amount" type="number" name="amount" step="0.01" min="0.01" required value="@(Model.Amount?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
   <div data-now><label for="exchangeRate">Kur (TL hesapta 1)</label><input id="exchangeRate" type="number" name="exchangeRate" step="0.0001" min="0" value="1" /></div>
@@ -50,14 +53,16 @@
 </form></div>
 <script>
 (() => {
-  const radios = document.querySelectorAll('[data-when] input');
-  if (!radios.length) return;
+  const toggle = document.querySelector('[data-due-toggle]');
+  if (!toggle) return;
+  const value = document.querySelector('[data-later-value]');
   const apply = () => {
-    const later = [...radios].find(r => r.checked)?.value === 'true';
+    const later = value.value === 'true';
+    toggle.setAttribute('aria-pressed', later);
     document.querySelectorAll('[data-now]').forEach(el => { el.hidden = later; el.querySelectorAll('select,input').forEach(i => i.disabled = later); });
     document.querySelectorAll('[data-later]').forEach(el => el.hidden = !later);
   };
-  radios.forEach(r => r.addEventListener('change', apply));
+  toggle.addEventListener('click', () => { value.value = value.value !== 'true'; apply(); });
   apply();
 })();
 </script>

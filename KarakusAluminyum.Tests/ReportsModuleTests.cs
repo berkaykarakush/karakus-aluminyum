@@ -211,12 +211,66 @@ public sealed class ReportsModuleTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task QuickEntry_ClockButtonRecordsLater_ForPaymentsStaffAndTransfers()
+    {
+        await using var app = postgres.CreateApp("reports_quick_later");
+        var client = await AdminAsync(app);
+        var (cashId, bankId, customerId, employeeId) = await app.WithDbAsync(async db =>
+        {
+            var cash = new FinanceAccount { Name = "Kasa " + Tag(), Currency = "TRY", Kind = FinanceAccountKind.Cash };
+            var bank = new FinanceAccount { Name = "Banka " + Tag(), Currency = "TRY", Kind = FinanceAccountKind.Bank };
+            var customer = new Customer { Name = "Tedarikçi " + Tag() };
+            var employee = new Employee { Name = "Usta " + Tag(), NetSalary = 10000m };
+            db.AddRange(cash, bank, customer, employee);
+            await db.SaveChangesAsync();
+            return (cash.Id, bank.Id, customer.Id, employee.Id);
+        });
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/muhasebe/hizli?tur=personel&vadeli=true"));
+        Assert.Contains("data-due-toggle", page);
+        Assert.Contains("aria-pressed=\"true\"", page);
+        var token = await client.GetTokenAsync("/yonetim/muhasebe/hizli");
+        var today = Web.Services.Documents.PrintDates.Today;
+        var due = today.AddDays(7).ToString("yyyy-MM-dd");
+
+        // Vadeli ödeme: kasaya işlenmez, carinin borcu olarak vadeli kayda yazılır.
+        var payLater = await client.PostFormAsync("/yonetim/muhasebe/hizli", token, ("Mode", "giden"), ("Amount", "2500"), ("Date", due), ("Later", "true"), ("CustomerId", customerId.ToString()));
+        Assert.Equal(HttpStatusCode.Redirect, payLater.StatusCode);
+        Assert.Contains("vadeli=true", payLater.Headers.Location!.ToString());
+        // Personel hakedişi her hafta, 4 kez.
+        var wage = await client.PostFormAsync("/yonetim/muhasebe/hizli", token, ("Mode", "personel"), ("Amount", "10000"), ("Date", due), ("Later", "true"), ("EmployeeId", employeeId.ToString()), ("Repeat", "Weekly"), ("Count", "4"));
+        Assert.Equal(HttpStatusCode.Redirect, wage.StatusCode);
+        // Cari ve açıklama yoksa vadeli kayıt açılmaz.
+        var invalid = await client.PostFormAsync("/yonetim/muhasebe/hizli", token, ("Mode", "gelen"), ("Amount", "100"), ("Date", due), ("Later", "true"));
+        Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
+        // Şimdi: personel ödemesi ve virman kasaya işlenir.
+        var salary = await client.PostFormAsync("/yonetim/muhasebe/hizli", token, ("Mode", "personel"), ("Amount", "3000"), ("Date", today.ToString("yyyy-MM-dd")), ("AccountId", cashId.ToString()), ("EmployeeId", employeeId.ToString()));
+        Assert.Equal(HttpStatusCode.Redirect, salary.StatusCode);
+        var transfer = await client.PostFormAsync("/yonetim/muhasebe/hizli", token, ("Mode", "virman"), ("Amount", "700"), ("Date", today.ToString("yyyy-MM-dd")), ("Later", "true"), ("AccountId", cashId.ToString()), ("ToAccountId", bankId.ToString()));
+        Assert.Equal(HttpStatusCode.Redirect, transfer.StatusCode);
+
+        var (dues, cash) = await app.WithDbAsync(async db => (
+            await db.Obligations.OrderBy(x => x.Id).Select(x => new { x.Kind, x.Direction, x.Amount, x.Date, x.DueDate, x.CustomerId, x.EmployeeId }).ToListAsync(),
+            await db.CashTransactions.Where(x => !x.IsCancelled).Select(x => new { x.Kind, x.IsIn, x.AmountTry, x.AccountId }).ToListAsync()));
+        Assert.Equal(5, dues.Count);
+        Assert.Equal((ObligationKind.Party, ObligationDirection.Payable, 2500m, today, today.AddDays(7)), (dues[0].Kind, dues[0].Direction, dues[0].Amount, dues[0].Date, dues[0].DueDate));
+        Assert.All(dues.Skip(1), x => Assert.Equal((ObligationKind.Employee, employeeId, 10000m), (x.Kind, x.EmployeeId!.Value, x.Amount)));
+        Assert.Equal(today.AddDays(28), dues[^1].DueDate);
+        Assert.Contains(cash, x => x.Kind == CashKind.Salary && x.AmountTry == 3000m);
+        Assert.Contains(cash, x => x.IsIn && x.AccountId == bankId && x.AmountTry == 700m);
+        Assert.Equal(3, cash.Count);
+
+        var after = WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/muhasebe/hizli"));
+        Assert.Contains("Yaklaşan vadeler", after);
+    }
+
+    [Fact]
     public async Task AccountingOverview_ListsTasks_AndMenuHasQuickEntryAndReportsHub()
     {
         var client = await UserAsync(postgres.Shared, "Accountant");
         var home = WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/muhasebe"));
-        Assert.Contains("Ne yapmak istiyorsunuz?", home);
+        Assert.Contains("İşlem ekle", home);
         Assert.Contains("/yonetim/muhasebe/hizli?tur=gider", home);
+        Assert.Contains("/yonetim/muhasebe/hizli?tur=giden&vadeli=true", home);
         Assert.Contains("href=\"/yonetim/muhasebe/hizli\"", home);
         Assert.Contains("href=\"/yonetim/raporlar\"", home);
         var hub = WebUtility.HtmlDecode(await client.GetStringAsync("/yonetim/muhasebe/raporlar"));
