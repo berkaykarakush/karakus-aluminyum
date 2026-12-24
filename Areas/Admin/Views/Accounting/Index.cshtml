@@ -11,43 +11,38 @@
     string M(decimal v) => TurkishNumbers.Money(v);
     string Pct(decimal part, decimal total) => total <= 0 ? "0" : (part / total * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }
-@* Düzen: Xero / Paraşüt ana ekranı. Tek "Yeni" menüsü, dört ana gösterge, tahsil edilecek ve ödenecek faturalar, yaklaşan vadeler, hesaplar. *@
+@* Düzen: Xero / Paraşüt ana ekranı. Tek "İşlem ekle" menüsü ve hızlı işlem şeridi, dört ana gösterge, tahsil edilecek ve ödenecek faturalar, yaklaşan vadeler, hesaplar. *@
 <div class="admin-actions">
   <h1>Genel bakış</h1>
   <span class="admin-muted">@today.ToString("dd MMMM yyyy, dddd", TurkishNumbers.Culture)</span>
-  <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/faturalar/yukle">@AdminIcons.Svg("upload") Fatura yükle</a>
   <details class="ui-menu">
-    <summary class="admin-btn">@AdminIcons.Svg("plus") Yeni</summary>
+    <summary class="admin-btn">@AdminIcons.Svg("plus") İşlem ekle</summary>
     <div class="ui-menu__list">
+      <div class="ui-menu__head">Para</div>
+      <a href="/yonetim/muhasebe/hizli?tur=gelen"><strong>Para geldi</strong><span>Tahsilat, kapora</span></a>
+      <a href="/yonetim/muhasebe/hizli?tur=giden"><strong>Para ödedim</strong><span>Tedarikçi, usta</span></a>
+      <a href="/yonetim/muhasebe/hizli?tur=gider"><strong>Masraf</strong><span>Yakıt, kira, malzeme</span></a>
+      <a href="/yonetim/muhasebe/hizli?tur=personel"><strong>Personel ücreti</strong><span>Ödeme veya hakediş</span></a>
+      <a href="/yonetim/muhasebe/hizli?tur=virman"><strong>Hesaplar arası aktarım</strong><span>Kasa ↔ banka</span></a>
       <div class="ui-menu__head">Fatura</div>
       <a href="/yonetim/muhasebe/faturalar/ekle?tur=Sale"><strong>Satış faturası</strong><span>Müşteriye fatura</span></a>
       <a href="/yonetim/muhasebe/faturalar/ekle?tur=Purchase"><strong>Alış faturası</strong><span>Tedarikçi belgesi</span></a>
-      <div class="ui-menu__head">Para</div>
-      <a href="/yonetim/muhasebe/kasa-banka/yeni?tur=tahsilat"><strong>Tahsilat</strong><span>Şimdi veya vadeli</span></a>
-      <a href="/yonetim/muhasebe/kasa-banka/yeni?tur=odeme"><strong>Ödeme</strong><span>Şimdi veya vadeli</span></a>
-      <a href="/yonetim/muhasebe/giderler/ekle"><strong>Gider</strong><span>Peşin, veresiye, vadeli</span></a>
-      <div class="ui-menu__head">Vadeli</div>
-      <a href="/yonetim/muhasebe/vadeli/ekle?tur=Employee"><strong>Personel hakedişi</strong><span>Ücreti yaz, sonra öde</span></a>
-      <a href="/yonetim/muhasebe/vadeli/ekle?tur=Other"><strong>Vadeli kayıt</strong><span>Vergi, SGK, kredi taksiti</span></a>
+      <a href="/yonetim/muhasebe/faturalar/yukle"><strong>Fatura yükle</strong><span>XML, PDF veya ZIP</span></a>
+      <div class="ui-menu__head">Diğer</div>
       <a href="/yonetim/muhasebe/cek-senet/ekle"><strong>Çek / senet</strong><span>Alınan veya verilen</span></a>
+      <a href="/yonetim/muhasebe/vadeli/ekle?tur=Other"><strong>Vergi, SGK, kredi taksiti</strong><span>Ayrıntılı vadeli kayıt</span></a>
     </div>
   </details>
 </div>
 
-@* Ne nerede: sık yapılan işler sade dille; her biri doğru forma gider. *@
-<h2 class="ac-hub-title">Ne yapmak istiyorsunuz?</h2>
-<div class="ac-tasks">
-  <a class="is-primary" href="/yonetim/muhasebe/hizli?tur=gelen"><strong>Para aldım</strong><span>Müşteriden tahsilat, kapora</span></a>
-  <a class="is-primary" href="/yonetim/muhasebe/hizli?tur=gider"><strong>Masraf yaptım</strong><span>Yakıt, kira, fatura, malzeme</span></a>
-  <a class="is-primary" href="/yonetim/muhasebe/hizli?tur=giden"><strong>Para ödedim</strong><span>Tedarikçiye, ustaya ödeme</span></a>
-  <a href="/yonetim/muhasebe/faturalar/ekle?tur=Sale"><strong>Fatura kestim</strong><span>Satış faturası</span></a>
-  <a href="/yonetim/muhasebe/faturalar/yukle"><strong>Fatura geldi</strong><span>Alış faturasını yükle veya gir</span></a>
-  <a href="/yonetim/muhasebe/vadeli/ekle?tur=Employee"><strong>Maaş / hakediş yazacağım</strong><span>Personel ücreti, sonra öde</span></a>
-  <a href="/yonetim/muhasebe/cek-senet/ekle"><strong>Çek veya senet aldım / verdim</strong><span>Vadesinde tahsil veya ödeme</span></a>
-  <a href="/yonetim/muhasebe/kasa-banka/yeni?tur=virman"><strong>Hesaplar arası para aktardım</strong><span>Kasadan bankaya, bankadan kasaya</span></a>
-  <a href="/yonetim/muhasebe/cariler"><strong>Kimin borcu var?</strong><span>Cari bakiyeler ve ekstre</span></a>
-  <a href="/yonetim/muhasebe/raporlar"><strong>Rapor almak istiyorum</strong><span>Ay, yıl, tarih aralığı; KDV, kâr</span></a>
-</div>
+@* Hızlı işlem: her biri aynı "İşlem ekle" formunu ilgili türde açar. Vadeli için formda tarihin yanındaki saat düğmesine basılır. *@
+<nav class="ac-quick" aria-label="Hızlı işlem">
+  <a href="/yonetim/muhasebe/hizli?tur=gelen"><b class="ac-in">+</b><strong>Para geldi</strong></a>
+  <a href="/yonetim/muhasebe/hizli?tur=giden"><b class="ac-out">−</b><strong>Para ödedim</strong></a>
+  <a href="/yonetim/muhasebe/hizli?tur=gider"><b class="ac-out">−</b><strong>Masraf</strong></a>
+  <a href="/yonetim/muhasebe/hizli?tur=personel"><b class="ac-out">−</b><strong>Personel ücreti</strong></a>
+  <a class="is-due" href="/yonetim/muhasebe/hizli?tur=giden&amp;vadeli=true">@AdminIcons.Svg("clock")<strong>Vadeli işlem</strong></a>
+</nav>
 
 <div class="ac-kpis">
   <div class="report-kpi ac-kpi--info"><span class="report-kpi__label">Kasa ve banka</span><strong class="report-kpi__value">@M(Model.CashTotal)</strong><span class="report-kpi__change"><a href="/yonetim/muhasebe/kasa-banka">@Model.Accounts.Count hesap</a></span></div>
