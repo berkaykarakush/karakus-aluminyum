@@ -26,37 +26,48 @@
         ? (await KarakusAluminyum.Web.Areas.Admin.Controllers.PaymentsController.DueAsync(Db, followUpDay)).Count(r => r.Status.State == KarakusAluminyum.Web.Models.Production.InstallmentState.Late) : 0;
     // Muayene, sigorta, kasko veya bakım tarihi 30 gün içinde dolan ya da geçmiş demirbaş ve araçlar.
     var assetDue = await KarakusAluminyum.Web.Areas.Admin.Controllers.AssetsController.AttentionCountAsync(Db, followUpDay);
-    var groups = new List<(string Key, string Title, List<(string Text, string Url, string Match, int Count)> Links)>
-    {
-        ("sales", "Satış", new() { ("Müşteri bulma", "", "", 0), ("Arama listesi", "/yonetim/crm/arama-listesi", "/crm/arama-listesi", callCount), ("Firma havuzu", "/yonetim/crm/firmalar", "/crm/firmalar", 0), ("İletişim mesajları", "/yonetim/mesajlar", "/mesajlar", unread),
-            ("Teklif ve sözleşme", "", "", 0), ("Keşifler", "/yonetim/kesif", "/kesif", dueSurveys), ("Teklifler", "/yonetim/crm/teklifler", "/crm/teklifler", 0), ("Kurumsal sunum", "/yonetim/sunum", "/sunum", 0), ("Sözleşmeler", "/yonetim/sozlesmeler", "/sozlesmeler", 0),
-            ("Müşteri ve ödeme", "", "", 0), ("Müşteriler", "/yonetim/crm/musteriler", "/crm/musteriler", 0), ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount) }),
-        ("production", "Üretim", new() { ("Siparişler", "/yonetim/siparisler", "/siparisler", lateOrders), ("Üretim planı", "/yonetim/siparisler/planlama", "/siparisler/planlama", 0), ("Çizim listeleri", "/yonetim/cizim", "/cizim", 0), ("Cam listeleri", "/yonetim/camlar", "/camlar", 0), ("Eksikler", "/yonetim/eksikler", "/eksikler", openPunch), ("Malzeme ihtiyacı", "/yonetim/uretim/malzeme-ihtiyaci", "/uretim/malzeme-ihtiyaci", 0), ("Barkod okut", "/yonetim/uretim/okut", "/uretim/okut", 0) }),
-        ("field", "Saha ve servis", new() { ("İş panosu", "/yonetim/isler", "/isler", lateTasks), ("Servis", "/yonetim/servis", "/servis", openServices), ("Personel takvimi", "/yonetim/takvim", "/takvim", 0), ("Montajcılar", "/yonetim/siparisler/montajcilar", "/siparisler/montajcilar", 0), ("Demirbaş ve araçlar", "/yonetim/demirbaslar", "/demirbaslar", assetDue) }),
-        ("definitions", "Tanımlar", new() { ("İş türleri", "/yonetim/isler/turler", "/isler/turler", 0), ("Profil sistemleri", "/yonetim/cizim/sistemler", "/cizim/sistemler", 0), ("Fiyat listeleri", "/yonetim/fiyat-listeleri", "/fiyat-listeleri", 0), ("Markalar", "/yonetim/markalar", "/markalar", 0), ("Barkod yazıcıları", "/yonetim/uretim/yazicilar", "/uretim/yazicilar", 0), ("Kesim makineleri", "/yonetim/uretim/makineler", "/uretim/makineler", 0) }),
-        ("content", "Site içeriği", new() { ("Hizmetler", "/yonetim/hizmetler", "/hizmetler", 0), ("Projeler", "/yonetim/projeler", "/projeler", 0), ("Referanslar", "/yonetim/referanslar", "/referanslar", 0), ("Sosyal medya", "/yonetim/sosyal-medya", "/sosyal-medya", 0), ("Galeri", "/yonetim/galeri", "/galeri", 0), ("Sık sorulan sorular", "/yonetim/sss", "/sss", 0) })
-    };
-    // Bilgi Merkezi kapalıyken yazılar menüde de görünmez; Site ayarları > Bilgi Merkezi ile açılır.
-    if (await Db.SiteSettingRecords.AnyAsync(x => x.Key == "BlogEnabled" && x.Value == "true")) groups.First(x => x.Key == "content").Links.Add(("Blog yazıları", "/yonetim/yazilar", "/yazilar", 0));
-    if (isAdmin) groups.Add(("admin", "Yönetim", new() { ("Site ayarları", "/yonetim/ayarlar", "/ayarlar", 0), ("Bildirimler", "/yonetim/bildirimler", "/bildirimler", 0), ("Belge şablonları", "/yonetim/sablonlar", "/sablonlar", 0), ("Kullanıcılar", "/yonetim/kullanicilar", "/kullanicilar", 0), ("Denetim kaydı", "/yonetim/denetim-kaydi", "/denetim-kaydi", 0) }));
+    // Menü iki katlıdır: solda yalnızca bölümler, seçilen bölümün sayfaları içeriğin üstünde sekme olarak durur.
+    // Primary: her zaman görünen sekme sayısı; sonrakiler "Daha fazla" menüsündedir. Url'si boş girdi o menüde ara başlıktır.
+    var editor = isAdmin || User.IsInRole("Editor");
+    var accountantOnly = User.IsInRole("Accountant") && !editor;
     var seesAccounting = isAdmin || User.IsInRole("Accountant");
     // Vadesi geçmiş, kapanmamış vadeli kayıtlar (personel hakedişi, cari, gider, vergi...).
     var lateDues = seesAccounting ? await Db.Obligations.CountAsync(x => !x.IsCancelled && x.DueDate < followUpDay && x.Amount > x.Payments.Where(p => !p.IsCancelled).Sum(p => p.AmountTry)) : 0;
-    var accountantOnly = User.IsInRole("Accountant") && !isAdmin && !User.IsInRole("Editor");
-    if (accountantOnly) groups.Clear();
-    if (seesAccounting) groups.Insert(accountantOnly ? 0 : 1, ("accounting", "Ön muhasebe", new()
+    var groups = new List<(string Key, string Title, int Primary, List<(string Text, string Url, string Match, int Count)> Links)>();
+    if (!accountantOnly)
     {
-        ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("İşlem ekle", "/yonetim/muhasebe/hizli", "/muhasebe/hizli", 0),
-        ("Satış ve alış", "", "", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0),
-        ("Para", "", "", 0), ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0),
-        ("Personel ve stok", "", "", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("İzinler", "/yonetim/muhasebe/personel/izinler", "/muhasebe/personel/izinler", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Stok sayımı", "/yonetim/muhasebe/urunler/sayim", "/muhasebe/urunler/sayim", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0),
-        ("Rapor", "", "", 0), ("Raporlar", "/yonetim/muhasebe/raporlar", "/muhasebe/raporlar", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
-    }));
-    if (accountantOnly) groups[0].Links.Insert(5, ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount));
-    if (accountantOnly) groups[0].Links.Add(("Demirbaş ve araçlar", "/yonetim/demirbaslar", "/demirbaslar", assetDue));
+        groups.Add(("sales", "Satış", 5, new() { ("Teklifler", "/yonetim/crm/teklifler", "/crm/teklifler", 0), ("Müşteriler", "/yonetim/crm/musteriler", "/crm/musteriler", 0), ("Keşifler", "/yonetim/kesif", "/kesif", dueSurveys), ("Sözleşmeler", "/yonetim/sozlesmeler", "/sozlesmeler", 0), ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount),
+            ("İletişim mesajları", "/yonetim/mesajlar", "/mesajlar", unread), ("Arama listesi", "/yonetim/crm/arama-listesi", "/crm/arama-listesi", callCount), ("Firma havuzu", "/yonetim/crm/firmalar", "/crm/firmalar", 0), ("Kurumsal sunum", "/yonetim/sunum", "/sunum", 0) }));
+        groups.Add(("production", "Üretim", 5, new() { ("Siparişler", "/yonetim/siparisler", "/siparisler", lateOrders), ("Çizim listeleri", "/yonetim/cizim", "/cizim", 0), ("Cam listeleri", "/yonetim/camlar", "/camlar", 0), ("Üretim planı", "/yonetim/siparisler/planlama", "/siparisler/planlama", 0), ("Eksikler", "/yonetim/eksikler", "/eksikler", openPunch),
+            ("Malzeme ihtiyacı", "/yonetim/uretim/malzeme-ihtiyaci", "/uretim/malzeme-ihtiyaci", 0), ("Barkod okut", "/yonetim/uretim/okut", "/uretim/okut", 0) }));
+        groups.Add(("field", "Saha ve servis", 5, new() { ("İş panosu", "/yonetim/isler", "/isler", lateTasks), ("Personel takvimi", "/yonetim/takvim", "/takvim", 0), ("Servis", "/yonetim/servis", "/servis", openServices), ("Montajcılar", "/yonetim/siparisler/montajcilar", "/siparisler/montajcilar", 0), ("Demirbaş ve araçlar", "/yonetim/demirbaslar", "/demirbaslar", assetDue) }));
+    }
+    if (seesAccounting)
+    {
+        var accounting = new List<(string Text, string Url, string Match, int Count)>
+        {
+            ("Genel bakış", "/yonetim/muhasebe", "/muhasebe$", 0), ("Faturalar", "/yonetim/muhasebe/faturalar", "/muhasebe/faturalar", 0), ("Cari hesaplar", "/yonetim/muhasebe/cariler", "/muhasebe/cariler", 0), ("Kasa ve banka", "/yonetim/muhasebe/kasa-banka", "/muhasebe/kasa-banka", 0), ("Giderler", "/yonetim/muhasebe/giderler", "/muhasebe/giderler", 0),
+            ("Para", "", "", 0), ("İşlem ekle", "/yonetim/muhasebe/hizli", "/muhasebe/hizli", 0), ("Vadeli işlemler", "/yonetim/muhasebe/vadeli", "/muhasebe/vadeli", lateDues), ("Çek ve senet", "/yonetim/muhasebe/cek-senet", "/muhasebe/cek-senet", 0),
+            ("Personel ve stok", "", "", 0), ("Personel", "/yonetim/muhasebe/personel", "/muhasebe/personel", 0), ("İzinler", "/yonetim/muhasebe/personel/izinler", "/muhasebe/personel/izinler", 0), ("Ürün ve stok", "/yonetim/muhasebe/urunler", "/muhasebe/urunler", 0), ("Stok sayımı", "/yonetim/muhasebe/urunler/sayim", "/muhasebe/urunler/sayim", 0),
+            ("Rapor", "", "", 0), ("Proje analizi", "/yonetim/muhasebe/projeler", "/muhasebe/projeler", 0), ("Raporlar", "/yonetim/muhasebe/raporlar", "/muhasebe/raporlar", 0), ("Veri aktarımı", "/yonetim/muhasebe/aktar", "/muhasebe/aktar", 0)
+        };
+        if (accountantOnly) { accounting.Insert(5, ("Ödeme takibi", "/yonetim/odemeler", "/odemeler", lateCount)); accounting.Add(("Demirbaş ve araçlar", "/yonetim/demirbaslar", "/demirbaslar", assetDue)); }
+        groups.Insert(accountantOnly ? 0 : 1, ("accounting", "Ön muhasebe", accountantOnly ? 6 : 5, accounting));
+    }
+    if (!accountantOnly)
+    {
+        var content = new List<(string Text, string Url, string Match, int Count)> { ("Hizmetler", "/yonetim/hizmetler", "/hizmetler", 0), ("Projeler", "/yonetim/projeler", "/projeler", 0), ("Galeri", "/yonetim/galeri", "/galeri", 0), ("Referanslar", "/yonetim/referanslar", "/referanslar", 0), ("Sosyal medya", "/yonetim/sosyal-medya", "/sosyal-medya", 0), ("Sık sorulan sorular", "/yonetim/sss", "/sss", 0) };
+        // Bilgi Merkezi kapalıyken yazılar menüde de görünmez; Site ayarları > Bilgi Merkezi ile açılır.
+        if (await Db.SiteSettingRecords.AnyAsync(x => x.Key == "BlogEnabled" && x.Value == "true")) content.Add(("Blog yazıları", "/yonetim/yazilar", "/yazilar", 0));
+        groups.Add(("content", "Web sitesi", content.Count, content));
+        var settings = new List<(string Text, string Url, string Match, int Count)>();
+        if (isAdmin) settings.AddRange(new[] { ("Site ayarları", "/yonetim/ayarlar", "/ayarlar", 0), ("Kullanıcılar", "/yonetim/kullanicilar", "/kullanicilar", 0), ("Belge şablonları", "/yonetim/sablonlar", "/sablonlar", 0), ("Bildirimler", "/yonetim/bildirimler", "/bildirimler", 0), ("Ürün ve üretim", "", "", 0) });
+        settings.AddRange(new[] { ("Profil sistemleri", "/yonetim/cizim/sistemler", "/cizim/sistemler", 0), ("Markalar", "/yonetim/markalar", "/markalar", 0), ("Fiyat listeleri", "/yonetim/fiyat-listeleri", "/fiyat-listeleri", 0), ("İş türleri", "/yonetim/isler/turler", "/isler/turler", 0), ("Barkod yazıcıları", "/yonetim/uretim/yazicilar", "/uretim/yazicilar", 0), ("Kesim makineleri", "/yonetim/uretim/makineler", "/uretim/makineler", 0) });
+        if (isAdmin) settings.AddRange(new[] { ("Güvenlik", "", "", 0), ("Denetim kaydı", "/yonetim/denetim-kaydi", "/denetim-kaydi", 0) });
+        groups.Add(("admin", "Ayarlar", isAdmin ? 4 : 6, settings));
+    }
     bool Matches(string match) => match.EndsWith('$') ? currentPath == "/yonetim" + match.TrimEnd('$') : currentPath == "/yonetim" + match || currentPath.StartsWith("/yonetim" + match + "/");
     // Aynı öneki paylaşan bağlantılardan (Siparişler / Üretim planı) yalnızca en özel olanı seçili görünür.
-    // Url'si boş girdiler menüde ara başlıktır (ör. Ön muhasebe > Nakit); bağlantı değildir.
     var activeMatch = groups.SelectMany(g => g.Links).Where(l => l.Url != "").Select(l => l.Match).Where(Matches).OrderByDescending(m => m.Length).FirstOrDefault();
     bool Active(string match) => match != "" && (match == activeMatch || (match == "/raporlar" && Matches(match)));
     // Üst çubuk: kullanıcının adı ve bekleyen işlerin özeti (bildirim zili).
@@ -71,8 +82,11 @@
         ("Açık servis talebi", "/yonetim/servis", openServices), ("Giderilmemiş eksik", "/yonetim/eksikler", openPunch), ("Vadesi geçen vadeli kayıt", "/yonetim/muhasebe/vadeli?durum=geciken", lateDues), ("Tarihi yaklaşan demirbaş / araç", "/yonetim/demirbaslar?uyari=true", assetDue)
     };
     alerts = alerts.Where(a => a.Count > 0).ToList();
-    // Sayfa başlığının üstünde bulunulan bölümün adı yazılır (Tabler "page-pretitle").
-    var pretitle = groups.FirstOrDefault(g => g.Links.Any(l => Active(l.Match))).Title;
+    // Bulunulan bölüm ve sekmeleri; "Daha fazla"daki açık sayfa da sekme olarak öne çıkar.
+    var current = groups.FirstOrDefault(g => g.Links.Any(l => Active(l.Match)));
+    var tabs = current.Links?.Where((l, i) => l.Url != "" && (i < current.Primary || Active(l.Match))).ToList();
+    var more = current.Links?.Where((l, i) => i >= current.Primary && !Active(l.Match)).ToList();
+    if (more is not null) more = more.Where((l, i) => l.Url != "" || (i + 1 < more.Count && more[i + 1].Url != "")).ToList();
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -91,33 +105,25 @@
 <body class="admin">
 <div class="admin-app" id="adminApp">
 <aside class="admin-sidebar" aria-label="Yönetim menüsü">
-  <a class="admin-brand" href="/yonetim"><img src="/images/transparent.webp" alt="Karakuş Alüminyum" width="190" height="58"/></a>
+  <a class="admin-brand" href="/yonetim"><img src="/images/logo-ust.webp" alt="Karakuş Alüminyum" width="206" height="64"/></a>
   <a class="admin-nav-home @(currentPath == "/yonetim" ? "active" : "")" href="/yonetim">@AdminIcons.Svg("home")Ana Sayfa</a>
   <a class="admin-nav-home @(Active("/raporlar") ? "active" : "")" href="/yonetim/raporlar">@AdminIcons.Svg("chart")Raporlar</a>
   @foreach (var group in groups)
   {
-    var open = group.Links.Any(l => Active(l.Match));
     var total = group.Links.Sum(l => l.Count);
-    <details class="nav-group" data-nav-group="@group.Key" data-active="@(open ? "1" : "0")" open="@open">
-      <summary>@AdminIcons.Svg(group.Key)<span>@group.Title</span>@if (total > 0) { <span class="nav-group__badge">@total</span> }</summary>
-      <nav class="admin-nav" aria-label="@group.Title">
-        @foreach (var link in group.Links)
-        {
-          if (link.Url == "") { <span class="admin-nav-label">@link.Text</span> continue; }
-          <a class="@(Active(link.Match) ? "active" : "")" href="@link.Url" aria-current="@(Active(link.Match) ? "page" : null)"><span>@link.Text</span>@if (link.Count > 0) { <span class="admin-nav-count">@link.Count</span> }</a>
-        }
-      </nav>
-    </details>
+    if (group.Key == "content") { <span class="admin-nav-gap" aria-hidden="true"></span> }
+    <a data-nav-group="@group.Key" class="admin-nav-home @(group.Key == current.Key ? "active" : "")" href="@group.Links[0].Url">@AdminIcons.Svg(group.Key)<span>@group.Title</span>@if (total > 0) { <span class="admin-nav-count">@total</span> }</a>
   }
-  <div class="admin-sidebar-bottom"><a class="@(currentPath == "/yonetim/cop-kutusu" ? "active" : "")" href="/yonetim/cop-kutusu">@AdminIcons.Svg("trash")Çöp kutusu</a><a href="/" target="_blank" rel="noopener">@AdminIcons.Svg("external")Siteyi görüntüle</a></div>
+  <div class="admin-sidebar-bottom"><a class="admin-nav-home @(currentPath == "/yonetim/cop-kutusu" ? "active" : "")" href="/yonetim/cop-kutusu">@AdminIcons.Svg("trash")Çöp kutusu</a></div>
 </aside>
 <div class="admin-backdrop" onclick="document.getElementById('adminApp').classList.remove('sidebar-open')"></div>
 <section class="admin-main">
   <header class="admin-topbar">
     <button class="admin-mobile-toggle" type="button" onclick="document.getElementById('adminApp').classList.toggle('sidebar-open')" aria-label="Menüyü aç">☰</button>
-    @if (!accountantOnly) { <form class="admin-search" method="get" action="/yonetim/ara" role="search"><input type="search" name="q" value="@Context.Request.Query["q"]" placeholder="Müşteri, teklif, sözleşme, çizim ara..." aria-label="Panelde ara"/></form> }
+    <form class="admin-search" method="get" action="@(accountantOnly ? null : "/yonetim/ara")" role="search"><input type="search" name="q" id="admin-q" value="@Context.Request.Query["q"]" autocomplete="off" placeholder="@(accountantOnly ? "Sayfa ara" : "Kayıt veya sayfa ara")" aria-label="Panelde ara" aria-controls="admin-jump"/><kbd>/</kbd>
+      <nav id="admin-jump" class="ui-menu__list" aria-label="Sayfalar" hidden>@foreach (var g in groups) { foreach (var l in g.Links.Where(l => l.Url != "")) { <a href="@l.Url" hidden><strong>@l.Text</strong><span>@g.Title</span></a> } }</nav>
+    </form>
     <div class="admin-top-right">
-      <a class="admin-help-link @(currentPath == "/yonetim/yardim" ? "active" : "")" href="/yonetim/yardim" title="Yardım ve kullanım kılavuzu">@AdminIcons.Svg("help")<span>Yardım</span></a>
       <details class="ui-menu admin-alerts">
         <summary class="admin-help-link" title="Bekleyen işler" aria-label="Bekleyen işler">@AdminIcons.Svg("bell")@if (alerts.Count > 0) { <span class="admin-alerts__dot">@alerts.Sum(a => a.Count)</span> }</summary>
         <div class="ui-menu__list">
@@ -126,120 +132,41 @@
           @if (alerts.Count == 0) { <div class="ui-empty" style="padding:16px">Bekleyen iş yok.</div> }
         </div>
       </details>
-      <span class="admin-user" title="@userName"><span class="admin-avatar" aria-hidden="true">@(displayName.FirstOrDefault().ToString().ToUpperInvariant())</span><span class="admin-user__text"><span class="admin-user__name">@displayName</span><span class="admin-user__role">@roleName</span></span></span>
-      <form method="post" action="/yonetim-cikis">@Html.AntiForgeryToken()<button class="admin-logout" type="submit" title="Çıkış">@AdminIcons.Svg("logout")<span>Çıkış</span></button></form>
+      <details class="ui-menu admin-account">
+        <summary title="@userName" aria-label="Hesap"><span class="admin-avatar" aria-hidden="true">@(displayName.FirstOrDefault().ToString().ToUpperInvariant())</span></summary>
+        <div class="ui-menu__list">
+          <div class="admin-account__who"><strong>@displayName</strong><span>@roleName</span></div>
+          <hr/>
+          <a href="/yonetim/yardim"><strong>Yardım</strong></a>
+          <a href="/" target="_blank" rel="noopener"><strong>Siteyi görüntüle</strong></a>
+          <hr/>
+          <form method="post" action="/yonetim-cikis">@Html.AntiForgeryToken()<button class="ui-menu__btn" type="submit"><strong>Çıkış yap</strong></button></form>
+        </div>
+      </details>
     </div>
   </header>
-  <main class="admin-content">@if (!string.IsNullOrEmpty(pretitle)) { <p class="page-pretitle">@pretitle</p> }@if (TempData["Notice"] is string notice) { <p class="notice">@notice</p> }@RenderBody()</main>
+  @if (tabs is { Count: > 1 })
+  {
+    var moreCount = more!.Sum(l => l.Count);
+    <div class="admin-local">
+      <nav class="admin-local__tabs" aria-label="@current.Title">
+        @foreach (var link in tabs) { <a class="@(Active(link.Match) ? "active" : "")" href="@link.Url" aria-current="@(Active(link.Match) ? "page" : null)"><span>@link.Text</span>@if (link.Count > 0) { <span class="admin-nav-count">@link.Count</span> }</a> }
+      </nav>
+      @if (more!.Count > 0)
+      {
+        <details class="ui-menu admin-local__more">
+          <summary><span>Daha fazla</span>@if (moreCount > 0) { <span class="admin-nav-count">@moreCount</span> }</summary>
+          <div class="ui-menu__list">
+            @foreach (var link in more) { if (link.Url == "") { <div class="ui-menu__head">@link.Text</div> continue; } <a href="@link.Url"><strong><span>@link.Text</span>@if (link.Count > 0) { <span class="admin-nav-count">@link.Count</span> }</strong></a> }
+          </div>
+        </details>
+      }
+    </div>
+  }
+  <main class="admin-content">@if (TempData["Notice"] is string notice) { <p class="notice">@notice</p> }@RenderBody()</main>
   <footer class="admin-footer">© @KarakusAluminyum.Web.Models.SiteSettings.CopyrightYears Karakuş Alüminyum</footer>
 </section>
 </div>
 <template id="print-icon-tpl">@AdminIcons.Svg("print")</template>
-<script>
-document.querySelectorAll('input[type=file][data-image-preview]').forEach(function(input){input.addEventListener('change',function(){const target=document.getElementById(input.dataset.imagePreview);if(!target||!input.files||!input.files[0])return;const reader=new FileReader();reader.onload=e=>{target.src=e.target.result;target.hidden=false};reader.readAsDataURL(input.files[0]);});});
-// Menü: aynı anda tek bölüm açık kalır (akordeon); bulunulan sayfanın bölümü her zaman açıktır, son açılan bölüm hatırlanır.
-(function(){
-  const KEY='admin_nav_last';let last='sales';
-  try{last=localStorage.getItem(KEY)||last;}catch{}
-  const groups=Array.from(document.querySelectorAll('[data-nav-group]'));
-  const hasActive=groups.some(g=>g.dataset.active==='1');
-  groups.forEach(function(group){
-    group.open=group.dataset.active==='1'||(!hasActive&&group.dataset.navGroup===last);
-    group.querySelector('summary').addEventListener('click',function(){
-      if(group.open)return;
-      groups.forEach(g=>{if(g!==group)g.open=false;});
-      try{localStorage.setItem(KEY,group.dataset.navGroup);}catch{}
-    });
-  });
-})();
-// Sayfa düzeni (bütün ekranlarda aynı kurallar):
-(function(){
-  const content=document.querySelector('.admin-content');if(!content)return;
-  const h1=content.querySelector('h1');
-  const header=h1?(h1.closest('.admin-actions,.admin-page-heading')||h1):null;
-  // 1) Bildirim, bölüm adı ile başlığın arasında değil başlığın altında görünür.
-  const notice=content.querySelector(':scope > .notice');
-  if(notice&&header){header.after(notice);}
-  // 2) Başlıkta çok düğme varsa ilk ana düğme kalır, diğerleri "Diğer" menüsüne girer.
-  const bar=header&&(header.classList.contains('admin-actions')?header:header.querySelector(':scope > .admin-actions'));
-  if(bar){
-    // Yazdırma: data-print-item işaretli çıktılar "Diğer" menüsüne girmez; başlığın sağında her zaman görünen
-    // yazıcı simgeli "Yazdır" düğmesinde toplanır. Tek çıktı varsa düğmenin kendisi, birden çoksa açılır liste olur.
-    const prints=Array.from(bar.querySelectorAll(':scope > [data-print-item]'));
-    if(prints.length){
-      const icon=document.getElementById('print-icon-tpl').innerHTML;
-      const date=bar.querySelector(':scope > .print-date');
-      const group=document.createElement('div');group.className='ui-print';
-      if(prints.length===1){
-        const b=prints[0];b.className='admin-btn ui-print__btn';
-        b.innerHTML=icon+'<span>Yazdır</span>'+(/yazd[ıi]r|pdf/i.test(b.textContent)?'':'<small>'+b.textContent.trim()+'</small>');
-        b.title=b.title||'Yazdır veya PDF olarak kaydet';
-        group.appendChild(b);
-      }else{
-        const menu=document.createElement('details');menu.className='ui-menu ui-print__menu';
-        menu.innerHTML='<summary class="admin-btn ui-print__btn">'+icon+'<span>Yazdır</span></summary><div class="ui-menu__list"><div class="ui-menu__head">Yazdır / PDF</div></div>';
-        const list=menu.lastChild;
-        prints.forEach(b=>{b.className='ui-menu__btn';b.innerHTML='<strong>'+b.innerHTML+'</strong>';list.appendChild(b);});
-        // Menüden seçilen çıktı yazdırma başlatınca menü kapanır.
-        list.addEventListener('click',()=>menu.removeAttribute('open'));
-        group.appendChild(menu);
-      }
-      if(date)group.prepend(date);
-      bar.appendChild(group);
-    }
-    // Başlıkta tek ana (mavi) düğme olur; ikinci ve sonrakiler ikincil görünür.
-    Array.from(bar.querySelectorAll(':scope > a.admin-btn, :scope > button.admin-btn, :scope > form > .admin-btn')).filter(b=>!b.matches('.ui-print__btn,.admin-btn--secondary,.admin-btn--danger,.admin-btn--success,.admin-btn--ghost')).slice(1).forEach(b=>b.classList.add('admin-btn--secondary'));
-    const items=Array.from(bar.children).filter(el=>el!==h1&&!el.matches('.ui-print')&&(el.matches('a.admin-btn,button.admin-btn')||(el.matches('form')&&el.querySelector('.admin-btn'))));
-    if(items.length>=3){
-      const isPrimary=el=>{const b=el.matches('.admin-btn')?el:el.querySelector('.admin-btn');return !b.classList.contains('admin-btn--secondary')&&!b.classList.contains('admin-btn--danger');};
-      const keep=items.find(isPrimary)||items[0];
-      const menu=document.createElement('details');menu.className='ui-menu';
-      menu.innerHTML='<summary class="admin-btn admin-btn--secondary">Diğer</summary><div class="ui-menu__list"></div>';
-      const list=menu.lastChild;
-      items.filter(el=>el!==keep).forEach(el=>{
-        const b=el.matches('.admin-btn')?el:el.querySelector('.admin-btn');
-        const danger=b.classList.contains('admin-btn--danger');
-        b.className='ui-menu__btn'+(danger?' ac-out':'');
-        if(el.tagName==='A'){el.className='';el.innerHTML='<strong>'+el.innerHTML+'</strong>';}
-        else{b.innerHTML='<strong>'+b.innerHTML+'</strong>';}
-        if(danger&&!list.querySelector('hr'))list.appendChild(document.createElement('hr'));
-        list.appendChild(el);
-      });
-      // Tehlikeli işlemler (sil, iptal) menünün sonunda durur.
-      Array.from(list.children).filter(el=>el.querySelector('.ac-out')||el.classList.contains('ac-out')).forEach(el=>list.appendChild(el));
-      bar.insertBefore(menu,keep.nextSibling);
-      bar.insertBefore(keep,menu);
-    }
-  }
-  // 3) Başlık altındaki uzun açıklama tek satıra iner; "Devamı" ile açılır.
-  const intro=header&&header.nextElementSibling;
-  if(intro&&intro.tagName==='P'&&!intro.classList.contains('notice')&&intro.textContent.trim().length>110){
-    intro.classList.add('page-intro');
-    const more=document.createElement('button');more.type='button';more.className='page-intro__more';more.textContent='Devamı';
-    more.addEventListener('click',()=>{const open=intro.classList.toggle('is-open');more.textContent=open?'Kapat':'Devamı';});
-    intro.after(more);
-  }
-  // 4) Para ve sayı sütunları sağa yaslanır (bütün tablolar).
-  const numeric=/^[-−+]?%?\s?[\d.]+(,\d+)?\s?(%|TL|TRY|USD|EUR|₺|m²|m|adet|Adet)?$/;
-  document.querySelectorAll('.admin-content table.admin-table').forEach(table=>{
-    const rows=Array.from(table.tBodies).flatMap(b=>Array.from(b.rows));if(!rows.length)return;
-    const width=Math.max(...rows.map(r=>r.cells.length));
-    for(let c=0;c<width;c++){
-      const cells=rows.map(r=>r.cells[c]).filter(td=>td&&td.colSpan===1);
-      const filled=cells.filter(td=>td.textContent.trim()!==''&&td.textContent.trim()!=='-');
-      if(!filled.length||!filled.every(td=>{const t=td.textContent.trim().replace(/\s+/g,' ');return numeric.test(t)&&!/^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(t);}))continue;
-      if(filled.every(td=>/^\d{1,3}$/.test(td.textContent.trim()))&&c===0)continue; // sıra no
-      cells.forEach(td=>td.classList.add('num'));
-      const th=table.tHead&&table.tHead.rows[0]&&table.tHead.rows[0].cells[c];if(th&&th.colSpan===1)th.classList.add('num');
-    }
-  });
-  // 5) Süzgeç formlarında seçim değişince liste hemen yenilenir (Filtrele'ye basmak gerekmez).
-  content.querySelectorAll('form[method=get i]').forEach(form=>{
-    if(form.closest('.admin-topbar'))return;
-    form.querySelectorAll('select,input[type=checkbox],input[type=date]').forEach(el=>el.addEventListener('change',()=>{if(form.requestSubmit)form.requestSubmit();else form.submit();}));
-  });
-  // Açık menü dışına tıklanınca kapanır.
-  document.addEventListener('click',e=>{document.querySelectorAll('details.ui-menu[open]').forEach(m=>{if(!m.contains(e.target))m.open=false;});});
-})();
-</script>
+<script src="~/js/admin-layout.js" asp-append-version="true"></script>
 </body></html>

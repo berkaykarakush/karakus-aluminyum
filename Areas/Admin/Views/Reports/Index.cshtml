@@ -14,11 +14,11 @@
   <div class="admin-actions"><button type="button" class="admin-btn admin-btn--secondary" data-print-item onclick="window.print()">Yazdır / PDF</button>@if (a is not null) { <a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe/raporlar/donem">Ay / yıl sonu belgesi</a> }</div></div>
 <partial name="_RangePicker" model="r" />
 
-<nav class="report-sections" aria-label="Rapor bölümleri">@if (business) { <a href="#satis">Satış</a><a href="#donusum">Dönüşüm</a><a href="#operasyon">Sipariş ve servis</a><a href="#uretim">Çizim ve cam</a><a href="#iletisim">İletişim</a><a href="#web">Web sitesi</a> }@if (a is not null) { <a href="#muhasebe">Ön muhasebe</a> }</nav>
 
+<div data-tabs>
 @if (a is not null)
 {
-<section id="muhasebe" class="report-section">
+<section id="muhasebe" class="report-section" data-tab="Ön muhasebe">
   <div class="report-section__head"><h2>Ön muhasebe</h2><a class="admin-btn admin-btn--secondary" href="@Csv("muhasebe")">CSV indir</a></div>
   <div class="report-kpis">
     <partial name="_Kpi" model='new KpiVm("Gelir (KDV hariç)", TurkishNumbers.Money(a.Revenue), a.Revenue, a.PreviousRevenue)' />
@@ -57,7 +57,7 @@
 
 @if (business)
 {
-<section id="satis" class="report-section">
+<section id="satis" class="report-section" data-tab="Satış">
   <div class="report-section__head"><h2>Satış</h2><a class="admin-btn admin-btn--secondary" href="@Csv("satis")">CSV indir</a></div>
   <div class="report-kpis">
     <partial name="_Kpi" model='new KpiVm("Teklif sayısı", s.QuoteCount.ToString(), s.QuoteCount, s.PreviousQuoteCount)' />
@@ -76,7 +76,7 @@
   </div>
 </section>
 
-<section id="donusum" class="report-section">
+<section id="donusum" class="report-section" data-tab="Dönüşüm">
   <div class="report-section__head"><h2>Satış dönüşümü</h2><a class="admin-btn admin-btn--secondary" href="@Csv("donusum")">CSV indir</a></div>
   <div class="report-kpis">
     @foreach (var f in cv.Funnel) { <partial name="_Kpi" model='new KpiVm(f.Label, f.Count.ToString() + (f.RateFromPrevious is decimal rate ? " (" + Percent(rate) + ")" : ""), f.Count, null)' /> }
@@ -99,7 +99,7 @@
   </div>
 </section>
 
-<section id="operasyon" class="report-section">
+<section id="operasyon" class="report-section" data-tab="Sipariş ve servis">
   <div class="report-section__head"><h2>Sipariş, keşif ve servis</h2><a class="admin-btn admin-btn--secondary" href="@Csv("operasyon")">CSV indir</a></div>
   <div class="report-kpis">
     <partial name="_Kpi" model='new KpiVm("Yeni sipariş", o!.NewOrders.ToString(), o.NewOrders, o.PreviousNewOrders)' />
@@ -120,7 +120,7 @@
   </div>
 </section>
 
-<section id="uretim" class="report-section">
+<section id="uretim" class="report-section" data-tab="Çizim ve cam">
   <div class="report-section__head"><h2>Çizim ve cam</h2><a class="admin-btn admin-btn--secondary" href="@Csv("uretim")">CSV indir</a></div>
   <div class="report-kpis">
     <partial name="_Kpi" model='new KpiVm("Çizim", p.DesignCount.ToString(), p.DesignCount, null)' />
@@ -136,7 +136,7 @@
   </div>
 </section>
 
-<section id="iletisim" class="report-section">
+<section id="iletisim" class="report-section" data-tab="İletişim">
   <div class="report-section__head"><h2>İletişim</h2><a class="admin-btn admin-btn--secondary" href="@Csv("iletisim")">CSV indir</a></div>
   <div class="report-kpis">
     <partial name="_Kpi" model='new KpiVm("Gelen mesaj", c.MessageCount.ToString(), c.MessageCount, c.PreviousMessageCount)' />
@@ -146,7 +146,7 @@
   <div class="admin-panel"><h3>Hizmete göre mesajlar</h3><partial name="_BarList" model="c.ByService" /></div>
 </section>
 
-<section id="web" class="report-section">
+<section id="web" class="report-section" data-tab="Web sitesi">
   <div class="report-section__head"><h2>Web sitesi</h2><a class="admin-btn admin-btn--secondary" href="@Csv("web")">CSV indir</a></div>
   <p class="admin-muted">Yalnızca çerez onayı veren ziyaretçiler sayılır; gerçek ziyaret bundan yüksektir. Google Analytics: @((bool)ViewBag.Ga4Connected ? "bağlı" : "bağlı değil") · Meta Pixel: @((bool)ViewBag.PixelConnected ? "bağlı" : "bağlı değil") @if (User.IsInRole("Admin")) { <a href="/yonetim/ayarlar">Ayarlar</a> }</p>
   <div class="report-kpis">
@@ -165,4 +165,5 @@
   </div>
 </section>
 }
+</div>
 <script src="~/js/reports.js" asp-append-version="true"></script>

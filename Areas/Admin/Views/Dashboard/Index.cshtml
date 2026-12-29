@@ -8,37 +8,19 @@
     var f = Model.Finance;
     var pipeline = Model.Pipeline;
     var open = Model.Tasks.Where(t => t.Count > 0).ToList();
-    var missing = Model.Setup.Where(x => !x.Done).ToList();
+    var missing = Model.Setup.Where(x => !x.Done && (User.IsInRole("Admin") || !(x.Url.StartsWith("/yonetim/ayarlar") || x.Url.StartsWith("/yonetim/sablonlar")))).ToList(); // editör yalnızca açabildiği ekranları görür
     var ranges = new[] { ("7", "Son 7 gün"), ("30", "Son 30 gün"), ("90", "Son 90 gün"), ("365", "Son 12 ay") };
     string Percent(decimal? value) => value is null ? "-" : "%" + value.Value.ToString("0.#", TurkishNumbers.Culture);
     string LocalDay(DateTime utc) => (utc + KarakusAluminyum.Web.Services.ReportRange.Offset).ToString("d MMM yyyy", TurkishNumbers.Culture);
     var lastDay = r.ToUtc.AddDays(-1);
+    var hour = DateTime.UtcNow.Add(KarakusAluminyum.Web.Services.ReportRange.Offset).Hour;
+    var greeting = hour is >= 5 and < 12 ? "Günaydın" : hour is >= 12 and < 18 ? "İyi günler" : "İyi akşamlar";
     var pagesPerSession = w.Sessions == 0 ? "-" : ((decimal)w.PageViews / w.Sessions).ToString("0.0", TurkishNumbers.Culture);
 }
 <div class="admin-page-heading">
-  <div><h1>Genel bakış</h1><div class="admin-muted">@LocalDay(r.FromUtc) - @LocalDay(lastDay). Değişimler bir önceki eşit dönemle karşılaştırılır.</div></div>
-  <div class="admin-actions"><a class="admin-btn" href="/yonetim/crm/teklifler/ekle">+ Yeni teklif</a><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/ekle">+ Yeni çizim listesi</a><a class="admin-btn admin-btn--secondary" href="/yonetim/raporlar?aralik=@r.Key&bas=@r.FromText&bit=@r.ToText">Ayrıntılı raporlar</a></div>
+  <div><h1>@greeting</h1></div>
+  <div class="admin-actions"><a class="admin-btn" href="/yonetim/crm/teklifler/ekle">Yeni teklif</a><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim/ekle">Yeni çizim listesi</a></div>
 </div>
-<form class="report-filter" method="get" action="/yonetim">
-  <nav aria-label="Tarih aralığı">
-    @foreach (var (key, text) in ranges) { <a class="@(r.Key == key ? "is-active" : "")" href="/yonetim?aralik=@key">@text</a> }
-  </nav>
-  <input type="hidden" name="aralik" value="ozel" />
-  <label>Başlangıç <input type="date" name="bas" value="@r.FromText" /></label>
-  <label>Bitiş <input type="date" name="bit" value="@r.ToText" /></label>
-  <button class="admin-btn admin-btn--secondary">Uygula</button>
-</form>
-<nav class="report-sections" aria-label="Pano bölümleri"><a href="#satis">Satış</a>@if (f is not null) { <a href="#finans">Finans</a> }<a href="#web">Web sitesi</a><a href="#talepler">Talepler</a><a href="#uretim">Çizim ve cam</a></nav>
-
-<section class="report-kpis">
-  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Teklif tutarı", TurkishNumbers.Money(s.QuoteTotal), s.QuoteTotal, s.PreviousQuoteTotal)' />
-  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("İmzalı sözleşme", TurkishNumbers.Money(s.SignedTotal), s.SignedTotal, s.PreviousSignedTotal)' />
-  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Teklif kabul oranı", Percent(s.AcceptanceRate), s.AcceptanceRate ?? 0, s.AcceptanceRate is null ? null : s.PreviousAcceptanceRate, true)' />
-  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Yeni müşteri", s.NewCustomers.ToString(), s.NewCustomers, s.PreviousNewCustomers)' />
-  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Gelen mesaj", c.MessageCount.ToString(), c.MessageCount, c.PreviousMessageCount)' />
-  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Site oturumu", w.Sessions.ToString(), w.Sessions, w.PreviousSessions)' />
-</section>
-
 <div class="admin-columns dash-work">
   <section class="admin-panel">
     <h2>Yapılacaklar</h2>
@@ -61,7 +43,39 @@
     <ul class="admin-list">@foreach (var x in Model.RecentQuotes) { <li><a href="@x.Url"><span>@x.Title</span><small>@x.Detail</small></a></li> }</ul>
   </section>
 </div>
-<section id="satis" class="report-section">
+<p class="dash-period">@LocalDay(r.FromUtc) - @LocalDay(lastDay)</p>
+<section class="report-kpis">
+  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Teklif tutarı", TurkishNumbers.Money(s.QuoteTotal), s.QuoteTotal, s.PreviousQuoteTotal)' />
+  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("İmzalı sözleşme", TurkishNumbers.Money(s.SignedTotal), s.SignedTotal, s.PreviousSignedTotal)' />
+  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Teklif kabul oranı", Percent(s.AcceptanceRate), s.AcceptanceRate ?? 0, s.AcceptanceRate is null ? null : s.PreviousAcceptanceRate, true)' />
+  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Yeni müşteri", s.NewCustomers.ToString(), s.NewCustomers, s.PreviousNewCustomers)' />
+</section>
+@if (missing.Count > 0)
+{
+  <section class="admin-panel">
+    <h2>Kurulumu tamamlayın</h2>
+    <p class="admin-muted">Bu bilgiler girilmeden ilgili özellikler tam çalışmaz.</p>
+    <ul class="admin-list">@foreach (var item in missing) { <li><a href="@item.Url"><span>@item.Text</span><small>Girin →</small></a></li> }</ul>
+  </section>
+}
+<details class="ui-fold dash-more" open="@Context.Request.Query.ContainsKey("aralik")">
+<summary>Tüm göstergeler</summary>
+<p class="admin-muted">@LocalDay(r.FromUtc) - @LocalDay(lastDay). Değişimler bir önceki eşit dönemle karşılaştırılır. <a href="/yonetim/raporlar?aralik=@r.Key&bas=@r.FromText&bit=@r.ToText">Ayrıntılı raporlar</a></p>
+<form class="report-filter" method="get" action="/yonetim">
+  <nav aria-label="Tarih aralığı">
+    @foreach (var (key, text) in ranges) { <a class="@(r.Key == key ? "is-active" : "")" href="/yonetim?aralik=@key">@text</a> }
+  </nav>
+  <input type="hidden" name="aralik" value="ozel" />
+  <label>Başlangıç <input type="date" name="bas" value="@r.FromText" /></label>
+  <label>Bitiş <input type="date" name="bit" value="@r.ToText" /></label>
+  <button class="admin-btn admin-btn--secondary">Uygula</button>
+</form>
+<section class="report-kpis">
+  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Gelen mesaj", c.MessageCount.ToString(), c.MessageCount, c.PreviousMessageCount)' />
+  <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Site oturumu", w.Sessions.ToString(), w.Sessions, w.PreviousSessions)' />
+</section>
+<div data-tabs>
+<section id="satis" class="report-section" data-tab="Satış">
   <div class="report-section__head"><h2>Satış</h2><a class="admin-btn admin-btn--secondary" href="/yonetim/crm/teklifler">Teklifler</a></div>
   <div class="report-kpis">
     <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Açık teklif (güncel)", TurkishNumbers.Money(pipeline.OpenTotal), pipeline.OpenTotal, null)' />
@@ -84,7 +98,7 @@
 
 @if (f is not null)
 {
-  <section id="finans" class="report-section">
+  <section id="finans" class="report-section" data-tab="Finans">
     <div class="report-section__head"><h2>Finans</h2><a class="admin-btn admin-btn--secondary" href="/yonetim/muhasebe">Muhasebe</a></div>
     <div class="report-kpis">
       <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Gelir", TurkishNumbers.Money(f.Revenue), f.Revenue, f.PreviousRevenue)' />
@@ -124,7 +138,7 @@
   </section>
 }
 
-<section id="web" class="report-section">
+<section id="web" class="report-section" data-tab="Web sitesi">
   <div class="report-section__head"><h2>Web sitesi</h2></div>
   <p class="admin-hint dash-note">Yalnızca çerez onayı veren ziyaretçiler sayılır.</p>
   <div class="report-kpis">
@@ -143,13 +157,13 @@
   </div>
 </section>
 
-<section id="talepler" class="report-section">
+<section id="talepler" class="report-section" data-tab="Talepler">
   <div class="report-section__head"><h2>Talepler</h2><a class="admin-btn admin-btn--secondary" href="/yonetim/mesajlar">Mesajlar (@c.Unread okunmamış)</a></div>
   <div class="admin-panel"><h3>Gelen mesajlar</h3><partial name="~/Areas/Admin/Views/Reports/_TimeChart.cshtml" model="c.Chart" /></div>
   <div class="admin-panel"><h3>Hizmete göre talepler</h3><partial name="~/Areas/Admin/Views/Reports/_BarList.cshtml" model="c.ByService" /></div>
 </section>
 
-<section id="uretim" class="report-section">
+<section id="uretim" class="report-section" data-tab="Çizim ve cam">
   <div class="report-section__head"><h2>Çizim ve cam</h2><a class="admin-btn admin-btn--secondary" href="/yonetim/cizim">Çizimler</a></div>
   <div class="report-kpis">
     <partial name="~/Areas/Admin/Views/Reports/_Kpi.cshtml" model='new KpiVm("Çizim", p.DesignCount.ToString(), p.DesignCount, null)' />
@@ -162,12 +176,6 @@
     <div class="admin-panel"><h3>Cam tipine göre alan</h3><partial name="~/Areas/Admin/Views/Reports/_BarList.cshtml" model="p.GlassByType" /></div>
   </div>
 </section>
-@if (missing.Count > 0)
-{
-  <section class="admin-panel">
-    <h2>Kurulumu tamamlayın</h2>
-    <p class="admin-muted">Bu bilgiler girilmeden ilgili özellikler tam çalışmaz.</p>
-    <ul class="admin-list">@foreach (var item in missing) { <li><a href="@item.Url"><span>@item.Text</span><small>Girin →</small></a></li> }</ul>
-  </section>
-}
+</div>
+</details>
 <script src="~/js/reports.js" asp-append-version="true"></script>

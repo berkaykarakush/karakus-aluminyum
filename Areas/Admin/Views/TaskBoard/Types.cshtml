@@ -8,12 +8,14 @@
 }
 <div class="admin-actions"><h1>İş türleri</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/isler">İş panosu</a></div>
 <p class="admin-muted">Siparişe eklenen hazır işler. <strong>Ürünler</strong> seçilirse iş yalnızca çizim listesinde o ürün olan siparişlere önerilir (ör. korkuluk işleri korkuluklu siparişe); boşsa her siparişe önerilir. <strong>Takvimde</strong> plan kayıtlarının faaliyetidir. Listede olmayan iş, siparişte elle de yazılabilir.</p>
+<div class="ui-items">
 @foreach (var t in Model.Append(new TaskType { Id = 0, Name = "" }))
 {
   var isNew = t.Id == 0;
-  <form class="admin-panel admin-form" method="post" action="/yonetim/isler/turler">
+  <details class="admin-panel ui-item">
+  <summary>@if (isNew) { <strong class="ui-item__add">+ Yeni iş türü</strong> } else { <strong>@t.Name</strong> <span class="admin-muted">@WorkActivities.Label(t.Activity) · @t.DefaultDays.ToString("0.##", KarakusAluminyum.Web.Services.Documents.TurkishNumbers.Culture) gün@(t.IsActive ? "" : " · kullanılmıyor")</span> }</summary>
+  <form class="admin-form" method="post" action="/yonetim/isler/turler">
     @Html.AntiForgeryToken()<input type="hidden" name="id" value="@t.Id" /><input type="hidden" name="sortOrder" value="@t.SortOrder" />
-    @if (isNew) { <h2 class="u-mt0">Yeni iş türü</h2> }
     <div class="admin-grid">
       <div><label>Ad</label><input name="name" value="@t.Name" maxlength="120" required placeholder="Örn. Sineklik montajı" /></div>
       <div><label>Takvimde</label><select name="activity">@foreach (var a in WorkActivities.All) { <option value="@a" selected="@(t.Activity == a)">@WorkActivities.Label(a)</option> }</select></div>
@@ -26,4 +28,6 @@
       <button class="admin-btn">@(isNew ? "Ekle" : "Kaydet")</button>
     </div>
   </form>
+  </details>
 }
+</div>

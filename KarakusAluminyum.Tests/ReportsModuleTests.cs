@@ -286,6 +286,6 @@ public sealed class ReportsModuleTests(PostgresFixture postgres)
             Assert.Contains("data-print-item", await client.GetStringAsync(url));
         var layout = await client.GetStringAsync("/yonetim/servis");
         Assert.Contains("id=\"print-icon-tpl\"", layout);
-        Assert.Contains("ui-print", layout);
+        Assert.Contains("/js/admin-layout.js", layout); // düğmeleri "Yazdır" menüsünde toplayan betik
     }
 }

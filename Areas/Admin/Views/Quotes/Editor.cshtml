@@ -13,12 +13,12 @@
 }
 <link rel="stylesheet" href="~/css/document-editor.css" asp-append-version="true" />
 <div class="admin-actions"><h1>@ViewData["Title"]</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/crm/teklifler">Teklif listesi</a></div>
-<form id="doc-form" class="doc-editor" method="post" action="@action" data-mode="quote">
+<form id="doc-form" class="doc-editor" method="post" action="@action" data-mode="quote" data-tabs>
   @Html.AntiForgeryToken()
   <input type="hidden" asp-for="DocumentJson" />
   <div asp-validation-summary="All" class="doc-errors"></div>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Teklif">
     <h2>Teklif bilgileri</h2>
     <p class="admin-muted">Teklif kurumsal teklif düzeninde basılır: "TEKLİFTİR" başlığı, "Sayın müşteri" hitabı, giriş ve teknik özellik cümleleri, Ürün Adı / Ürün Açıklaması / Miktar / Birim / Tutar tablosu, kapanış, şartlar ve imza; altında poz çizimleri.</p>
     <div class="doc-grid">
@@ -34,7 +34,7 @@
     </div>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Metinler ve şartlar">
     <h2>Metinler</h2>
     <p class="admin-muted">Şablondan gelir, bu teklife özel değiştirebilirsiniz. <code>{{alan}}</code> yazdığınız her yer aşağıda değişkene dönüşür, <code>**metin**</code> kalın basılır.</p>
     <label for="doc-intro">Açıklama (tablonun üstünde)</label><textarea id="doc-intro" rows="2" data-content="intro"></textarea>
@@ -42,26 +42,26 @@
     <label for="doc-note">Not</label><textarea id="doc-note" rows="2" data-content="note" placeholder="Örn. Bodrum kattaki doğramalar fiyata dahil değildir."></textarea>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Metinler ve şartlar">
     <h2>Değişkenler</h2>
     <p class="admin-muted">Tüm belgede geçerli değerler. Boş bırakılanlar çıktıda çizgi olarak basılır.</p>
     <div id="doc-variables" class="doc-grid"></div>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Teklif">
     <h2>Bölümler ve kalemler</h2>
     <p class="admin-muted">Blok adı tablodaki Ürün Adı'dır (ör. PVC Doğrama, Motorlu Panjur). Birden çok kalemli blokta kalemlerin tutarı yazılmaz, altına "Blok adı Toplamı" satırı gelir; adsız bloktaki kalemler tek tek fiyatlanır ("Poz 1 - ..." açıklamasında poz adı Ürün Adı olur). Maddeler tablonun üstünde cümle olarak yazar. Maliyet ve marj yalnızca bu ekranda görünür.</p>
     <div id="doc-blocks"></div>
     <div class="doc-row"><button type="button" class="doc-btn" id="doc-add-block">+ Blok ekle</button><strong id="doc-total"></strong></div>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Metinler ve şartlar">
     <h2>Teklif şartları</h2>
     <p class="admin-muted">Ödeme, teslim süresi, montaj, fiyata dahil olmayanlar ve garanti gibi şartlar. Şablondan gelir; bu teklife özel değiştirebilirsiniz. Değerler (ör. teslim süresi) yukarıdaki değişkenlerdendir.</p>
     <div id="doc-terms"></div>
   </section>
 
-  <section class="doc-card doc-pricing">
+  <section class="doc-card doc-pricing" data-tab="Fiyatlandırma">
     <h2>Fiyatlandırma <small class="admin-muted">(müşteri çıktısında görünmez)</small></h2>
     <input type="hidden" asp-for="DrawingListId" />
     @if (ViewBag.ListName is string listName) { <p class="admin-muted">Çizim listesi: <a href="/yonetim/cizim/detay/@Model.DrawingListId" target="_blank" rel="noopener">@listName</a>. Pozların maliyeti çizimlerden hesaplanır.</p> }
@@ -79,7 +79,7 @@
     <table class="doc-summary-table" id="doc-pricing-summary"></table>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Çizimler">
     <h2>Ek: çizim listeleri</h2>
     <p class="admin-muted">Seçilen çizim listelerinin tüm pozları belgenin sonuna eklenir.</p>
     <div id="doc-designs-list"></div>
