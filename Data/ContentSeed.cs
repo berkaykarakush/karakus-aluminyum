@@ -76,6 +76,9 @@ public static class ContentSeed
             new[] { ("Yana kayar mı kanatlı kapı mı seçilmeli?", "Yana kayar kapı duvar boyunca boş alan ister, kanatlı kapı ise açılım alanı gerektirir. Girişin yerleşimi bu seçimde belirleyicidir."), ("Geçiş kontrol sistemine bağlanabilir mi?", "Çoğu sistem kart, kumanda veya benzeri geçiş kontrol yöntemleriyle birlikte kullanılabilir."), ("Elektrik kesintisinde kapı nasıl açılır?", "Motorun tipine göre manuel açma düzeneği veya yedek güç seçeneği planlıyoruz.") }),
     };
 
+    internal static (string Short, string Intro, string SeoDescription)? DefaultCopy(string slug)
+        => Services.FirstOrDefault(x => x.Slug == slug) is { } copy ? (copy.Short, copy.Intro, copy.SeoDescription) : null;
+
     private static readonly string[] OldBenefits = { "Projeye göre değerlendirme", "Kullanım ihtiyacına uygun sistem seçimi", "Uygulama öncesi ölçü ve detayların değerlendirilmesi" };
     private static readonly (string Q, string A)[] OldFaqs =
     {

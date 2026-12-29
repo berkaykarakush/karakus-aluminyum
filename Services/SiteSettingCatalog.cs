@@ -41,7 +41,7 @@ public static class SiteSettingCatalog
 
         new("SiteName", SeoGroup, "Site adı", "Karakuş Alüminyum"),
         new("BaseUrl", SeoGroup, "Site adresi", "https://www.karakusaluminyum.com", Help: "Site haritası ve arama motoru bağlantıları bu adresi kullanır.", Pattern: UrlPattern, PatternError: UrlError),
-        new("SiteDescription", SeoGroup, "İşletme açıklaması", "Karakuş Alüminyum, İzmir'de alüminyum ve PVC doğrama, cam balkon, giyotin ve sürme cam sistemleri, panjur, ofis bölme, otomatik ve endüstriyel kapı çözümleri sunan bir firmadır.", SettingKind.LongText, "Arama motoru şeması ve yapay zekâ özeti (llms.txt) bu metni kullanır."),
+        new("SiteDescription", SeoGroup, "İşletme açıklaması", "Karakuş Alüminyum, İzmir'de müteahhitler ve yapı firmaları için alüminyum ve PVC doğrama, cephe sistemleri, merdiven ve balkon korkuluğu işlerini üstlenen; giyotin ve katlanır cam sistemleri de uygulayan bir firmadır.", SettingKind.LongText, "Arama motoru şeması ve yapay zekâ özeti (llms.txt) bu metni kullanır."),
         new("IndexNowEnabled", SeoGroup, "Yeni ve değişen sayfaları arama motorlarına otomatik bildir (Bing, Yandex)", "true", SettingKind.Toggle),
         new("AiCrawlersAllowed", SeoGroup, "Yapay zekâ tarayıcılarının siteyi okumasına izin ver (ChatGPT, Claude, Perplexity, Gemini)", "true", SettingKind.Toggle),
         new("BlogEnabled", SeoGroup, "Bilgi Merkezi (blog) sitede görünsün", "false", SettingKind.Toggle, "Kapalıyken menüde, alt bilgide, site haritasında görünmez; blog adresleri bulunamadı sayfası verir. Yazılar panelde saklanmaya devam eder."),
@@ -88,21 +88,21 @@ public static class SiteSettingCatalog
         new("WhatsAppTemplateMaintenance", CustomerNotificationGroup, "WhatsApp şablonu: bakım / garanti hatırlatması", "", Help: "Değişkenler: {{1}} müşteri adı, {{2}} sipariş no, {{3}} tarih (yıldönümü veya garanti bitişi), {{4}} bakım talebi bağlantısı.", Pattern: "^[a-z0-9_]{1,512}$", PatternError: "Yalnızca küçük harf, rakam ve alt çizgi kullanın."),
         new("WhatsAppTemplateReview", CustomerNotificationGroup, "WhatsApp şablonu: Google yorum isteği", "", Help: "Değişkenler: {{1}} müşteri adı, {{2}} iş adı, {{3}} yorum bağlantısı, {{4}} takip bağlantısı.", Pattern: "^[a-z0-9_]{1,512}$", PatternError: "Yalnızca küçük harf, rakam ve alt çizgi kullanın."),
 
-        new("HeroEyebrow", HomeGroup, "Üst başlık", "İzmir Alüminyum ve Cam Sistemleri"),
-        new("HeroTitle", HomeGroup, "Büyük başlık", "İzmir’de mimariye değer katan"),
-        new("HeroTitleEmphasis", HomeGroup, "Büyük başlık (vurgulu kısım)", "alüminyum çözümleri."),
-        new("HeroText", HomeGroup, "Giriş metni", "Alüminyum ve PVC doğrama, cam balkon, giyotin ve sürme cam sistemleri ile otomatik kapı çözümleri sunuyoruz. Projenizi ölçüden uygulamaya birlikte planlıyoruz.", SettingKind.LongText),
-        new("ApproachTitle", HomeGroup, "Yaklaşım başlığı", "Doğru sistemi doğru detayla kuruyoruz."),
-        new("ApproachText", HomeGroup, "Yaklaşım metni", "Her yapının ölçüsü, cephesi ve kullanım beklentisi farklıdır. Profil, cam, donanım ve montaj detaylarını projenizin koşullarına göre ele alıyor, seçenekleri açık biçimde paylaşıyoruz.", SettingKind.LongText),
-        new("CtaTitle", HomeGroup, "Sayfa sonu çağrı başlığı", "Projeniz için doğru sistemi birlikte belirleyelim."),
-        new("CtaText", HomeGroup, "Sayfa sonu çağrı metni", "Ölçü, çizim veya yalnızca fikrinizi paylaşın; size uygun seçenekleri birlikte değerlendirelim."),
+        new("HeroEyebrow", HomeGroup, "Üst başlık", "Doğrama · Korkuluk · Cephe"),
+        new("HeroTitle", HomeGroup, "Büyük başlık", "İzmir’de şantiyenizin"),
+        new("HeroTitleEmphasis", HomeGroup, "Büyük başlık (vurgulu kısım)", "alüminyum işleri tek elden."),
+        new("HeroText", HomeGroup, "Giriş metni", "Konut ve ticari projelerin doğrama, korkuluk ve cephe işlerini çizimden montaja yürütüyoruz. Mimari projenizi gönderin, üçünü tek teklifte toplayalım.", SettingKind.LongText),
+        new("ApproachTitle", HomeGroup, "Yaklaşım başlığı", "Şantiye programına göre çalışıyoruz."),
+        new("ApproachText", HomeGroup, "Yaklaşım metni", "Çok daireli bir projede yüzlerce doğrama ve metrelerce korkuluk aynı anda ilerler. Her açıklığı poz numarasıyla listeliyor; ölçü, imalat, sevk ve montajı bu liste üzerinden yürütüyoruz. Böylece neyin hazır, neyin eksik olduğunu siz de görürsünüz.", SettingKind.LongText),
+        new("CtaTitle", HomeGroup, "Sayfa sonu çağrı başlığı", "Projenizi gönderin, teklifinizi hazırlayalım."),
+        new("CtaText", HomeGroup, "Sayfa sonu çağrı metni", "Kat planı, görünüş veya doğrama listesi yeterli. Tek bir daire ya da teras için de bize yazabilirsiniz."),
 
         new("AboutTitle", AboutGroup, "Başlık", "Bizi yakından tanıyın."),
-        new("AboutIntro", AboutGroup, "Giriş metni", "Karakuş Alüminyum olarak 2001'den beri Bornova/İzmir'de konut, ticari ve endüstriyel yapılar için alüminyum, cam ve kapı sistemleri alanında hizmet veriyoruz.", SettingKind.LongText),
+        new("AboutIntro", AboutGroup, "Giriş metni", "Karakuş Alüminyum olarak 2001'den beri Bornova/İzmir'de çalışıyoruz. Odağımız şantiyeler: konut ve ticari projelerin doğrama, korkuluk ve cephe işleri.", SettingKind.LongText),
         new("AboutSectionTitle", AboutGroup, "Bölüm başlığı", "Proje odaklı çalışıyoruz."),
-        new("AboutText", AboutGroup, "Bölüm metni", "İlk görüşmeden uygulamaya kadar süreci şeffaf biçimde yürütüyoruz. Önce ihtiyacınızı ve yapının koşullarını dinliyor, ardından yerinde ölçü alıyor ve kullanım amacınıza uygun sistem seçeneklerini teklifimizle birlikte sunuyoruz. Onaylanan detaylar doğrultusunda uygulamayı planlıyoruz.", SettingKind.LongText),
+        new("AboutText", AboutGroup, "Bölüm metni", "Müteahhitler, yapı firmaları ve mimarlarla mimari proje üzerinden çalışıyoruz. Önce çizimleri inceliyor, poz listesini ve teklifi hazırlıyor, ardından ölçüleri şantiyede doğruluyoruz. İmalat ve montajı şantiye programına göre planlıyor, işi teslim tutanağıyla kapatıyoruz. Giyotin ve katlanır cam gibi sistemlerde bireysel müşterilere de hizmet veriyoruz.", SettingKind.LongText),
 
-        new("FooterText", FooterGroup, "Alt bilgi tanıtım metni", "İzmir'de konut, ticari ve endüstriyel yapılar için alüminyum doğrama, cam ve kapı sistemleri alanında hizmet veriyoruz.", SettingKind.LongText)
+        new("FooterText", FooterGroup, "Alt bilgi tanıtım metni", "İzmir'deki şantiyeler için alüminyum ve PVC doğrama, korkuluk ve cephe işlerini üstleniyoruz. 2001'den beri Bornova'dayız.", SettingKind.LongText)
     };
 
     public static SettingDefinition? Find(string key) => All.FirstOrDefault(x => x.Key == key);

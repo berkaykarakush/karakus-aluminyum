@@ -81,9 +81,35 @@ Tüm çıktılarda bölüm seçerek yazdırma (`wwwroot/js/print-parts.js`). Se�
   garanti süresi (sözleşmedeki `garanti_suresi`, yoksa şablon, varsayılan 2 yıl) ve bitiş tarihi, kapsam dışı haller, bakım
   önerileri ve servis talebi için takip QR kodu.
 
+## Şantiye odaklı site içeriği
+- Cephe ve korkuluk hizmet sayfaları, müteahhitlere yönelik `/santiye` sayfası, yenilenen ana sayfa ve arama metinleri.
+  Gerekçe, rakip incelemesi ve firmadan beklenen bilgiler: `docs/pazarlama-arastirmasi.md`.
+
 # Sonraki Adımlar (önerilen, yapılmadı)
-- e-Fatura / e-Arşiv: resmi gönderim için GİB onaylı bir entegratör seçilmeli.
-- Satın alma siparişi: tedarikçiye sipariş, kısmi teslim alma ve faturayla eşleştirme (şu an malzeme ihtiyacından taslak alış faturası oluşuyor).
-- Bordro: brüt-net maaş, SGK ve vergi hesabı (şu an net maaş ve hakediş takibi var).
-- Resmi tatil takvimi: izin günü hesabında ve personel takviminde resmi tatillerin otomatik düşülmesi.
-- Siteleri açılmayan markaların (Kalde, Winer, Penhouse, Baywin, Vitrum, Apart, Black Cam Balkon) serilerinin kataloğa eklenmesi.
+
+## Öncelikli
+1. **Sipariş bazında gerçek kâr:** kullanılan malzeme, adam-gün işçiliği ve masraflar satış tutarıyla ve teklifteki tahmini
+   maliyetle karşılaştırılır.
+2. **Keşifte fotoğraf:** telefondan her ölçü satırına fotoğraf eklenir (servis formundaki fotoğraf altyapısı örnek alınır).
+3. **Sitedeki teklif formuna fotoğraf ve yaklaşık ölçü:** müşteri fotoğraf gönderir, keşfe gitmeden ön fiyat verilebilir.
+4. **Önce/sonra fotoğraflarını yayınlama (7.21):** servis fotoğrafları müşterinin izniyle galeriye ve sosyal medya
+   görsellerine aktarılır.
+
+## Satış
+5. **Seçenekli teklif:** ekonomik, standart ve üst seri fiyatları tek belgede; müşteri online onay sayfasında birini seçer.
+6. **Teklif revizyonları:** eski sürümler saklanır; neyin değiştiği ve hangi sürümün onaylandığı görünür.
+7. **Sitede yaklaşık fiyat hesaplayıcı:** ürün türü ve ölçüye göre fiyat aralığı verir, sonunda keşif talebi alır.
+   Karar gerekli: fiyat aralığı herkese açık olsun mu?
+
+## İşletme ve güvenlik
+8. **İki adımlı giriş:** yönetim paneli hesapları için.
+9. **Telefona kurulan panel (PWA):** ekip paneli ana ekrandan uygulama gibi açar.
+10. **Satın alma siparişi:** tedarikçiye sipariş, kısmi teslim alma ve faturayla eşleştirme (şu an malzeme ihtiyacından taslak
+    alış faturası oluşuyor).
+11. **Resmi tatil takvimi:** izin günü hesabında ve personel takviminde resmi tatillerin otomatik düşülmesi.
+
+## Dış karara veya bilgiye bağlı
+- **e-Fatura / e-Arşiv:** resmi gönderim için GİB onaylı bir entegratör seçilmeli.
+- **Bordro:** brüt-net maaş, SGK ve vergi hesabı (şu an net maaş ve hakediş takibi var); mali müşavir yapıyorsa gerekmez.
+- **Eksik marka serileri:** siteleri açılmayan markaların (Kalde, Winer, Penhouse, Baywin, Vitrum, Apart, Black Cam Balkon)
+  serilerinin kataloğa eklenmesi.

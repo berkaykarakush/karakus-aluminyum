@@ -3,17 +3,20 @@
 @{
     var site = await SettingsProvider.GetAsync();
     var projects = (IReadOnlyList<ProjectItem>)ViewBag.Projects;
+    // İlk altı hizmet öne çıkar (sıra panelden değişir), kalanlar tek kutuda toplanır.
+    var featured = Model.Take(6).ToList();
+    var others = Model.Skip(6).ToList();
 }
 @section Head {
-    <link rel="preload" as="image" href="/images/hero-villa-mobil.webp" media="(max-aspect-ratio: 3/5)" fetchpriority="high" />
-    <link rel="preload" as="image" href="/images/hero-villa.webp" media="(min-aspect-ratio: 3001/5000)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/images/cephe-koyu-mobil.webp" media="(max-aspect-ratio: 3/5)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/images/cephe-koyu.webp" media="(min-aspect-ratio: 3001/5000)" fetchpriority="high" />
 }
 <section class="hero">
     <div class="container hero__content">
         <span class="eyebrow">@site.HeroEyebrow</span>
         <h1>@site.HeroTitle <em>@site.HeroTitleEmphasis</em></h1>
         <p>@site.HeroText</p>
-        <div class="hero__actions"><a class="button button--silver" href="/iletisim">Projeniz için teklif alın <span aria-hidden="true">↗</span></a><a class="button button--outline" href="/projeler">Uygulamalarımızı inceleyin</a></div>
+        <div class="hero__actions"><a class="button button--silver" href="/iletisim">Şantiyeniz için teklif alın <span aria-hidden="true">↗</span></a><a class="button button--outline" href="/santiye">Nasıl çalışıyoruz?</a></div>
     </div>
 </section>
 @if (Model.Count > 0)
@@ -36,11 +39,11 @@
 <partial name="_References" model="(IReadOnlyList<KarakusAluminyum.Web.Models.ClientReference>)ViewBag.References" />
 <section class="section">
     <div class="container">
-        <div class="section-heading"><div><span class="eyebrow">Ürün ve Hizmetler</span><h2>Projenize uygun sistemi keşfedin.</h2></div><p>Kullanım alanlarını ve seçenekleri inceleyin, projeniz için uygun sistemi birlikte belirleyelim.</p></div>
+        <div class="section-heading"><div><span class="eyebrow">Ürün ve Hizmetler</span><h2>Doğrama, cephe ve korkulukta yanınızdayız.</h2></div><p>Şantiyenizin üç ana alüminyum işini birlikte veya ayrı ayrı üstleniyoruz. Giyotin ve katlanır cam sistemleri de hizmetlerimiz arasında.</p></div>
         <div class="mosaic">
-            @for (var i = 0; i < Model.Count; i++)
+            @for (var i = 0; i < featured.Count; i++)
             {
-                var service = Model[i];
+                var service = featured[i];
                 var imagePath = service.Image?.Trim();
                 if (!string.IsNullOrWhiteSpace(imagePath)
                     && !imagePath.StartsWith("http", StringComparison.OrdinalIgnoreCase)
@@ -62,6 +65,16 @@
                     </div>
                 </a>
             }
+            @if (others.Count > 0)
+            {
+                <a class="mosaic-card mosaic-card--more" href="/urunler">
+                    <img img-sizes="(max-width: 700px) 66vw, 800px" src="/images/kapi-ve-pencere-sistemleri.webp" alt="" loading="lazy" width="800" height="600" />
+                    <div class="mosaic-card__body">
+                        <h3>Diğer hizmetlerimiz ↗</h3>
+                        <p>@string.Join(", ", others.Select(x => x.Name))</p>
+                    </div>
+                </a>
+            }
         </div>
     </div>
 </section>
@@ -69,7 +82,7 @@
     <div class="container">
         <div class="split">
             <div class="split__visual"><img img-sizes="(max-width: 900px) 100vw, 50vw" src="/images/kapi-ve-pencere-sistemleri.webp" alt="Alüminyum kapı ve pencere uygulama detayı" loading="lazy" width="900" height="1000" /></div>
-            <div class="split__copy"><span class="eyebrow">Karakuş Alüminyum</span><h2>@site.ApproachTitle</h2><p>@site.ApproachText</p><ul class="check-list"><li>Proje ihtiyaçlarına göre sistem değerlendirmesi</li><li>Ürün seçimi ve uygulama sürecinde açık iletişim</li><li>Uygulama öncesi ölçü ve detayların değerlendirilmesi</li></ul><a class="button button--dark" href="/kurumsal">Bizi daha yakından tanıyın ↗</a></div>
+            <div class="split__copy"><span class="eyebrow">Karakuş Alüminyum</span><h2>@site.ApproachTitle</h2><p>@site.ApproachText</p><ul class="check-list"><li>Mimari projeden poz listesi ve teklif</li><li>İmalattan önce şantiyede ölçü kontrolü</li><li>Sevk belgesi, eksik listesi ve teslim tutanağı</li></ul><a class="button button--dark" href="/santiye">Şantiye sürecimizi inceleyin ↗</a></div>
         </div>
         <partial name="_ProcessSteps" />
     </div>
