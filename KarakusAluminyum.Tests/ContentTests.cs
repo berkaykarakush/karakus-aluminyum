@@ -1,3 +1,4 @@
+using KarakusAluminyum.Web.Data;
 using System.Net;
 using System.Text.RegularExpressions;
 using KarakusAluminyum.Web.Models;
@@ -47,7 +48,7 @@ public sealed class SimpleMarkdownTests
 public sealed class ContentTests(PostgresFixture postgres)
 {
     // Ziyaretçiye görünmemesi gereken iç notlar ve yer tutucular.
-    private static readonly string[] Forbidden = { "doğrulandıktan sonra", "veritabanına", "yönetim paneli", "buraya yazılmalıdır", "hukuk danışmanı", "Bu metin örnektir", "Bu taslak", "taslak olarak", "henüz detay içeriği", "gerçek bilgilerle", "XXX", "DOMAININIZ", "Lorem", "giydirme cephe" };
+    private static readonly string[] Forbidden = { "doğrulandıktan sonra", "veritabanına", "yönetim paneli", "buraya yazılmalıdır", "hukuk danışmanı", "Bu metin örnektir", "Bu taslak", "taslak olarak", "henüz detay içeriği", "gerçek bilgilerle", "XXX", "DOMAININIZ", "Lorem" };
 
     [Fact]
     public async Task PublicPages_ContainNoInternalNotesOrPlaceholders()
@@ -55,7 +56,7 @@ public sealed class ContentTests(PostgresFixture postgres)
         await using var app = postgres.CreateApp("content_public");
         var client = app.NewClient();
         await app.EnableBlogAsync();
-        var paths = new List<string> { "/", "/kurumsal", "/urunler", "/projeler", "/galeri", "/blog", "/iletisim", "/gizlilik-politikasi", "/kvkk-aydinlatma-metni", "/llms-full.txt", "/llms.txt" };
+        var paths = new List<string> { "/", "/kurumsal", "/santiye", "/urunler", "/projeler", "/galeri", "/blog", "/iletisim", "/gizlilik-politikasi", "/kvkk-aydinlatma-metni", "/llms-full.txt", "/llms.txt" };
         paths.AddRange(await app.WithDbAsync(db => db.Services.Where(x => x.IsPublished).Select(x => "/urunler/" + x.Slug).ToListAsync()));
         paths.AddRange(await app.WithDbAsync(db => db.Projects.Where(x => x.IsPublished).Select(x => "/projeler/" + x.Slug).ToListAsync()));
         paths.AddRange(await app.WithDbAsync(db => db.BlogPosts.Where(x => x.IsPublished).Select(x => "/blog/" + x.Slug).ToListAsync()));
@@ -74,10 +75,10 @@ public sealed class ContentTests(PostgresFixture postgres)
         await using var app = postgres.CreateApp("content_services");
         app.NewClient();
         var services = await app.WithDbAsync(db => db.Services.AsNoTracking().ToListAsync());
-        Assert.Equal(12, services.Count);
-        Assert.Equal(12, services.Select(x => x.Intro).Distinct().Count());
-        Assert.Equal(12, services.Select(x => x.SeoDescription).Distinct().Count());
-        Assert.Equal(12, services.Select(x => x.BenefitsJson).Distinct().Count());
+        Assert.Equal(14, services.Count);
+        Assert.Equal(14, services.Select(x => x.Intro).Distinct().Count());
+        Assert.Equal(14, services.Select(x => x.SeoDescription).Distinct().Count());
+        Assert.Equal(14, services.Select(x => x.BenefitsJson).Distinct().Count());
         Assert.All(services, x => Assert.InRange(x.SeoDescription.Length, 80, 165));
         Assert.All(services, x => Assert.InRange(x.SeoTitle.Length, 20, 70));
         Assert.All(services, x => Assert.True(x.Intro.Length > 250));
@@ -242,6 +243,54 @@ public sealed class ContentTests(PostgresFixture postgres)
         Assert.Equal("Yöneticinin cevabı.", faqs.Single(x => x.Question == "Düzenli bakım gerekir mi?").Answer);
         Assert.EndsWith("yerinde alıyoruz.", faqs.Single(x => x.Question == "Teklif için hangi bilgiler gerekir?").Answer);
         Assert.Equal("Yöneticinin yazısı.", (await second.WithDbAsync(db => db.BlogPosts.AsNoTracking().SingleAsync(x => x.Slug == "dograma-bakimi-rehberi"))).Content);
+    }
+
+    // Şantiye odağı bir kez uygulanır: yöneticinin metni, sonraki sıralaması ve sildiği hizmet korunur.
+    [Fact]
+    public async Task ConstructionFocus_UpgradesDefaultsOnce_AndKeepsAdminEdits()
+    {
+        await using (var first = postgres.CreateApp("content_focus"))
+        {
+            first.NewClient();
+            await first.WithDbAsync(async db =>
+            {
+                // Odaktan önceki kurulum: iki yeni hizmet yok, sıra ve metinler eski.
+                await db.Services.Where(x => x.Slug == ConstructionFocusSeed.FacadeSlug || x.Slug == ConstructionFocusSeed.RailingSlug).ExecuteDeleteAsync();
+                await db.FaqItems.Where(x => x.Question == "Müteahhitlerle toplu proje çalışıyor musunuz?").ExecuteDeleteAsync();
+                (await db.Services.SingleAsync(x => x.Slug == "pvc-dograma")).ShortDescription = "Yöneticinin kısa metni.";
+                (await db.SiteSettingRecords.SingleAsync(x => x.Key == "HeroTitle")).Value = "İzmir’de mimariye değer katan";
+                (await db.SiteSettingRecords.SingleAsync(x => x.Key == "CtaTitle")).Value = "Yöneticinin çağrısı.";
+                db.SiteSettingRecords.Remove(await db.SiteSettingRecords.SingleAsync(x => x.Key == ConstructionFocusSeed.MarkerKey));
+                return await db.SaveChangesAsync();
+            });
+        }
+
+        await using (var second = postgres.CreateApp("content_focus"))
+        {
+            second.NewClient();
+            var services = await second.WithDbAsync(db => db.Services.AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync());
+            Assert.Equal(ConstructionFocusSeed.MainSlugs, services.Take(6).Select(x => x.Slug));
+            Assert.Equal("Yöneticinin kısa metni.", services.Single(x => x.Slug == "pvc-dograma").ShortDescription);
+            var settings = await second.WithDbAsync(db => db.SiteSettingRecords.AsNoTracking().ToDictionaryAsync(x => x.Key, x => x.Value));
+            Assert.Equal("İzmir’de şantiyenizin", settings["HeroTitle"]);
+            Assert.Equal("Yöneticinin çağrısı.", settings["CtaTitle"]);
+            await second.WithDbAsync(db => db.Services.Where(x => x.Slug == ConstructionFocusSeed.FacadeSlug).ExecuteDeleteAsync());
+        }
+
+        await using var third = postgres.CreateApp("content_focus");
+        third.NewClient();
+        Assert.False(await third.WithDbAsync(db => db.Services.AnyAsync(x => x.Slug == ConstructionFocusSeed.FacadeSlug)));
+    }
+
+    [Fact]
+    public async Task ConstructionPage_IsLinked_AndListsMainServices()
+    {
+        var client = postgres.Shared.NewClient();
+        Assert.Contains("href=\"/santiye\"", await client.GetStringAsync("/"));
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/santiye"));
+        foreach (var slug in new[] { "aluminyum-dograma", ConstructionFocusSeed.FacadeSlug, ConstructionFocusSeed.RailingSlug }) Assert.Contains($"/urunler/{slug}\"", html);
+        Assert.Contains("/santiye", await client.GetStringAsync("/sitemap.xml"));
+        Assert.Contains("Poz listesi ve teklif", await client.GetStringAsync("/santiye.md"));
     }
 
     [Fact]

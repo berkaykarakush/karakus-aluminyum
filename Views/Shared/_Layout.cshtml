@@ -68,7 +68,7 @@
     <a class="skip-link" href="#main">İçeriğe geç</a>
     <div class="top-strip">
         <div class="container top-strip__inner">
-            <span>İzmir’de mimari alüminyum çözümleri sunuyoruz</span>
+            <span>Şantiyeler için doğrama, korkuluk ve cephe</span>
             <div class="top-strip__links">
                 <span class="top-strip__phones">@foreach (var phone in settings.Phones) { <a href="tel:@phone.E164">@phone.Display</a> }</span>
                 <a class="top-strip__quote" href="/iletisim">Teklif isteyin <span aria-hidden="true">↗</span></a>
@@ -86,6 +86,7 @@
             <nav id="primary-nav" class="primary-nav" aria-label="Ana menü">
                 <a href="/" class="nav-link">Ana Sayfa</a>
                 <a href="/kurumsal" class="nav-link">Kurumsal</a>
+                <a href="/santiye" class="nav-link">Şantiye Projeleri</a>
                 <div class="nav-dropdown">
                     <a href="/urunler" class="nav-link">Ürün ve Hizmetler <span aria-hidden="true">⌄</span></a>
                     <div class="nav-dropdown__menu">
@@ -113,7 +114,7 @@
                 <a class="brand brand--footer" href="/"><img src="/images/logo-ust.webp" alt="Karakuş Alüminyum" width="206" height="64" loading="lazy" /></a>
                 <p>@settings.FooterText</p>
             </div>
-            <div><h2>Hızlı Erişim</h2><a href="/kurumsal">Hakkımızda</a><a href="/urunler">Ürün ve Hizmetler</a><a href="/projeler">Projelerimiz</a><a href="/galeri">Galeri</a>@if (settings.IsBlogEnabled){<a href="/blog">Bilgi Merkezi</a>}<a href="/iletisim">İletişim</a></div>
+            <div><h2>Hızlı Erişim</h2><a href="/kurumsal">Hakkımızda</a><a href="/santiye">Şantiye Projeleri</a><a href="/urunler">Ürün ve Hizmetler</a><a href="/projeler">Projelerimiz</a><a href="/galeri">Galeri</a>@if (settings.IsBlogEnabled){<a href="/blog">Bilgi Merkezi</a>}<a href="/iletisim">İletişim</a></div>
             <div><h2>Hizmetler</h2>
                 @foreach (var item in navServices)
                 {

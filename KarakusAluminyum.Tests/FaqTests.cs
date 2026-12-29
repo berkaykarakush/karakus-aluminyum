@@ -25,7 +25,7 @@ public sealed class FaqMigrationTests(PostgresFixture postgres)
         Assert.DoesNotContain(serviceFaqs, f => f.Question == "Sistem seçimi nasıl yapılır?");
         Assert.All(serviceFaqs, f => Assert.False(string.IsNullOrEmpty(f.Answer)));
         Assert.Equal("[]", await app.WithDbAsync(db => db.Services.Where(s => s.Id == serviceId).Select(s => s.FaqsJson).SingleAsync()));
-        Assert.Equal(3, await app.WithDbAsync(db => db.FaqItems.CountAsync(f => f.ServiceId == null)));
+        Assert.Equal(6, await app.WithDbAsync(db => db.FaqItems.CountAsync(f => f.ServiceId == null))); // 3 genel + 3 şantiye sorusu
     }
 
     [Fact]

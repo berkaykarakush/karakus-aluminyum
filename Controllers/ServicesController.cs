@@ -16,7 +16,7 @@ public class ServicesController : Controller
     public async Task<IActionResult> Index()
     {
         var rows = await _db.Services.AsNoTracking().Where(x=>x.IsPublished).OrderBy(x=>x.SortOrder).ToListAsync();
-        ViewData["Seo"] = new SeoViewModel { Title="İzmir Alüminyum, Cam ve Kapı Sistemleri | Karakuş Alüminyum", Description="Alüminyum ve PVC doğrama, cam balkon, giyotin ve sürme cam sistemleri, panjur, ofis bölme ve otomatik kapı çözümlerini inceleyin.", CanonicalPath="/urunler", PageType="CollectionPage", Breadcrumbs=new[]{("Ürün ve Hizmetler","/urunler")}, Schema=new[]{SchemaNodes.ItemList("/urunler", rows.Select(x=>("/urunler/"+x.Slug,x.Name)))} };
+        ViewData["Seo"] = new SeoViewModel { Title="Doğrama, Korkuluk ve Cephe Sistemleri İzmir | Karakuş Alüminyum", Description="Alüminyum ve PVC doğrama, cephe sistemleri, merdiven ve balkon korkuluğu, giyotin ve katlanır cam sistemleri. Hizmetlerimizi inceleyin, teklif alın.", CanonicalPath="/urunler", PageType="CollectionPage", Breadcrumbs=new[]{("Ürün ve Hizmetler","/urunler")}, Schema=new[]{SchemaNodes.ItemList("/urunler", rows.Select(x=>("/urunler/"+x.Slug,x.Name)))} };
         return View(rows.Select(ToPage).ToList());
     }
     [HttpGet("{slug}")]

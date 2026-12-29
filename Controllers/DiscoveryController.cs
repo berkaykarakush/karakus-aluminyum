@@ -75,7 +75,7 @@ public sealed class DiscoveryController : Controller
         var site = await _settings.GetAsync();
         var pages = await _index.PagesAsync();
         var text = new StringBuilder($"# {site.SiteName}\n\n> {site.SiteDescription}\n\n");
-        text.Append($"- Firma türü: Alüminyum doğrama, cam ve kapı sistemleri firması (ölçü, teklif ve montaj)\n- Kuruluş: {SiteSettings.FoundedYear}\n- Konum: {site.Address}\n- Hizmet bölgesi: {site.City} ve tüm ilçeleri; {site.City} dışındaki projeler de değerlendirilir\n- Telefon: {site.PhoneText}\n- E-posta: {site.Email}\n- Web: {Base(site)}\n");
+        text.Append($"- Firma türü: Alüminyum doğrama, korkuluk ve cephe firması; ağırlıkla müteahhit ve şantiye projeleri (ölçü, teklif ve montaj)\n- Kuruluş: {SiteSettings.FoundedYear}\n- Konum: {site.Address}\n- Hizmet bölgesi: {site.City} ve tüm ilçeleri; {site.City} dışındaki projeler de değerlendirilir\n- Telefon: {site.PhoneText}\n- E-posta: {site.Email}\n- Web: {Base(site)}\n");
         if (!string.IsNullOrWhiteSpace(site.OpeningHours)) text.Append($"- Çalışma saatleri: {site.OpeningHours}\n");
         foreach (var (label, url) in new[] { ("Google İşletme Profili", site.GoogleBusinessProfileUrl), ("Instagram", site.InstagramUrl), ("Facebook", site.FacebookUrl), ("LinkedIn", site.LinkedInUrl) })
             if (!string.IsNullOrWhiteSpace(url)) text.Append($"- {label}: {url}\n");

@@ -22,8 +22,8 @@ public class HomeController : Controller
             .OrderBy(f => f.SortOrder).ThenBy(f => f.Id).ToListAsync();
         ViewData["Seo"] = new SeoViewModel
         {
-            Title = "İzmir Alüminyum Doğrama, Cam Balkon ve Kapı Sistemleri | Karakuş Alüminyum",
-            Description = "İzmir'de alüminyum ve PVC doğrama, cam balkon, giyotin ve sürme cam sistemleri ile otomatik kapı çözümleri. Projeniz için ölçü ve teklif alın.",
+            Title = "İzmir Alüminyum Doğrama, Korkuluk ve Cephe | Karakuş Alüminyum",
+            Description = "İzmir'de müteahhitler ve yapı firmaları için alüminyum ve PVC doğrama, balkon korkuluğu ve cephe sistemleri. Projenizi gönderin, teklif alın.",
             CanonicalPath = "/",
             ImagePath = "/images/aluminyum-dograma.webp",
             Schema = new[] { SchemaNodes.FaqPage("/", faqs) }
@@ -44,12 +44,30 @@ public class HomeController : Controller
         ViewData["Seo"] = new SeoViewModel
         {
             Title = "Hakkımızda | 2001'den Beri İzmir'de Karakuş Alüminyum",
-            Description = "Karakuş Alüminyum, 2001'den beri Bornova/İzmir'de alüminyum ve PVC doğrama, cam balkon, giyotin cam ve kapı sistemleri uygulayan bir firmadır.",
+            Description = "Karakuş Alüminyum, 2001'den beri Bornova/İzmir'de konut ve ticari projelerin doğrama, korkuluk ve cephe işlerini üstlenen bir firmadır.",
             CanonicalPath = "/kurumsal",
             PageType = "AboutPage",
             Breadcrumbs = new[] { ("Hakkımızda", "/kurumsal") }
         };
         return View();
+    }
+
+    // Müteahhitlere yönelik sayfa: hizmetler panelden, süreç metinleri ConstructionPage'den gelir.
+    [Route("santiye")]
+    public async Task<IActionResult> Construction()
+    {
+        var slugs = new[] { "aluminyum-dograma", ConstructionFocusSeed.FacadeSlug, ConstructionFocusSeed.RailingSlug };
+        ViewBag.References = await PublishedReferencesAsync();
+        ViewBag.Projects = (await ProjectQueries.PublishedAsync(_db)).Where(p => p.Image != ProjectQueries.PlaceholderImage).Take(3).ToList();
+        ViewData["Seo"] = new SeoViewModel
+        {
+            Title = ConstructionPage.SeoTitle,
+            Description = ConstructionPage.SeoDescription,
+            CanonicalPath = ConstructionPage.Path,
+            ImagePath = "/images/giydirme-cephe-sistemleri.webp",
+            Breadcrumbs = new[] { (ConstructionPage.Title, ConstructionPage.Path) }
+        };
+        return View(await _db.Services.AsNoTracking().Where(s => s.IsPublished && slugs.Contains(s.Slug)).OrderBy(s => s.SortOrder).ToListAsync());
     }
 
     [Route("gizlilik-politikasi")]

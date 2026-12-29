@@ -256,8 +256,8 @@ public sealed class ImageUploadAndMigrationTests(PostgresFixture postgres)
             Assert.Contains("href=\"/fonts/manrope-latin.woff2\"", html);
         }
         var home = await visitor.GetStringAsync("/");
-        Assert.Contains("href=\"/images/hero-villa-mobil.webp\" media=\"(max-aspect-ratio: 3/5)\" fetchpriority=\"high\"", home);
-        Assert.Contains("href=\"/images/hero-villa.webp\" media=\"(min-aspect-ratio: 3001/5000)\" fetchpriority=\"high\"", home);
+        Assert.Contains("href=\"/images/cephe-koyu-mobil.webp\" media=\"(max-aspect-ratio: 3/5)\" fetchpriority=\"high\"", home);
+        Assert.Contains("href=\"/images/cephe-koyu.webp\" media=\"(min-aspect-ratio: 3001/5000)\" fetchpriority=\"high\"", home);
     }
 
     [Fact]

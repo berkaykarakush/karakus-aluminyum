@@ -481,7 +481,7 @@ public sealed class SeoTests(PostgresFixture postgres)
         await SetAsync(app, "HeroTitle", "Kendi başlığım");
         await using (var scope = app.Services.CreateAsyncScope()) await SeedData.InitializeAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>());
         var html = await app.NewClient().GetStringAsync("/");
-        Assert.Contains("İzmir Alüminyum ve Cam Sistemleri", html);
+        Assert.Contains("Doğrama · Korkuluk · Cephe", System.Net.WebUtility.HtmlDecode(html));
         Assert.Contains("Kendi başlığım", html);
     }
 
