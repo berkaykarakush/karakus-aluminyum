@@ -6,12 +6,12 @@
     var other = Model.Where(x => SiteSettingCatalog.Find(x.Key) is null).ToList();
 }
 <div class="admin-page-heading"><div><h1>Site ayarları</h1><div class="admin-muted">Değerler veritabanında tutulur ve kaydedince sitede hemen geçerli olur.</div></div></div>
-<form class="admin-form" method="post" action="/yonetim/ayarlar/kaydet">
+<form class="admin-form" method="post" action="/yonetim/ayarlar/kaydet" data-tabs>
   @Html.AntiForgeryToken()
   <div asp-validation-summary="All" class="validation-summary-errors"></div>
   @foreach (var group in SiteSettingCatalog.Groups)
   {
-    <section class="admin-panel">
+    <section class="admin-panel" data-tab="@group">
       <h2>@group</h2>
       @if (group == SiteSettingCatalog.AnalyticsGroup)
       {
@@ -45,7 +45,7 @@
   }
   @if (other.Count > 0)
   {
-    <section class="admin-panel">
+    <section class="admin-panel" data-tab="Diğer">
       <h2>Diğer</h2>
       @foreach (var row in other) { <label>@row.Key</label><input name="values[@row.Key]" value="@row.Value" /> }
     </section>

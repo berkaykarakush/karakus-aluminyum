@@ -21,11 +21,12 @@
   </select>
   <noscript><button class="admin-btn">Göster</button></noscript>
 </form>
+<div data-tabs>
 @foreach (var category in categories)
 {
   var rows = Model.Where(m => m.Category == category).ToList();
   if (brand is null && rows.Count == 0) { continue; }
-  <div class="admin-panel">
+  <div class="admin-panel" data-tab="@ProductCategories.Label(category)">
     <div class="admin-actions"><h2 class="u-m0">@ProductCategories.Label(category)</h2><a class="admin-btn" href="@(brand is null ? $"/yonetim/cizim/sistemler/ekle?tur={category}" : $"/yonetim/cizim/sistemler/ekle?marka={brand.Id}")">+ Yeni seri</a></div>
     @{ var (depthHead, secondHead) = category switch { ProductCategories.Shutter => ("Lamel", "Kutu"), ProductCategories.Railing or ProductCategories.GlassBalcony => ("Profil", "Et kalınlığı"), _ => ("Profil genişliği", "Odacık") }; }
     <table class="admin-table"><thead><tr><th>Marka</th><th>Seri</th><th>Tip</th><th>@depthHead</th><th>@secondHead</th><th>Cam</th><th>Isı / ses</th><th>Fiyat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>
@@ -40,3 +41,4 @@
     @if (rows.Count == 0) { <div class="ui-empty">Bu markanın henüz serisi yok.</div> }
   </div>
 }
+</div>

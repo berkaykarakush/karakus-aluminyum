@@ -11,12 +11,12 @@
 }
 <link rel="stylesheet" href="~/css/document-editor.css" asp-append-version="true" />
 <div class="admin-actions"><h1>@ViewData["Title"]</h1><a class="admin-btn admin-btn--secondary" href="/yonetim/sozlesmeler">Sözleşme listesi</a></div>
-<form id="doc-form" class="doc-editor" method="post" action="@action" data-mode="contract">
+<form id="doc-form" class="doc-editor" method="post" action="@action" data-mode="contract" data-tabs>
   @Html.AntiForgeryToken()
   <input type="hidden" asp-for="DocumentJson" />
   <div asp-validation-summary="All" class="doc-errors"></div>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Sözleşme">
     <h2>Taraflar ve tarih</h2>
     <div class="doc-grid">
       <div><label asp-for="CustomerId">Müşteri *</label><select asp-for="CustomerId" asp-items="customers" required><option value="">Müşteri seçin</option></select></div>
@@ -35,7 +35,7 @@
     <label asp-for="BuyerAddress">Alıcı adresi</label><textarea asp-for="BuyerAddress" rows="2"></textarea>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Sözleşme">
     <h2>Sözleşmenin konusu</h2>
     <p class="admin-muted"><code>{{alan}}</code> yazdığınız her yer aşağıda değişkene dönüşür, <code>**metin**</code> kalın basılır.</p>
     <label for="doc-subject">Konu</label><textarea id="doc-subject" rows="2" data-content="subject" placeholder="Örn. 1 adet villanın doğrama, cam, korkuluk ve panjur imalatı ile montaj işlerinin yapılmasıdır."></textarea>
@@ -43,20 +43,20 @@
     <label for="doc-closing">Bedele geçiş metni</label><textarea id="doc-closing" rows="2" data-content="closing"></textarea>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Özel şartlar">
     <h2>Değişkenler</h2>
     <p class="admin-muted">Tüm belgede geçerli değerler; sözleşme maddelerindekiler de burada (ör. teslim süresi, garanti süresi, gecikme cezası). Varsayılanları şablon ayarlarından gelir. Henüz bilinmeyenleri boş bırakın; çıktıda elle doldurulacak çizgi olarak basılır.</p>
     <div id="doc-variables" class="doc-grid"></div>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="İş kalemleri">
     <h2>Bloklar, teknik özellikler ve iş kalemleri</h2>
     <p class="admin-muted">Hazır maddeleri seçin (konu maddesinde basılır). İş kalemleri sözleşmede proformadaki gibi fiyat tablosu olarak basılır; kalem girerseniz toplam bedel kalemlerden hesaplanır. Tekliften oluşturulan sözleşmede kalemler tekliften gelir.</p>
     <div id="doc-blocks"></div>
     <div class="doc-row"><button type="button" class="doc-btn" id="doc-add-block">+ Blok ekle</button></div>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Bedel ve ödeme">
     <h2>Bedel ve ödeme planı</h2>
     <div class="doc-grid">
       <div><label asp-for="TotalAmount">İşin toplam bedeli (TL)</label><input asp-for="TotalAmount" type="number" step="0.01" min="0" /><p class="doc-help" id="doc-total-note"></p></div>
@@ -71,13 +71,13 @@
     <div id="doc-payments"></div>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Özel şartlar">
     <h2>Özel şartlar</h2>
     <p class="admin-muted">"Özel Şartlar" maddesinde basılır. Tekliften oluşturulan sözleşmede teklifin şartları gelir; boş bırakılırsa madde basılmaz ve madde numaraları kendiliğinden kayar.</p>
     <div id="doc-terms"></div>
   </section>
 
-  <section class="doc-card">
+  <section class="doc-card" data-tab="Çizimler">
     <h2>Ek: çizim listeleri</h2>
     <p class="admin-muted">Seçilen çizim listelerinin tüm pozları sözleşmenin sonuna eklenir.</p>
     <div id="doc-designs-list"></div>

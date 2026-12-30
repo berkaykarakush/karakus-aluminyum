@@ -26,7 +26,7 @@ public static class DrawingCalculation
         {
             // Kur yokken fiyatlar 0 hesaplanır; "fiyat girilmemiş" uyarıları yerine tek uyarı verilir.
             result.Warnings.RemoveAll(w => w.Contains("girilmemiş"));
-            result.Warnings.Add($"{system.PriceCurrency} kuru girilmemiş; fiyat hesaplanamadı (Tanımlar › Fiyat listeleri).");
+            result.Warnings.Add($"{system.PriceCurrency} kuru girilmemiş; fiyat hesaplanamadı (Ayarlar › Fiyat listeleri).");
         }
         return result;
     }

@@ -13,17 +13,13 @@
 /* Durum etiketleri */
 
 /* Göstergeler: renkli şerit ile borç / alacak / uyarı */
-.report-kpi.ac-kpi--in{border-top:3px solid var(--green)}
-.report-kpi.ac-kpi--out{border-top:3px solid var(--red)}
-.report-kpi.ac-kpi--warn{border-top:3px solid var(--orange)}
-.report-kpi.ac-kpi--info{border-top:3px solid var(--primary)}
 .report-kpi a{color:inherit;text-decoration:none}
 .report-kpi a:hover{color:var(--blue)}
-.ac-kpi-group{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.ac-kpi-group{margin:0 0 6px;font-size:11px;font-weight:700;color:var(--muted)}
 
 /* Hızlı işlemler */
 .ac-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:0 0 18px}
-.ac-quick a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;color:var(--ink);text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);transition:border-color .12s,background .12s}
+.ac-quick a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;color:var(--ink);text-decoration:none;background:#fff;border:0;border-radius:var(--radius);transition:border-color .12s,background .12s}
 .ac-quick a:hover{border-color:var(--primary-line);background:var(--surface-2)}
 .ac-quick strong{font-size:14px}
 .ac-quick span{font-size:12px;color:var(--muted)}
@@ -79,8 +75,8 @@ details.ac-pay[open]>summary{margin-bottom:8px}
 .ac-kpis .report-kpi__change .ac-out,.ac-kpis .report-kpi__change .ac-warn{font-weight:600}
 .ac-warn{color:var(--ac-warn)}
 .ac-due{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:2px 0 12px}
-.ac-due a{display:block;padding:10px 12px;color:var(--ink);text-decoration:none;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm)}
-.ac-due a:hover{border-color:var(--primary-line)}
+.ac-due a{display:block;padding:10px 12px;color:var(--ink);text-decoration:none;border-radius:var(--radius-sm);background:var(--surface-2)}
+.ac-due a:hover{background:var(--canvas)}
 .ac-due span{display:block;font-size:12px;color:var(--muted)}
 .ac-due strong{display:block;margin-top:2px;font-size:16px;font-variant-numeric:tabular-nums}
 .ac-stack{display:flex;height:8px;overflow:hidden;background:var(--canvas);border-radius:4px}

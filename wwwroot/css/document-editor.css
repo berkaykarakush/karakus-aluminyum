@@ -1,15 +1,15 @@
 /* Teklif ve sözleşme editörü */
 .doc-editor{display:grid;gap:14px}
-.doc-card{background:#fff;border:1px solid var(--line);border-radius:11px;padding:18px}
-.doc-card>h2{margin:0 0 4px;font-size:16px}
+.doc-card{background:#fff;border-radius:var(--radius);padding:20px}
+.doc-card>h2{margin:0 0 10px;font-size:17px}
 .doc-card>p.admin-muted{margin:0 0 12px;font-size:12px}
 .doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px}
-.doc-editor label{display:block;margin:8px 0 4px;font-size:12px;font-weight:600;color:#34435c}
+.doc-editor label{display:block;margin:8px 0 4px;font-size:13px;font-weight:500;color:var(--ink)}
 .doc-editor input:not([type=checkbox]),.doc-editor select,.doc-editor textarea{width:100%;padding:9px 11px;font:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px}
-.doc-block-card{padding:14px;margin-bottom:12px;background:#f8faff;border:1px solid var(--line);border-radius:9px}
+.doc-block-card{padding:14px;margin-bottom:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
 .doc-block-title{flex:1 1 240px;width:auto!important;font-weight:600}
 .doc-subpanel{margin-top:12px}
-.doc-subpanel h3{margin:0 0 6px;font-size:12px;font-weight:700;color:#34435c;text-transform:uppercase;letter-spacing:.04em}
+.doc-subpanel h3{margin:0 0 6px;font-size:12px;font-weight:700;color:#34435c}
 .doc-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
 .doc-row select{flex:1 1 200px;width:auto!important}
 .doc-clause{padding:10px;margin-bottom:8px;background:#fff;border:1px solid var(--line);border-radius:7px}
@@ -21,8 +21,8 @@
 .doc-items td:nth-child(3){width:80px}
 .doc-items td:nth-child(4){width:170px}
 .doc-items td:nth-child(5){width:40px}
-.doc-btn{padding:8px 12px;font-size:12px;font-weight:600;color:var(--ink);background:#eef3fc;border:1px solid #cfdbf1;border-radius:7px;cursor:pointer}
-.doc-btn:hover{background:#e0eafa}
+.doc-btn{padding:8px 12px;font-size:12px;font-weight:600;color:var(--ink);background:#e8e8ed;border:0;border-radius:16px;cursor:pointer}
+.doc-btn:hover{background:#dcdce1}
 .doc-link{padding:4px;font-size:12px;color:#a33;background:none;border:0;cursor:pointer}
 .doc-link:disabled{color:#b6bfcc;cursor:default}
 .doc-check{display:inline-flex!important;align-items:center;gap:6px;margin:0!important;font-weight:500!important}

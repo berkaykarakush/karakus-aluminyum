@@ -12,7 +12,7 @@
 Seriler üreticilerin kendi sitelerinden derlendi (`Data/BrandSeriesCatalog.cs`). Bilgi alanları (seri tipi, profil derinliği,
 odacık, conta, cam kalınlığı, Uf/Uw, ses değeri, kaynak sayfa) sitede yazdığı gibidir; sitede yazmayan değer boş bırakıldı,
 tahmin yazılmadı. Fiyatlar boştur. Çizim ölçüleri sitelerde verilmediği için ürün türünün örnek değerleriyle gelir; üretime
-geçmeden teknik katalogdan girilmelidir (Tanımlar > Profil sistemleri).
+geçmeden teknik katalogdan girilmelidir (Ayarlar > Profil sistemleri).
 
 | Ürün türü | Marka | Seriler |
 |---|---|---|
@@ -44,7 +44,7 @@ geçmeden teknik katalogdan girilmelidir (Tanımlar > Profil sistemleri).
 - Profil sistemleri listesinde sütunlar ürün türüne göre adlanır (panjurda "Lamel / Kutu"), "Isı / ses" sütunu eklendi.
 - **Eklenemeyenler:** Kalde, Winer, Penhouse, Baywin, Linea Rossa, Sistem Alüminyum, Vitrum, Apart Grup ve Black Cam Balkon
   sitelerine erişilemedi (sertifika/DNS hatası) veya sitede seri bilgisi yok. Alumil'in sitesi yalnızca seri ailelerini
-  (Smartia, Supreme, Comfort) veriyor. Bu markaların serileri Tanımlar > Profil sistemleri > Yeni seri ile elle girilir.
+  (Smartia, Supreme, Comfort) veriyor. Bu markaların serileri Ayarlar > Profil sistemleri > Yeni seri ile elle girilir.
 
 ## Hesap kontrolü (madde 1)
 Doğrama (`WindowCalculator`) ile panjur, korkuluk ve cam balkon (`ProductCalculator`) hesapları elle hesaplanan örneklerle
@@ -80,6 +80,12 @@ Tüm çıktılarda bölüm seçerek yazdırma (`wwwroot/js/print-parts.js`). Se�
 - **Garanti belgesi** (sipariş sayfası > Yazdır > Garanti belgesi): teslim edilen ürünler, marka/seri, ölçü ve adet;
   garanti süresi (sözleşmedeki `garanti_suresi`, yoksa şablon, varsayılan 2 yıl) ve bitiş tarihi, kapsam dışı haller, bakım
   önerileri ve servis talebi için takip QR kodu.
+
+## Sade panel düzeni
+- Solda yalnızca bölümler, üstte seçili bölümün sayfaları, az kullanılanlar "Daha fazla" menüsünde; hiçbir ekran kaldırılmadı.
+  Arama kutusu sayfa adlarını da bulur ("/" kısayolu). Menü `_AdminLayout.cshtml`, görünüm `admin.css`, ortak davranışlar `wwwroot/js/admin-layout.js`.
+- Uzun sayfa: kapsayıcıya `data-tabs`, bölümlere `data-tab="Ad"` yazılır. Satır düğmeleri kendiliğinden "⋯" menüsüne, uzun
+  açıklamalar başlık yanındaki "i" düğmesine toplanır; yeni ekranda ek kod gerekmez.
 
 ## Şantiye odaklı site içeriği
 - Cephe ve korkuluk hizmet sayfaları, müteahhitlere yönelik `/santiye` sayfası, yenilenen ana sayfa ve arama metinleri.

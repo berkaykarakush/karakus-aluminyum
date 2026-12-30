@@ -1038,8 +1038,8 @@ public sealed class AdminPanelTests(PostgresFixture postgres)
         var app = postgres.Shared;
         var (admin, _) = await AdminAsync(app);
         var html = WebUtility.HtmlDecode(await admin.GetStringAsync("/yonetim/crm/teklifler"));
-        foreach (var group in new[] { "Satış", "Üretim", "Site içeriği", "Raporlar", "Yönetim" }) Assert.Contains(group, html);
-        Assert.Contains("data-nav-group=\"sales\" data-active=\"1\"", html);
+        foreach (var group in new[] { "Satış", "Üretim", "Web sitesi", "Raporlar", "Ayarlar" }) Assert.Contains(group, html);
+        Assert.Contains("data-nav-group=\"sales\" class=\"admin-nav-home active\"", html);
 
         await using var scope = app.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -1053,6 +1053,9 @@ public sealed class AdminPanelTests(PostgresFixture postgres)
         var editor = app.NewClient();
         await editor.LoginAsync(email);
         var editorHtml = await editor.GetStringAsync("/yonetim");
-        Assert.DoesNotContain("data-nav-group=\"admin\"", editorHtml);
+        // Editör ürün ve üretim tanımlarını görür, yalnızca yöneticiye açık ayarları görmez.
+        Assert.Contains("href=\"/yonetim/markalar\"", editorHtml);
+        foreach (var hidden in new[] { "/yonetim/ayarlar", "/yonetim/kullanicilar", "/yonetim/sablonlar", "/yonetim/bildirimler", "/yonetim/denetim-kaydi" })
+            Assert.DoesNotContain($"href=\"{hidden}\"", editorHtml);
     }
 }

@@ -19,15 +19,13 @@
     <button class="admin-btn">Filtrele</button>
   </form>
   <table class="admin-table">
-    <thead><tr><th>Sayfa</th><th>Soru</th><th>Cevap</th><th>Sıra</th><th>Durum</th><th>İşlem</th></tr></thead>
+    <thead><tr><th>Sayfa</th><th>Soru</th><th>Durum</th><th>İşlem</th></tr></thead>
     <tbody>
     @foreach (var x in Model)
     {
       <tr>
         <td>@(x.Service?.Name ?? "Ana sayfa")</td>
         <td>@x.Question</td>
-        <td>@(x.Answer.Length > 90 ? x.Answer[..90] + "…" : x.Answer)</td>
-        <td>@x.SortOrder</td>
         <td>@(x.IsPublished ? "Yayında" : "Taslak")</td>
         <td>
           <div class="admin-actions">
